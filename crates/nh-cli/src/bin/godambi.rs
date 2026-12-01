@@ -1,6 +1,7 @@
-//! macOS 앱 묶음(고담비.app)의 실행 파일. Finder·Dock 에서 앱을 누르면 이것이 돈다.
+//! macOS 앱 묶음(고담비.app)의 실행기. 앱의 창(packaging/macos/GodambiApp.swift)이 `GODAMBI_NO_OPEN=1` 로
+//! 불러 화면 주소를 받아 간다. 그 변수 없이 바로 돌리면 브라우저로 화면을 연다.
 //!
-//! 하는 일은 run.sh 와 같다: 데몬이 안 떠 있으면 옆의 `godambi-daemon` 을 띄우고, 브라우저로 화면을 연다.
+//! 하는 일은 run.sh 와 같다: 데몬이 안 떠 있으면 옆의 `godambi-daemon` 을 띄우고, 화면 주소를 알려 준다.
 //! 데몬은 이 프로그램과 떨어진 프로세스 그룹으로 띄워서, 이 프로그램이 끝나도 구성원 세션과 함께 계속 돈다.
 //!
 //! Finder 가 띄운 앱의 PATH 는 `/usr/bin:/bin:/usr/sbin:/sbin` 뿐이라 데몬이 `claude` 를 못 찾는다.

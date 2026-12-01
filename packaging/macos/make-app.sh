@@ -14,7 +14,8 @@
 #
 # 결과: release/macos/고담비.app, release/godambi-<이름표>-macos-<arch>.dmg
 #   고담비.app/Contents/
-#     MacOS/godambi        실행기: 데몬이 없으면 띄우고 브라우저로 화면을 연다(crates/nh-cli/src/bin/godambi.rs)
+#     MacOS/godambi-app    창: 실행기에게 데몬을 맡기고 화면을 WKWebView 창에 띄운다(packaging/macos/GodambiApp.swift)
+#     MacOS/godambi        실행기: 데몬이 없으면 띄우고 화면 주소를 알려 준다(crates/nh-cli/src/bin/godambi.rs)
 #     MacOS/godambi-daemon   데몬. 옆의 dambi 을 찾는다
 #     MacOS/dambi          CLI
 #     Resources/web/world/dist, Resources/AppIcon.icns
@@ -44,6 +45,8 @@ done
 rm -rf "$WORK"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web/world"
 cp "$BIN/godambi" "$BIN/godambi-daemon" "$BIN/dambi" "$APP/Contents/MacOS/"
+# 창 프로그램. Xcode 없이 명령줄 도구의 swiftc 로 된다.
+xcrun swiftc -O -target "$ARCH-apple-macos12.0" -o "$APP/Contents/MacOS/godambi-app" "$ROOT/packaging/macos/GodambiApp.swift"
 # 심볼릭 링크·확장 속성은 서명을 깨므로 실제 파일만 복사한다.
 rsync -aL --exclude '.DS_Store' "$ROOT/web/world/dist/" "$APP/Contents/Resources/web/world/dist/"
 xattr -cr "$APP"
@@ -60,7 +63,7 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICONSET"
 
 # --- Info.plist ---------------------------------------------------------------
-# LSUIElement: 실행기는 데몬을 띄우고 브라우저를 연 뒤 바로 끝난다. Dock 에 아이콘이 튀었다 사라지지 않게 숨긴다.
+# 창 앱이라 Dock 에 아이콘이 있다. 알림 이름표(NSUserNotificationAlertStyle)는 배너.
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -69,16 +72,16 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>$APP_NAME</string>
   <key>CFBundleDisplayName</key><string>$APP_NAME</string>
   <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
-  <key>CFBundleExecutable</key><string>godambi</string>
+  <key>CFBundleExecutable</key><string>godambi-app</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleDevelopmentRegion</key><string>ko</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
-  <key>LSUIElement</key><true/>
+  <key>NSUserNotificationAlertStyle</key><string>banner</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
@@ -91,7 +94,7 @@ if [ -n "${SIGN_ID:-}" ]; then
   if [ -n "${SIGN_KEYCHAIN:-}" ] && [ -n "${SIGN_KEYCHAIN_PASS_FILE:-}" ]; then
     security unlock-keychain -p "$(cat "$SIGN_KEYCHAIN_PASS_FILE")" "$SIGN_KEYCHAIN"
   fi
-  for exe in dambi godambi-daemon godambi; do
+  for exe in dambi godambi-daemon godambi godambi-app; do
     codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP/Contents/MacOS/$exe"
   done
   codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP"
