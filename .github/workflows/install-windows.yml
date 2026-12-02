@@ -24,23 +24,24 @@ jobs:
       run:
         shell: ${{ matrix.shell }}
     steps:
-      - name: 한 줄 설치 (띄우지 않고)
+      - name: one-line install (no run)
         env:
           GODAMBI_NO_RUN: '1'
         run: irm https://raw.githubusercontent.com/malgcheong/godambi/${{ github.sha }}/install.ps1 | iex
 
-      - name: 깔린 파일 확인
+      - name: check installed files
         run: |
           $home_ = Join-Path $env:LOCALAPPDATA 'Programs\godambi'
           foreach ($f in 'godambi-daemon.exe', 'godambi-app.exe', 'dambi.exe', 'run.ps1', 'VERSION') {
-            if (-not (Test-Path (Join-Path $home_ $f))) { throw "$f 이 없어요" }
+            if (-not (Test-Path (Join-Path $home_ $f))) { throw "missing $f" }
           }
           Write-Host "VERSION = $(Get-Content (Join-Path $home_ 'VERSION'))"
-          $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) '고담비.lnk'
-          if (-not (Test-Path $lnk)) { throw '시작 메뉴 바로 가기가 없어요' }
+          # Start menu shortcut name is Korean; build it from code points (step scripts must stay ASCII for PowerShell 5.1)
+          $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) ("$([char]0xACE0)$([char]0xB2F4)$([char]0xBE44).lnk")
+          if (-not (Test-Path $lnk)) { throw 'start menu shortcut missing' }
           Get-ChildItem $home_ | Format-Table Name, Length
 
-      - name: 띄우고 데몬 응답 확인
+      - name: run and check daemon
         run: |
           $home_ = Join-Path $env:LOCALAPPDATA 'Programs\godambi'
           & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $home_ 'run.ps1')
@@ -54,13 +55,13 @@ jobs:
           Get-Process godambi-daemon, godambi-app -ErrorAction SilentlyContinue | Format-Table Name, Id
           $log = Join-Path $home_ 'dist\godambi-daemon.log'
           if (Test-Path $log) { Get-Content $log -Tail 40 }
-          if (-not $ok) { throw '데몬이 127.0.0.1:47610 에서 응답하지 않아요' }
-          Write-Host '데몬이 화면을 내줘요 (200).'
+          if (-not $ok) { throw 'daemon did not answer on 127.0.0.1:47610' }
+          Write-Host 'daemon serves the UI (200).'
 
-      - name: 다시 설치 (떠 있는 동안 업그레이드)
+      - name: reinstall while running
         env:
           GODAMBI_NO_RUN: '1'
         run: |
           irm https://raw.githubusercontent.com/malgcheong/godambi/${{ github.sha }}/install.ps1 | iex
-          if (-not (Get-Process godambi-daemon -ErrorAction SilentlyContinue)) { throw '다시 깔다가 데몬이 죽었어요' }
-          Write-Host '떠 있는 채로 다시 깔기 성공.'
+          if (-not (Get-Process godambi-daemon -ErrorAction SilentlyContinue)) { throw 'daemon died during reinstall' }
+          Write-Host 'reinstall while running: ok'

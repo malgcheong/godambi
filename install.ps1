@@ -96,9 +96,13 @@ function Install-Godambi {
     if (-not (Test-Path $ps)) { $ps = 'powershell.exe' }
     $psArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$run`""
     try {
-        $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) '고담비.lnk'
+        $programs = [Environment]::GetFolderPath('Programs')
+        $lnk = Join-Path $programs '고담비.lnk'
+        # WScript.Shell 은 시스템 ANSI 코드 페이지에 없는 글자(영어판 Windows 의 한글)가 든 경로에 저장하지 못한다.
+        # 영문 이름으로 저장한 뒤 이름만 바꾼다.
+        $tmpLnk = Join-Path $programs 'godambi-install.lnk'
         $shell = New-Object -ComObject WScript.Shell
-        $shortcut = $shell.CreateShortcut($lnk)
+        $shortcut = $shell.CreateShortcut($tmpLnk)
         $shortcut.TargetPath = $ps
         $shortcut.Arguments = $psArgs
         $shortcut.WorkingDirectory = $home_
@@ -107,6 +111,7 @@ function Install-Godambi {
         $appExe = Join-Path $home_ 'godambi-app.exe'
         if (Test-Path $appExe) { $shortcut.IconLocation = "$appExe,0" }
         $shortcut.Save()
+        Move-Item -LiteralPath $tmpLnk -Destination $lnk -Force
         Write-Host '시작 메뉴에 「고담비」 를 넣었어요. 다음부터는 거기서 띄우면 돼요.'
     } catch {
         Write-Warning "시작 메뉴 바로 가기를 만들지 못했어요: $_"
