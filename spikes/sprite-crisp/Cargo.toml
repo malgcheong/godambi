@@ -1,0 +1,9 @@
+[package]
+name = "sprite-crisp"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+image.workspace = true

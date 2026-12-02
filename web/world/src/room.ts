@@ -1,0 +1,892 @@
+// 방 짓기: 바닥과 잘라 낸 두 벽, 창, 가구, 빛. 방 설명서(scene-data)만 보고 짓는다.
+
+import * as THREE from 'three';
+import type { Mood } from './daylight';
+import { CATALOG, buildWallItem, type BuildCtx, type CatalogEntry, type Fixtures, type SpotAct, type SwimStart } from './furniture';
+import { HOME_CATALOG } from './furniture-home';
+import { OFFICE_CATALOG, buildOfficeWallItem, isOfficeWallItem } from './furniture-office';
+import { POOL_CATALOG, tubHole } from './furniture-pool';
+import { GYM_CATALOG } from './furniture-gym';
+import { CLIMB_CATALOG } from './furniture-climb';
+import { buildPool, holedShape } from './pool';
+import { DEG, PAL, box, canvasTexture, cyl, ball, mat, mergeStatic, put, rbox, seeded } from './kit';
+import { NavGrid } from './path';
+import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
+
+export const ALL_FURNITURE: Record<FurnitureKind, CatalogEntry> = { ...CATALOG, ...HOME_CATALOG, ...OFFICE_CATALOG, ...POOL_CATALOG, ...GYM_CATALOG, ...CLIMB_CATALOG };
+
+export interface Seat {
+  x: number;
+  z: number;
+  height: number;
+  facing: number;
+  // 다리를 아래로 늘어뜨리고 앉는 자리인가(의자). 아니면 다리를 뻗고 앉는다(소파).
+  dangle: boolean;
+  // 앉았을 때 화면이 있는 쪽(라디안, 왼쪽이 +). 정면이면 0.
+  look: number;
+  // 물에 몸을 담그는 자리(온수탕).
+  soak?: boolean;
+}
+
+// 방 좌표로 옮긴 자리.
+export interface Spot {
+  kind: SpotKind;
+  slot: number;
+  x: number;
+  z: number;
+  // 바라보는 방향(라디안, 0 은 +z).
+  facing: number;
+  seat: Seat | null;
+  // 자리 배정표에서 가리키는 이름(가구 id:번호, 또는 따로 붙인 이름).
+  name: string;
+  // 이 자리에서 일하는 자세를 바꿔 치는 표.
+  act: SpotAct | null;
+  // 이 자리에 딸린 화면의 번호(책상). 없으면 null.
+  screen: number | null;
+  // 헤엄쳐 오가는 거리(레인). 아니면 0.
+  lap: number;
+  // 출발대에서 뛰어들어 시작하는 레인이면 그 모양.
+  start: SwimStart | null;
+}
+
+export interface Room {
+  group: THREE.Group;
+  fixtures: Fixtures;
+  nav: NavGrid;
+  spots: Record<SpotKind, Spot[]>;
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number; height: number };
+  applyMood(mood: Mood): void;
+  setShadowDetail(scale: number): void;
+  tick(time: number, dt: number): void;
+  // 누를 수 있는 물건(보이지 않는 판). userData.action 에 할 일이 들어 있다.
+  clickables: THREE.Object3D[];
+}
+
+// 눌렀을 때 화면에 보낼 일. 화이트보드는 리포트를 연다.
+const WALL_ACTIONS: Record<string, string> = { whiteboard: 'reports' };
+// 누르는 판은 그리지 않고 광선 검사에만 쓴다(정적 물건은 하나로 합쳐져서 따로 집을 수 없다).
+const HIT_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
+
+// 햇빛만 가리는 보이지 않는 가림막이 사는 층.
+const SUN_BLOCKER_LAYER = 1;
+// 은은한 해(softSun): 밝은 타일 방에서 빛 조각이 하얗게 넘치지 않게 해를 이만큼만 쓴다.
+const SOFT_SUN_GAIN = 0.85;
+// 한낮의 해 세기(daylight.ts 의 DAY). 노을처럼 이보다 센 만큼은 오히려 덜어 낸다: 넓은 빛 조각이 주황으로 떡지지 않게.
+const SOFT_SUN_NOON = 7;
+// 은은한 해가 드는 방은 바탕 빛을 낮춰 빛 조각과 그늘의 차이를 낸다.
+const SOFT_SUN_SHADE = 0.82;
+const WHITE = new THREE.Color(0xffffff);
+// 휜 벽(ribbed 창이 난 벽): 벽 꼭대기가 방 안으로 넘어오는 거리, 꼭대기가 기우는 각, 휜 창살의 굵기, 유리 둘레 흰 틀의 폭, 끝 창 바깥 기둥의 폭.
+// 끝까지 눕히면(90도) 내려다볼 때 벽 윗등이 유리를 가린다. 그래서 반쯤만 기울인다.
+const VAULT = { depth: 0.95, sweep: 0.74, bar: 0.05, frame: 0.07, pier: 0.2 };
+
+function plankTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(1024, 1024, (c, w, h) => {
+    const random = seeded(4242);
+    const rows = 10;
+    const rowH = h / rows;
+    const base = new THREE.Color(PAL.floorBase);
+    for (let r = 0; r < rows; r++) {
+      let x = -random() * 300;
+      while (x < w) {
+        const len = 260 + random() * 260;
+        const tone = base.clone();
+        const hsl = { h: 0, s: 0, l: 0 };
+        tone.getHSL(hsl);
+        tone.setHSL(hsl.h + (random() - 0.5) * 0.012, hsl.s * (0.92 + random() * 0.16), hsl.l + (random() - 0.5) * 0.07);
+        c.fillStyle = `#${tone.getHexString()}`;
+        c.fillRect(x, r * rowH, len, rowH);
+        // 은은한 나뭇결.
+        c.strokeStyle = 'rgba(120, 70, 30, 0.07)';
+        c.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const y = r * rowH + 14 + random() * (rowH - 28);
+          c.beginPath();
+          c.moveTo(x + 10, y);
+          c.bezierCurveTo(x + len * 0.3, y + (random() - 0.5) * 10, x + len * 0.7, y + (random() - 0.5) * 10, x + len - 10, y);
+          c.stroke();
+        }
+        // 널 끝 이음매.
+        c.fillStyle = 'rgba(110, 66, 30, 0.28)';
+        c.fillRect(x + len - 2, r * rowH, 3, rowH);
+        x += len;
+      }
+      // 널 사이 골과 살짝 밝은 모서리.
+      c.fillStyle = 'rgba(110, 66, 30, 0.3)';
+      c.fillRect(0, r * rowH, w, 3);
+      c.fillStyle = 'rgba(255, 240, 210, 0.16)';
+      c.fillRect(0, r * rowH + 3, w, 2);
+    }
+  });
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+let sharedSky: THREE.CanvasTexture | null = null;
+
+// 창밖 풍경: 위로 갈수록 짙어지는 하늘과 구름 몇 점, 아래쪽 먼 언덕.
+// 밝기만 그려 두고 색은 시각에 따라 바깥에서 입힌다.
+function skyTexture(): THREE.CanvasTexture {
+  if (sharedSky) return sharedSky;
+  sharedSky = canvasTexture(256, 160, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#b9b9b9');
+    g.addColorStop(1, '#f4f4f4');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ffffff';
+    const cloud = (x: number, y: number, s: number): void => {
+      for (const [dx, dy, r] of [[0, 0, 16], [16, -6, 14], [32, 0, 15], [14, 6, 14]]) {
+        c.beginPath();
+        c.ellipse(x + dx * s, y + dy * s, r * s * 1.2, r * s * 0.7, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    };
+    cloud(40, 50, 1.1);
+    cloud(160, 78, 0.8);
+    c.fillStyle = '#9c9c9c';
+    c.beginPath();
+    c.ellipse(60, h + 26, 130, 50, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#878787';
+    c.beginPath();
+    c.ellipse(220, h + 30, 110, 52, 0, 0, Math.PI * 2);
+    c.fill();
+  });
+  return sharedSky;
+}
+
+// 디오라마 받침 아래에 깔리는 부드러운 그림자.
+function padTexture(): THREE.CanvasTexture {
+  return canvasTexture(256, 256, (c, w, h) => {
+    const g = c.createRadialGradient(w / 2, h / 2, w * 0.18, w / 2, h / 2, w * 0.5);
+    g.addColorStop(0, 'rgba(60, 35, 20, 0.5)');
+    g.addColorStop(0.6, 'rgba(60, 35, 20, 0.2)');
+    g.addColorStop(1, 'rgba(60, 35, 20, 0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  });
+}
+
+// 네모 타일 무늬(욕실, 현관).
+function tileTexture(base: string, line: string): THREE.CanvasTexture {
+  const texture = canvasTexture(128, 128, (c, w, h) => {
+    c.fillStyle = base;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = line;
+    c.fillRect(0, 0, w / 2, h / 2);
+    c.fillRect(w / 2, h / 2, w / 2, h / 2);
+  });
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+// 고무 바닥(헬스장): 맞물려 깐 네모 매트. 이음매가 옅게 보이고 색 알갱이가 점점이 박혀 있다.
+function rubberTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(256, 256, (c, w, h) => {
+    c.fillStyle = '#aab6bd';
+    c.fillRect(0, 0, w, h);
+    const random = seeded(977);
+    const flecks = ['#c9d3d8', '#8f9ea8', '#e6c98f', '#9cc4bd', '#e3a79b'];
+    for (let i = 0; i < 520; i++) {
+      c.fillStyle = flecks[Math.floor(random() * flecks.length)];
+      c.globalAlpha = 0.5 + random() * 0.4;
+      c.fillRect(random() * w, random() * h, 2 + random() * 2, 2 + random() * 2);
+    }
+    c.globalAlpha = 1;
+    c.strokeStyle = 'rgba(70, 86, 96, 0.35)';
+    c.lineWidth = 3;
+    c.strokeRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    c.lineWidth = 2;
+    c.strokeRect(3, 3, w - 6, h - 6);
+  });
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+interface WallFrame {
+  group: THREE.Group;
+  live: THREE.Group;
+  // 방 좌표의 「벽을 따라 잰 위치」를 벽 기준 x 로 바꾼다.
+  along(at: number): number;
+  from: number;
+  to: number;
+}
+
+// 낮은 벽 한 토막의 상자(가운데, 크기).
+const PT = 0.12;
+function partitionBox(part: PartitionDef): { cx: number; cz: number; w: number; d: number; h: number } {
+  const h = part.height ?? 0.75;
+  const alongX = Math.abs(part.to[0] - part.from[0]) >= Math.abs(part.to[1] - part.from[1]);
+  const length = alongX ? Math.abs(part.to[0] - part.from[0]) : Math.abs(part.to[1] - part.from[1]);
+  return {
+    cx: (part.from[0] + part.to[0]) / 2,
+    cz: (part.from[1] + part.to[1]) / 2,
+    w: alongX ? length + PT : PT,
+    d: alongX ? PT : length + PT,
+    h,
+  };
+}
+
+// 그리지 않고 길과 자리만 계산한다. 방을 지을 때와, 꾸미는 중에 길이 막혔는지 볼 때 쓴다.
+export function layoutRoom(scene: SceneDef): { nav: NavGrid; spots: Record<SpotKind, Spot[]> } {
+  const { width: W, depth: D } = scene.room;
+  const nav = new NavGrid(-W / 2, -D / 2, W, D, 0.2);
+  for (const part of scene.room.partitions ?? []) {
+    const { cx, cz, w, d } = partitionBox(part);
+    nav.block({ x: cx, z: cz, w, d, rot: 0 }, 0.16);
+  }
+  const spots: Record<SpotKind, Spot[]> = { desk: [], rest: [], lounge: [], shelf: [] };
+  for (const def of scene.furniture) {
+    const entry = ALL_FURNITURE[def.kind];
+    const rot = (def.rot ?? 0) * DEG;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const toRoom = (x: number, z: number): [number, number] => [def.at[0] + x * cos + z * sin, def.at[1] - x * sin + z * cos];
+    const scale = def.kind === 'plant' ? (def.scale ?? 1) : 1;
+    for (const rect of entry.footprint(def)) {
+      const [x, z] = toRoom(rect.x, rect.z);
+      nav.block({ x, z, w: rect.w * scale, d: rect.d * scale, rot }, 0.14);
+    }
+    entry.spots(def).forEach((local, order) => {
+      const [x, z] = toRoom(local.at[0], local.at[1]);
+      let seat: Seat | null = null;
+      if (local.seat) {
+        const [sx, sz] = toRoom(local.seat.at[0], local.seat.at[1]);
+        seat = { x: sx, z: sz, height: local.seat.height, facing: local.seat.facing * DEG + rot, dangle: local.seat.dangle, look: (local.seat.look ?? 0) * DEG, soak: local.seat.soak };
+      }
+      const list = spots[local.kind];
+      list.push({
+        kind: local.kind,
+        slot: list.length,
+        x,
+        z,
+        facing: local.facing * DEG + rot,
+        seat,
+        name: `${def.id}:${order}`,
+        act: local.act ?? null,
+        // 책상의 화면은 책상 번호(variant) 칸에 들어 있다.
+        screen: def.kind === 'desk' || def.kind === 'officeDesk' ? (def.variant ?? 0) : null,
+        lap: local.lap ?? 0,
+        start: local.start ?? null,
+      });
+    });
+  }
+  scene.spots.forEach((free, order) => {
+    const list = spots[free.kind];
+    const facing = free.facing * DEG;
+    const seat: Seat | null = free.seat ? { x: free.at[0], z: free.at[1], height: free.seat.height, facing, dangle: false, look: 0 } : null;
+    list.push({ kind: free.kind, slot: list.length, x: free.at[0], z: free.at[1], facing, seat, name: free.name ?? `free:${order}`, act: null, screen: null, lap: 0, start: null });
+  });
+  return { nav, spots };
+}
+
+export function buildRoom(scene: SceneDef): Room {
+  const { width: W, depth: D, wallHeight: H, wallThickness: T } = scene.room;
+  const group = new THREE.Group();
+  const fixed = new THREE.Group();
+  const live = new THREE.Group();
+  const fixtures: Fixtures = { screens: [], glows: [], lamps: [], tickers: [], flags: { tv: false }, doors: [] };
+  const ctx: BuildCtx = { fixed, live, fixtures };
+
+  // ---------- 받침과 바닥 ----------
+  const pool = scene.room.pool;
+  let floorMat: THREE.MeshStandardMaterial;
+  let floor: THREE.Mesh;
+  // 받침 밑면 깊이(그림자 판을 그 아래에 깐다).
+  let baseBottom = -0.52;
+  if (pool) {
+    // 수영장이 있는 방: 받침과 바닥에 구멍을 내고 그 안에 물을 채운다. 바닥은 모두 타일이다.
+    baseBottom = -(pool.depth + 0.32);
+    const outer: [number, number, number, number] = [-W / 2 - T - 0.15, -D / 2 - T - 0.15, W / 2 + 0.15, D / 2 + 0.15];
+    // 온수탕도 바닥에 파묻혀 있으니 같은 자리에 구멍을 낸다.
+    const tubs = scene.furniture.filter((def) => def.kind === 'hotTub').map(tubHole);
+    const ring = new THREE.ExtrudeGeometry(holedShape(outer, pool.rect, 0.12, tubs), { depth: pool.depth, bevelEnabled: false });
+    ring.rotateX(-Math.PI / 2);
+    put(live, ring, mat(PAL.base, { rough: 0.9 }), [0, -pool.depth - 0.02, 0]);
+    put(live, box(W + T + 0.3, 0.3, D + T + 0.3), mat(PAL.base, { rough: 0.9 }), [-T / 2, -pool.depth - 0.17, -T / 2]);
+    const tiles = tileTexture('#f1f3ee', '#e2e9e6');
+    tiles.repeat.set(1 / 1.2, 1 / 1.2);
+    floorMat = new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.5 });
+    const deck = new THREE.ShapeGeometry(holedShape([-W / 2, -D / 2, W / 2, D / 2], pool.rect, 0, tubs));
+    deck.rotateX(-Math.PI / 2);
+    floor = put(live, deck, floorMat, [0, 0, 0], { cast: false });
+    buildPool(pool, ctx);
+  } else {
+    put(fixed, rbox(W + T + 0.3, 0.5, D + T + 0.3, 0.12), mat(PAL.base, { rough: 0.9 }), [-T / 2, -0.27, -T / 2]);
+    put(fixed, box(W + 0.02, 0.06, D + 0.02), mat(PAL.woodDark), [0, -0.031, 0], { cast: false });
+    const planks = plankTexture();
+    planks.repeat.set(W / 4.2, D / 4.2);
+    floorMat = new THREE.MeshStandardMaterial({ map: planks, roughness: 0.78 });
+    floor = put(live, new THREE.PlaneGeometry(W, D), floorMat, [0, 0, 0], { rot: [-Math.PI / 2, 0, 0], cast: false });
+  }
+  // 꾸미기에서 고른 바닥 색(무늬 위에 곱해 입힌다).
+  if (scene.style?.floor !== undefined) floorMat.color.setHex(scene.style.floor);
+  floor.name = 'floor';
+
+  const padMat = new THREE.MeshBasicMaterial({ map: padTexture(), transparent: true, depthWrite: false, toneMapped: false });
+  const pad = put(live, new THREE.PlaneGeometry(W + D + 5, W + D + 5), padMat, [0, baseBottom - 0.01, 0], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+  pad.userData.noAO = true;
+  pad.renderOrder = -1;
+
+  // ---------- 방마다 다른 바닥 ----------
+  const floorKinds = {
+    tile: new THREE.MeshStandardMaterial({ map: tileTexture('#f2efe8', '#dcd6ca'), roughness: 0.55 }),
+    bath: new THREE.MeshStandardMaterial({ map: tileTexture('#e3eef2', '#cfe0e8'), roughness: 0.4 }),
+    room: mat(0xf1dfb2, { rough: 0.85 }),
+    rubber: new THREE.MeshStandardMaterial({ map: rubberTexture(), roughness: 0.92 }),
+  };
+  for (const zone of scene.room.floors ?? []) {
+    const [x0, z0, x1, z1] = zone.rect;
+    const material = floorKinds[zone.kind];
+    const plane = put(live, new THREE.PlaneGeometry(x1 - x0, z1 - z0), material, [(x0 + x1) / 2, 0.004, (z0 + z1) / 2], { rot: [-Math.PI / 2, 0, 0], cast: false });
+    if (material.map) {
+      // 타일 한 장이 0.6 쯤 되게 무늬를 되풀이한다.
+      const uv = plane.geometry.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (x1 - x0)) / 1.2, (uv.getY(i) * (z1 - z0)) / 1.2);
+    }
+  }
+
+  // ---------- 벽 ----------
+  const wallMat = mat(scene.style?.wall ?? PAL.wall, { rough: 0.95 });
+  const capMat = mat(PAL.wallCap, { rough: 0.95 });
+  const trimMat = mat(PAL.wallTrim, { rough: 0.8 });
+  const frames: Record<WallName, WallFrame> = {
+    left: makeWallFrame('left'),
+    back: makeWallFrame('back'),
+  };
+
+  function makeWallFrame(name: WallName): WallFrame {
+    const g = new THREE.Group();
+    const l = new THREE.Group();
+    if (name === 'left') {
+      for (const node of [g, l]) {
+        node.position.set(-W / 2, 0, 0);
+        node.rotation.y = Math.PI / 2;
+      }
+      fixed.add(g);
+      live.add(l);
+      return { group: g, live: l, along: (at) => -at, from: -D / 2, to: D / 2 + T };
+    }
+    for (const node of [g, l]) node.position.set(0, 0, -D / 2);
+    fixed.add(g);
+    live.add(l);
+    return { group: g, live: l, along: (at) => at, from: -W / 2, to: W / 2 };
+  }
+
+  const skyMats: THREE.MeshStandardMaterial[] = [];
+  const sunWindows: WindowDef[] = [];
+
+  // 벽 하나의 창(벽을 따라 순서대로)과 휘는 구간. ribbed 창이 난 벽은 첫 창과 끝 창에서 기둥 하나만큼 더 휘고, 벽 끝까지 얼마 안 남으면 끝까지 휜다.
+  const wallSpan = (name: WallName) => {
+    const frame = frames[name];
+    const windows = scene.room.windows
+      .filter((w) => w.wall === name)
+      .map((w) => ({ def: w, x: frame.along(w.at) }))
+      .sort((a, b) => a.x - b.x);
+    const vault = windows.some((w) => w.def.style === 'ribbed');
+    let v0 = frame.from;
+    let v1 = frame.to;
+    if (vault) {
+      const first = windows[0];
+      const last = windows[windows.length - 1];
+      const a = first.x - first.def.width / 2 - VAULT.pier;
+      const b = last.x + last.def.width / 2 + VAULT.pier;
+      if (a - frame.from > 1) v0 = a;
+      if (frame.to - b > 1) v1 = b;
+    }
+    return { windows, vault, v0, v1 };
+  };
+  // 뒤 벽이 왼쪽 모서리까지 휘면, 왼쪽 벽의 뒤 끝도 그 등과 같은 곡선으로 깎는다(곧게 두면 휜 벽 뒤로 모서리가 튀어나온다).
+  // 값은 모서리에 닿는 휜 벽의 창턱 높이. 왼쪽 벽도 휘는 방이면 깎지 않는다.
+  const backSpan = wallSpan('back');
+  const cornerBottom =
+    backSpan.vault && backSpan.v0 === frames.back.from && !wallSpan('left').vault ? backSpan.windows[0].def.bottom : null;
+
+  for (const name of ['left', 'back'] as const) {
+    const frame = frames[name];
+    const g = frame.group;
+    const { windows, vault, v0, v1 } = wallSpan(name);
+    const y0 = -0.04;
+    const piece = (x0: number, x1: number, bottom: number, top: number): void => {
+      if (x1 - x0 < 1e-3 || top - bottom < 1e-3) return;
+      put(g, box(x1 - x0, top - bottom, T), wallMat, [(x0 + x1) / 2, (bottom + top) / 2, -T / 2]);
+    };
+    // ribbed 창이 난 벽은 창턱 높이부터 위쪽이 방 안으로 둥글게 휜다. 창마다 창턱 높이가 달라도(문 위의 짧은 창) 벽 꼭대기는 한 줄로 만난다.
+    let cursor = v0;
+    if (vault) {
+      windows.forEach(({ def, x }, i) => {
+        // 이 창이 맡는 구간: 옆 창과의 사이 기둥 한가운데까지.
+        const next = windows[i + 1];
+        const hi = next ? (x + def.width / 2 + next.x - next.def.width / 2) / 2 : v1;
+        const a = x - def.width / 2;
+        const b = x + def.width / 2;
+        piece(cursor, hi, y0, def.bottom);
+        put(g, vaultShell(def.bottom, a - cursor, 0, T), wallMat, [(cursor + a) / 2, 0, 0]);
+        put(g, vaultShell(def.bottom, hi - b, 0, T), wallMat, [(b + hi) / 2, 0, 0]);
+        buildVaultWindow(def, x, def.bottom, g, frame.live);
+        if (def.sun) sunWindows.push(def);
+        cursor = hi;
+      });
+      // 휜 구간 양 끝의 「단면」 색.
+      if (v0 > frame.from) put(g, vaultShell(windows[0].def.bottom, 0.03, 0, T), capMat, [v0 - 0.015, 0, 0], { cast: false });
+      put(g, vaultShell(windows[windows.length - 1].def.bottom, 0.03, 0, T), capMat, [v1 + 0.015, 0, 0], { cast: false });
+      // 곧은 구간.
+      for (const [x0, x1] of [[frame.from, v0], [v1, frame.to]]) {
+        if (x1 - x0 < 1e-3) continue;
+        piece(x0, x1, y0, H);
+        put(g, box(x1 - x0, 0.03, T), capMat, [(x0 + x1) / 2, H + 0.015, -T / 2], { cast: false });
+      }
+    } else {
+      for (const { def, x } of windows) {
+        const a = x - def.width / 2;
+        const b = x + def.width / 2;
+        piece(cursor, a, y0, H);
+        piece(a, b, y0, def.bottom);
+        piece(a, b, def.top, H);
+        cursor = b;
+        buildWindow(def, x, g, frame.live);
+        if (def.sun) sunWindows.push(def);
+      }
+      // 왼쪽 벽의 뒤 끝: 뒤 벽이 휘면 그 등을 따라 깎은 토막으로 끝낸다.
+      const cut = name === 'left' && cornerBottom !== null ? vaultBack(cornerBottom) : null;
+      const end = cut ? D / 2 - cut[cut.length - 1][0] : frame.to;
+      piece(cursor, end, y0, H);
+      if (cut) {
+        const shape = new THREE.Shape();
+        shape.moveTo(end, y0);
+        shape.lineTo(frame.to, y0);
+        for (const [z, y] of cut) shape.lineTo(D / 2 - z, y);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false });
+        geo.translate(0, 0, -T);
+        put(g, geo, wallMat, [0, 0, 0]);
+      }
+      // 잘린 벽 윗면에 살짝 다른 색을 입혀 「단면」처럼 보이게 한다.
+      put(g, box(end - frame.from, 0.03, T), capMat, [(frame.from + end) / 2, H + 0.015, -T / 2], { cast: false });
+    }
+    // 끝면.
+    const endX = name === 'left' ? frame.from : frame.to;
+    const endH = vault && (name === 'left' ? v0 === frame.from : v1 === frame.to) ? windows[name === 'left' ? 0 : windows.length - 1].def.bottom : H + 0.04;
+    put(g, box(0.03, endH, T), capMat, [endX + (name === 'left' ? -0.015 : 0.015), endH / 2, -T / 2], { cast: false });
+    // 걸레받이.
+    const inner0 = name === 'left' ? -D / 2 : -W / 2;
+    const inner1 = name === 'left' ? D / 2 : W / 2;
+    put(g, box(inner1 - inner0, 0.13, 0.035), trimMat, [(inner0 + inner1) / 2, 0.065, 0.0175]);
+  }
+
+  // 휜 벽을 옆에서 본 모양(가로가 방 안쪽, 세로가 높이): 창턱 높이에서 곧게 올라오다 방 안으로 둥글게 기울어 넘어오는 띠.
+  // 바깥 면에서 잰 깊이 s0~s1 사이, 각 f0~f1(0 이 창턱, 1 이 벽 꼭대기) 사이만 채운다. 가운데가 벽을 따라 0 에 오고 폭은 width 다.
+  function vaultRadii(bottom: number): [number, number] {
+    return [VAULT.depth / (1 - Math.cos(VAULT.sweep)), (H - bottom) / Math.sin(VAULT.sweep) - T];
+  }
+
+  // 휜 벽 바깥 면(등)을 옆에서 본 선: [방 안쪽으로 들어온 거리, 높이]. 창턱에서 벽 꼭대기까지.
+  function vaultBack(bottom: number): Array<[number, number]> {
+    const [ra, rb] = vaultRadii(bottom);
+    const steps = 16;
+    const line: Array<[number, number]> = [];
+    for (let i = 0; i <= steps; i++) {
+      const angle = (i / steps) * VAULT.sweep;
+      line.push([ra - (ra + T) * Math.cos(angle), bottom + (rb + T) * Math.sin(angle)]);
+    }
+    return line;
+  }
+
+  function vaultShell(bottom: number, width: number, s0: number, s1: number, f0 = 0, f1 = 1): THREE.BufferGeometry {
+    const [ra, rb] = vaultRadii(bottom);
+    const from = Math.PI - f0 * VAULT.sweep;
+    const to = Math.PI - f1 * VAULT.sweep;
+    const shape = new THREE.Shape();
+    shape.moveTo(ra + (ra + T - s0) * Math.cos(from), bottom + (rb + T - s0) * Math.sin(from));
+    shape.absellipse(ra, bottom, ra + T - s0, rb + T - s0, from, to, true);
+    shape.lineTo(ra + (ra + T - s1) * Math.cos(to), bottom + (rb + T - s1) * Math.sin(to));
+    shape.absellipse(ra, bottom, ra + T - s1, rb + T - s1, to, from, false);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 16 });
+    // 그림의 가로를 방 안쪽(+z)으로, 두께를 벽을 따라(x) 가게 돌린다.
+    geo.rotateY(-Math.PI / 2);
+    geo.translate(width / 2, 0, 0);
+    return geo;
+  }
+
+  // 휜 벽 두께 한가운데의 곡면 위 점과 그 자리의 기운 각(f 가 0 이면 창턱, 1 이면 벽 꼭대기).
+  function vaultPoint(bottom: number, f: number): [number, number, number] {
+    const [ra, rb] = vaultRadii(bottom);
+    const angle = f * VAULT.sweep;
+    return [bottom + (rb + T / 2) * Math.sin(angle), ra - (ra + T / 2) * Math.cos(angle), angle];
+  }
+
+  // 휜 벽의 유리: 벽 두께 한가운데를 따라 휜 면. 창밖 하늘 그림을 입힌다.
+  function vaultGlass(bottom: number, width: number): THREE.BufferGeometry {
+    const steps = 12;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const index: number[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const [y, z] = vaultPoint(bottom, i / steps);
+      pos.push(-width / 2, y, z, width / 2, y, z);
+      uv.push(0, i / steps, 1, i / steps);
+      if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // 휜 벽에 난 창 한 칸: 벽과 같은 곡면의 유리, 둘레의 흰 틀, 곡면을 따라 휜 흰 창살.
+  function buildVaultWindow(def: WindowDef, x: number, bottom: number, g: THREE.Group, l: THREE.Group): void {
+    const w = def.width;
+    const frameMat = mat(0xf6f5f0, { rough: 0.6 });
+    const f = VAULT.frame;
+    // 양옆 틀, 창턱, 꼭대기 틀(벽 두께 전체).
+    for (const side of [-1, 1]) put(g, vaultShell(bottom, f, -0.012, T + 0.012), frameMat, [x + side * (w / 2 - f / 2), 0, 0]);
+    put(g, vaultShell(bottom, w, -0.012, T + 0.012, 0, 0.05), frameMat, [x, 0, 0]);
+    put(g, vaultShell(bottom, w, -0.012, T + 0.012, 0.95, 1), frameMat, [x, 0, 0]);
+    // 휜 세로 창살.
+    const s = T / 2 - VAULT.bar / 2;
+    const cols = Math.max(2, Math.round(w / 0.6));
+    for (let i = 1; i < cols; i++) put(g, vaultShell(bottom, VAULT.bar, s, s + VAULT.bar), frameMat, [x - w / 2 + (w * i) / cols, 0, 0]);
+    // 곡면을 따라 놓인 가로 창살.
+    const rows = Math.max(2, Math.round((H - bottom) / 0.62));
+    for (let i = 1; i < rows; i++) {
+      const [y, z, angle] = vaultPoint(bottom, i / rows);
+      put(g, box(w, VAULT.bar, VAULT.bar), frameMat, [x, y, z], { rot: [angle, 0, 0] });
+    }
+    const skyMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: skyTexture(), emissiveIntensity: 1, roughness: 1, side: THREE.DoubleSide });
+    skyMats.push(skyMat);
+    put(l, vaultGlass(bottom, w - f), skyMat, [x, 0, 0], { cast: false, receive: false });
+  }
+
+  function buildWindow(def: WindowDef, x: number, g: THREE.Group, l: THREE.Group): void {
+    const w = def.width;
+    const h = def.top - def.bottom;
+    const cy = (def.top + def.bottom) / 2;
+    const depth = T + 0.07;
+    const zc = -T / 2;
+    if (def.style === 'steel') {
+      // 검은 철 틀의 큰 창(헬스장): 얇은 틀에 창살은 세로 하나, 위쪽 가로 하나뿐이고 커튼이 없다.
+      const steel = mat(0x2a2c30, { rough: 0.55 });
+      const bar = 0.045;
+      put(g, box(w + 0.07, 0.07, depth), steel, [x, def.top, zc]);
+      put(g, box(w + 0.07, 0.07, depth + 0.05), steel, [x, def.bottom, zc + 0.025]);
+      for (const side of [-1, 1]) put(g, box(0.07, h, depth), steel, [x + side * (w / 2), cy, zc]);
+      put(g, box(bar, h, bar), steel, [x, cy, zc]);
+      put(g, box(w, bar, bar), steel, [x, def.bottom + h * 0.7, zc]);
+      const skyMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: skyTexture(), emissiveIntensity: 1, roughness: 1 });
+      skyMats.push(skyMat);
+      put(l, new THREE.PlaneGeometry(w, h), skyMat, [x, cy, -T - 0.01], { cast: false, receive: false });
+      return;
+    }
+    const wood = mat(PAL.wallTrim, { rough: 0.7 });
+    // 창틀과 창살.
+    put(g, rbox(w + 0.1, 0.08, depth, 0.02), wood, [x, def.top, zc]);
+    put(g, rbox(0.08, h, depth, 0.02), wood, [x - w / 2, cy, zc]);
+    put(g, rbox(0.08, h, depth, 0.02), wood, [x + w / 2, cy, zc]);
+    put(g, rbox(w + 0.3, 0.06, T + 0.26, 0.02), wood, [x, def.bottom, zc + 0.07]);
+    put(g, rbox(0.05, h, 0.05, 0.015), wood, [x, cy, zc]);
+    put(g, rbox(w, 0.05, 0.05, 0.015), wood, [x, def.bottom + h * 0.62, zc]);
+    // 창밖 하늘. 낮에는 환하게, 밤에는 짙은 남색으로 빛난다.
+    const skyMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: skyTexture(), emissiveIntensity: 1, roughness: 1 });
+    skyMats.push(skyMat);
+    put(l, new THREE.PlaneGeometry(w, h), skyMat, [x, cy, -T - 0.01], { cast: false, receive: false });
+    // 커튼과 봉.
+    const cloth = mat(PAL.cream, { rough: 1 });
+    const rodY = def.top + 0.22;
+    put(g, cyl(0.018, 0.018, w + 0.72, 8), mat(PAL.woodDark), [x, rodY, 0.1], { rot: [0, 0, Math.PI / 2], cast: false });
+    for (const side of [-1, 1]) {
+      put(g, ball(0.035, 10, 8), mat(PAL.woodDark), [x + side * (w / 2 + 0.37), rodY, 0.1], { cast: false });
+      for (let i = 0; i < 2; i++) {
+        const fold = x + side * (w / 2 + 0.1 + i * 0.115);
+        put(g, rbox(0.14, h + 0.5, 0.08 + (i % 2) * 0.03, 0.04, 1), cloth, [fold, cy - 0.06, 0.09 + (i % 2) * 0.015]);
+      }
+    }
+  }
+
+  // ---------- 벽에 거는 것 ----------
+  const clickables: THREE.Object3D[] = [];
+  for (const item of scene.wallItems) {
+    const frame = frames[item.wall];
+    const g = new THREE.Group();
+    const l = new THREE.Group();
+    for (const node of [g, l]) node.position.set(frame.along(item.at), item.y, 0);
+    frame.group.add(g);
+    frame.live.add(l);
+    const action = WALL_ACTIONS[item.kind];
+    // 누를 수 있는 물건은 합치지 않는다(마우스를 올리면 커져야 해서 따로 움직일 수 있어야 한다).
+    const into = action ? l : g;
+    if (isOfficeWallItem(item)) buildOfficeWallItem(item, ctx, into, l);
+    else buildWallItem(item, ctx, into, l);
+    if (action) {
+      const hit = new THREE.Mesh(new THREE.PlaneGeometry((item.width ?? 2) + 0.1, (item.height ?? 1.1) + 0.1), HIT_MATERIAL);
+      hit.position.z = 0.06;
+      hit.userData.action = action;
+      // 커지고 튈 물건(벽에 붙은 이 묶음 전체, 가운데 기준).
+      hit.userData.pop = l;
+      l.add(hit);
+      clickables.push(hit);
+    }
+  }
+
+  // ---------- 가구, 길, 자리 ----------
+  // 방을 나누는 낮은 벽. 윗면에 단면 색을 입힌다(길은 layoutRoom 이 막는다).
+  for (const part of scene.room.partitions ?? []) {
+    const { cx, cz, w, d, h } = partitionBox(part);
+    put(fixed, box(w, h, d), wallMat, [cx, h / 2, cz]);
+    put(fixed, box(w + 0.01, 0.025, d + 0.01), capMat, [cx, h + 0.0125, cz], { cast: false });
+  }
+  for (const def of scene.furniture) ALL_FURNITURE[def.kind].build(def, ctx);
+  const { nav, spots } = layoutRoom(scene);
+
+  // 자리 배정표의 자리끼리 걸어서 오갈 수 있는지 본다. 길이 없으면 캐릭터가 순간이동하므로 바로 알 수 있게 알린다.
+  if (scene.places) {
+    const byName = new Map<string, Spot>();
+    for (const list of Object.values(spots)) for (const spot of list) byName.set(spot.name, spot);
+    const pairs = [
+      ...Object.entries(scene.places.byId).map(([id, place]) => [id, place.work, place.rest] as const),
+      ...scene.places.guestWork.map((work, i) => ['손님', work, scene.places!.guestRest[i % scene.places!.guestRest.length]] as const),
+    ];
+    for (const [who, work, rest] of pairs) {
+      const a = byName.get(work);
+      const b = byName.get(rest);
+      if (!a || !b) console.error(`자리 배정표에 없는 자리예요: ${who} ${a ? rest : work}`);
+      else if (a !== b && !nav.findPath([a.x, a.z], [b.x, b.z])) console.error(`걸어갈 길이 없어요: ${who} ${work} ↔ ${rest}`);
+    }
+  }
+  // 출입문이 있는 배치(사무실): 자리 배정표가 없으니, 문에서 모든 자리까지 걸어갈 수 있는지 본다.
+  if (scene.entry) {
+    const entry = scene.entry;
+    for (const list of Object.values(spots)) {
+      for (const spot of list) {
+        const found = nav.findPath(entry, [spot.x, spot.z]);
+        if (!found) console.error(`걸어갈 길이 없어요: 출입문 ↔ ${spot.name}`);
+      }
+    }
+  }
+
+  // ---------- 빛 ----------
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
+  group.add(hemi);
+
+  // 주광: 카메라 왼쪽 위에서 비스듬히. 덩어리의 세 면이 서로 다른 밝기로 읽히게 한다.
+  const key = new THREE.DirectionalLight(0xffffff, 1);
+  key.position.set(4.6, 9.5, 8.2);
+  key.target.position.set(0, 0, 0);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  const reach = Math.max(W, D) * 0.78;
+  key.shadow.camera.left = -reach;
+  key.shadow.camera.right = reach;
+  key.shadow.camera.top = reach;
+  key.shadow.camera.bottom = -reach;
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 30;
+  key.shadow.radius = 4;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.035;
+  group.add(key, key.target);
+
+  // 보조광: 카메라 오른쪽에서 약하게. 오른쪽을 보는 면이 죽지 않게 한다.
+  const fill = new THREE.DirectionalLight(0xffffff, 0.3);
+  fill.position.set(8, 6.5, 8);
+  group.add(fill);
+
+  // 해: 한쪽 벽의 창으로만 들어와 바닥에 빛 조각을 만든다. 해가 드는 창이 뒤 벽에 있으면 뒤에서, 아니면 왼쪽에서 온다.
+  const sunWall: WallName = sunWindows[0]?.wall ?? 'left';
+  const sunBack = sunWall === 'back';
+  const litWindows = sunWindows.filter((w) => w.wall === sunWall);
+  const softSun = scene.room.softSun === true;
+  const sunMid = litWindows.length > 0 ? litWindows.reduce((sum, w) => sum + w.at, 0) / litWindows.length : 0;
+  const sunY = litWindows.length > 0 ? litWindows.reduce((sum, w) => sum + (w.top + w.bottom) / 2, 0) / litWindows.length : 1.85;
+  const sunAim = sunBack ? new THREE.Vector3(sunMid, sunY, -D / 2) : new THREE.Vector3(-W / 2, 1.85, sunMid);
+  const sunHalf = litWindows.reduce((far, w) => Math.max(far, Math.abs(w.at - sunMid) + w.width / 2), 1) + 0.6;
+  const SUN_DIST = 34;
+  const sun = new THREE.SpotLight(0xffffff, 0, 0, Math.atan(sunHalf / SUN_DIST), 0.12, 0);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = SUN_DIST - 14;
+  sun.shadow.camera.far = SUN_DIST + 16;
+  sun.shadow.camera.layers.enable(SUN_BLOCKER_LAYER);
+  sun.shadow.radius = 2;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.02;
+  sun.target.position.copy(sunAim);
+  group.add(sun, sun.target);
+
+  // 지붕과 앞벽이 없으니, 창이 아닌 곳으로 새는 햇빛은 보이지 않는 가림막으로 막는다.
+  const blockerMat = new THREE.MeshBasicMaterial();
+  const blocker = (w: number, h: number, d: number, x: number, y: number, z: number): void => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), blockerMat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.layers.set(SUN_BLOCKER_LAYER);
+    group.add(mesh);
+  };
+  if (sunBack) {
+    blocker(W + 24, 14, T, 0, H + 7, -D / 2 - T / 2);
+    blocker(12, H + 14, T, -W / 2 - T - 6, (H + 14) / 2, -D / 2 - T / 2);
+    blocker(12, H + 14, T, W / 2 + 6, (H + 14) / 2, -D / 2 - T / 2);
+  } else {
+    blocker(T, 14, D + 24, -W / 2 - T / 2, H + 7, 0);
+    blocker(T, H + 14, 12, -W / 2 - T / 2, (H + 14) / 2, D / 2 + 6);
+    blocker(T, H + 14, 12, -W / 2 - T / 2, (H + 14) / 2, -D / 2 - T - 6);
+  }
+
+  // 햇살 기둥: 창에서 바닥까지 비스듬히 내려오는 옅은 빛.
+  const shaftMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const shafts = litWindows.map((def) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
+    const colors = new Float32Array(8 * 3);
+    for (let i = 0; i < 4; i++) colors.set([1, 1, 1], i * 3);
+    for (let i = 4; i < 8; i++) colors.set([0.12, 0.12, 0.12], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    // 옆면 넷. 0~3 은 창 네 귀퉁이, 4~7 은 바닥에 닿은 네 귀퉁이.
+    geo.setIndex([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
+    const mesh = new THREE.Mesh(geo, shaftMat);
+    mesh.userData.noAO = true;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 5;
+    live.add(mesh);
+    return { def, geo };
+  });
+
+  const sunDir = new THREE.Vector3();
+  const updateSun = (elev: number): void => {
+    // 뒤 벽의 높은 창으로 드는 해는 더 가파르게 내리쬔다(빛 조각이 벽에서 너무 멀리 가지 않게).
+    if (sunBack) sunDir.set(-0.34, -(elev + 0.3), 1).normalize();
+    else sunDir.set(1, -elev, -0.34).normalize();
+    sun.position.copy(sunAim).addScaledVector(sunDir, -SUN_DIST);
+    for (const { def, geo } of shafts) {
+      const pos = geo.attributes.position as THREE.BufferAttribute;
+      const inset = 0.06;
+      const corners: Array<[number, number]> = [
+        [def.at - def.width / 2 + inset, def.bottom + inset],
+        [def.at + def.width / 2 - inset, def.bottom + inset],
+        [def.at + def.width / 2 - inset, def.top - inset],
+        [def.at - def.width / 2 + inset, def.top - inset],
+      ];
+      corners.forEach(([along, y], i) => {
+        // 창이 난 벽의 안쪽 면 위의 점.
+        const x = sunBack ? along : -W / 2 + 0.02;
+        const z = sunBack ? -D / 2 + 0.02 : along;
+        pos.setXYZ(i, x, y, z);
+        const travel = (y - 0.02) / -sunDir.y;
+        pos.setXYZ(i + 4, x + sunDir.x * travel, 0.02, z + sunDir.z * travel);
+      });
+      pos.needsUpdate = true;
+    }
+  };
+
+  // ---------- 밤에 켜지는 천장 쪽 등 ----------
+  for (const def of scene.room.lights ?? []) {
+    const light =
+      def.kind === 'spot'
+        ? new THREE.SpotLight(def.color, 0, def.distance, def.angle ?? 0.9, def.penumbra ?? 1, 1)
+        : new THREE.PointLight(def.color, 0, def.distance, 1);
+    light.position.set(def.at[0], def.y, def.at[1]);
+    if (light instanceof THREE.SpotLight) {
+      const [tx, tz] = def.target ?? def.at;
+      light.target.position.set(tx, def.targetY ?? 0, tz);
+      live.add(light.target);
+      if (def.shadow) {
+        light.shadow.mapSize.set(1024, 1024);
+        light.shadow.radius = 5;
+        light.shadow.bias = -0.0015;
+        light.shadow.normalBias = 0.04;
+        light.shadow.camera.near = 0.5;
+        light.shadow.camera.far = def.distance;
+      }
+    }
+    live.add(light);
+    fixtures.lamps.push({ light, night: def.night, shadow: def.shadow === true });
+  }
+
+  // ---------- 마무리 ----------
+  const merged = mergeStatic(fixed);
+  group.add(merged, live);
+
+  const applyMood = (m: Mood): void => {
+    hemi.color.copy(m.hemiSky);
+    hemi.groundColor.copy(m.hemiGround);
+    hemi.intensity = m.hemiInt;
+    key.color.copy(m.keyColor);
+    // 밤에는 낮출 해가 없으니 그대로 둔다.
+    const shade = softSun ? 1 - (1 - SOFT_SUN_SHADE) * Math.min(1, m.sunInt / 5) : 1;
+    key.intensity = m.keyInt * shade;
+    fill.color.copy(m.hemiSky);
+    fill.intensity = m.keyInt * 0.4 * shade;
+    sun.color.copy(m.sunColor);
+    // 노을의 진한 주황은 조금 덜어 낸다.
+    if (softSun) sun.color.lerp(WHITE, Math.min(0.3, Math.max(0, m.sunInt - SOFT_SUN_NOON) * 0.15));
+    sun.intensity = softSun
+      ? (Math.min(m.sunInt, SOFT_SUN_NOON) - Math.max(0, m.sunInt - SOFT_SUN_NOON) * 1.3) * SOFT_SUN_GAIN
+      : m.sunInt;
+    sun.visible = m.sunInt > 0.02;
+    updateSun(m.sunElev);
+    for (const skyMat of skyMats) {
+      skyMat.emissive.copy(m.sky);
+      skyMat.emissiveIntensity = m.skyGlow;
+    }
+    shaftMat.color.copy(m.sunColor).multiplyScalar(0.036 * m.shaft);
+    shaftMat.visible = m.shaft > 0.01;
+    for (const glow of fixtures.glows) {
+      glow.material.emissiveIntensity = glow.day + (glow.night - glow.day) * m.lamp;
+    }
+    for (const lamp of fixtures.lamps) {
+      lamp.light.intensity = lamp.night * m.lamp;
+      lamp.light.visible = m.lamp > 0.02;
+      if (lamp.shadow) lamp.light.castShadow = m.lamp > 0.02;
+    }
+    padMat.opacity = 1 - m.night * 0.45;
+  };
+
+  // 그림자 지도를 작게(값싸게) 또는 원래대로. 품질 조절기가 부른다.
+  const shadowLights: Array<{ light: THREE.Light & { shadow: THREE.LightShadow }; size: number }> = [
+    { light: key, size: 2048 },
+    { light: sun, size: 2048 },
+  ];
+  for (const lamp of fixtures.lamps) {
+    if (lamp.shadow) shadowLights.push({ light: lamp.light, size: lamp.light.shadow.mapSize.x });
+  }
+  const setShadowDetail = (scale: number): void => {
+    for (const { light, size } of shadowLights) {
+      const next = Math.max(256, Math.round(size * scale));
+      if (light.shadow.mapSize.x === next) continue;
+      light.shadow.mapSize.set(next, next);
+      light.shadow.map?.dispose();
+      light.shadow.map = null;
+    }
+  };
+
+  const tick = (time: number, dt: number): void => {
+    for (const ticker of fixtures.tickers) ticker(time, dt);
+  };
+
+  return {
+    group,
+    fixtures,
+    nav,
+    spots,
+    bounds: { minX: -W / 2, maxX: W / 2, minZ: -D / 2, maxZ: D / 2, height: H },
+    applyMood,
+    setShadowDetail,
+    tick,
+    clickables,
+  };
+}

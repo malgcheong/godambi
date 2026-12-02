@@ -1,0 +1,18 @@
+name = "godambi-push-relay"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+APNS_KEY_ID = "6M528TCAFY"  # Apple 푸시 키 ID (개인 팀 Keys 의 「GoDambi Push」)
+APNS_TEAM_ID = "65X52X2Z5S" # 앱을 내는 개인 팀
+BUNDLE_ID = "io.github.malgcheong.godambi"
+ATTEST_MODE = "apple"       # apple: App Attest 필수(출시) / trust: 옮기는 동안 보증서 없이도 / off: sandbox 표만. 빌드 6 진짜 아이폰 확인(12-02)
+
+# 비밀값은 여기 적지 않는다:
+#   npx wrangler secret put APNS_KEY       (.p8 파일 내용)
+#   npx wrangler secret put TICKET_SECRET  (32자 이상 무작위)
+
+[[ratelimits]]
+name = "PUSH_LIMIT"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 } # 표(기기) 하나당 1분에 30건

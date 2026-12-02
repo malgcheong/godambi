@@ -1,0 +1,39 @@
+[package]
+name = "nh-app"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sudal-app"
+path = "src/main.rs"
+
+[dependencies]
+nh-proto.workspace = true
+gpui-kit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+
+# 소켓은 GPUI 실행기 밖(전용 스레드의 tokio 런타임)에서 돈다.
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
+tokio-tungstenite = "0.26"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+futures-channel = "0.3"
+
+# 월드 뷰: Tiled 지도와 PNG 스프라이트.
+tiled = { version = "0.16.0", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# 월드 뷰(웹): GPUI 창 안에 자식 WebView 로 3D 월드를 띄운다. gpui-kit 과 같은 판으로 고정.
+gpui-webview = "=0.10.0"
+# gpui-webview 가 쓰는 wry 는 lb-wry 라는 이름으로 올라와 있다. 같은 것을 써야 타입이 맞는다.
+wry = { package = "lb-wry", version = "=0.53.3" }
+
+[build-dependencies]
+# Windows: assets/app.ico 를 실행 파일 아이콘 리소스로 넣는다(build.rs).
+embed-resource = "3"
+
+[dev-dependencies]
+# examples/fake_daemon.rs 용.
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util", "io-std"] }

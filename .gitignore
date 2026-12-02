@@ -1,0 +1,32 @@
+target/
+spikes/**/out/
+spikes/**/work/
+*.db
+*.db-wal
+*.db-shm
+dist/
+node_modules/
+web/world/dist/
+release/
+logs/
+
+# 밖(Tripo)에서 만든 모델 파일. 화면이 쓰는 것만 저장소에 넣고, 시험용으로 뽑은 나머지는 넣지 않는다.
+web/world/public/*.glb
+!web/world/public/otter-rig7.glb
+!web/world/public/otter-cap8.glb
+!web/world/public/penguin-rig1.glb
+!web/world/public/penguin-cap1.glb
+!web/world/public/redpanda-rig3.glb
+!web/world/public/redpanda-cap1.glb
+!web/world/public/polarbear-rig3.glb
+!web/world/public/polarbear-cap3.glb
+!web/world/public/dambi-rig6.glb
+!web/world/public/dambi-rig7.glb
+!web/world/public/dambi-rig8.glb
+!web/world/public/dambi-rig9.glb
+!web/world/public/dodo-rig1.glb
+!web/world/public/dambi-cap3.glb
+!web/world/public/dambi-cap4.glb
+
+# Tripo 소품 모델(라이선스 정할 때까지 저장소에 넣지 않는다)
+web/world/public/props/

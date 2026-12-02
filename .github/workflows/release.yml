@@ -1,0 +1,131 @@
+# v 로 시작하는 태그를 올리면 플랫폼별 묶음을 빌드해 GitHub Releases 초안으로 올린다.
+#   git tag v0.1.0 && git push origin v0.1.0
+# 초안은 내용을 확인한 뒤 Releases 화면에서 직접 공개한다.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, app: true }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/world/package-lock.json
+
+      - name: test
+        run: cargo test -p nh-proto -p nh-daemon -p nh-cli
+
+      - name: build (rust)
+        run: |
+          pkgs="-p nh-daemon -p nh-cli"
+          # 창 껍데기(GPUI)는 지금 Windows 에서만 쓴다. 다른 곳은 브라우저로 연다.
+          if [ "${{ matrix.app }}" = "true" ]; then pkgs="$pkgs -p nh-app"; fi
+          cargo build --release --target ${{ matrix.target }} $pkgs
+
+      - name: build (web)
+        working-directory: web/world
+        run: npm ci && npm run build
+
+      - name: package
+        id: pkg
+        run: |
+          label="${GITHUB_REF_NAME}"
+          [ "${GITHUB_REF_TYPE}" = tag ] || label="dev-${GITHUB_SHA::7}"
+          file="$(packaging/package.sh "$label" ${{ matrix.target }} | tail -n1)"
+          # Windows 의 Git Bash 는 /d/a/... 꼴 경로를 내놓는데 upload-artifact 는 이걸 못 찾는다.
+          # 저장소 기준 상대 경로로 넘긴다.
+          file="release/$(basename "$file")"
+          test -f "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      # 받은 사람처럼: 묶음을 빈 폴더에 풀고, 빈 데이터 폴더로 데몬을 띄워 화면이 나오는지 본다.
+      # (러너에는 claude 가 없다. 그래도 데몬과 화면은 떠야 한다.)
+      - name: smoke (풀어서 띄워 보기)
+        env:
+          FILE: ${{ steps.pkg.outputs.file }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/smoke"; rm -rf "$work"; mkdir -p "$work/data"
+          case "$FILE" in
+            *.zip) pwsh -NoProfile -Command "Expand-Archive -Path '$(cygpath -w "$FILE")' -DestinationPath '$(cygpath -w "$work/x")'" ;;
+            *) mkdir -p "$work/x" && tar -xzf "$FILE" -C "$work/x" ;;
+          esac
+          dir="$(ls -d "$work"/x/*/ | head -n1)"
+          port=47691
+          url="http://127.0.0.1:$port/"
+          if [ -f "$dir/run.sh" ]; then
+            "$dir/run.sh" --no-open -- --port $port --data-dir "$work/data"
+            log="$dir/logs/sudal-daemon.log"
+          else
+            log="$work/daemon.log"
+            "$dir/sudal-daemon.exe" --port $port --data-dir "$(cygpath -w "$work/data")" >"$log" 2>&1 &
+          fi
+          ok=0
+          for _ in $(seq 1 60); do
+            if curl -fsS -o "$work/index.html" "$url"; then ok=1; break; fi
+            sleep 0.5
+          done
+          if [ "$ok" != 1 ]; then echo "데몬이 응답하지 않아요"; cat "$log" || true; exit 1; fi
+          # 화면 파일(첫 JS)도 실제로 내주는지.
+          js="$(grep -oE 'assets/[^"]+\.js' "$work/index.html" | head -n1)"
+          test -n "$js"
+          curl -fsS -o /dev/null "$url$js"
+          # 처음 띄우면 설정·작업 폴더가 생기고, 새 세션 승인 기본값 안내가 들어 있다.
+          test -f "$work/data/config.toml"
+          grep -q 'session_approval' "$work/data/config.toml"
+          test -d "$work/data/workspace"
+          echo "smoke ok: $url$js"
+          # 띄운 데몬을 내린다.
+          if [ -f "$dir/run.sh" ]; then
+            kill "$(lsof -ti tcp:$port -sTCP:LISTEN)" || true
+          else
+            taskkill //F //IM sudal-daemon.exe || true
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ steps.pkg.outputs.file }}
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: checksums
+        run: cd out && sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: out/*

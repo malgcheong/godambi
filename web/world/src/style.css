@@ -1,0 +1,395 @@
+/* 화면 전체를 디오라마가 채운다. 이름표와 말풍선은 캔버스 위 HTML 층에 그린다. */
+:root {
+  --font: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+  --ink: #4a3b33;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #efdfcb;
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+/* 화면 층의 크기는 viewport.ts 가 잰 값(--app-w, --app-h)으로 정한다. 아이패드에서 돌린 뒤 inset: 0 이 옛 크기에 멈추는 일이 있었다. */
+#stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--app-w, 100%);
+  height: var(--app-h, 100%);
+  display: block;
+  cursor: default;
+  touch-action: none;
+  /* 휴대폰에서 길게 눌러도 글 고르기·메뉴가 뜨지 않게. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 가운데 단추로 옮기는 동안만 손 모양. */
+#stage.dragging { cursor: grabbing; }
+#stage.hover { cursor: pointer; }
+#stage.carrying { cursor: grabbing; }
+
+/* 캐릭터를 집어 옮길 때 커서를 따라오는 이름표. 다른 캐릭터 위면 색이 바뀐다. */
+.carry-tag {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  padding: 4px 9px;
+  border: 2px solid #fffaf0;
+  border-radius: 2px;
+  background: #2a2622;
+  color: #fff;
+  font: 800 13px/1.3 'Pretendard Variable', sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 3px 3px 0 rgba(42, 38, 34, 0.45);
+}
+.carry-tag.on-target { background: #2760b5; }
+.carry-tag.on-door { background: #c0392b; }
+.carry-tag.on-gym { background: #2f8f5b; }
+/* 꾸미는 동안에는 이름표와 말풍선을 숨긴다(캐릭터도 숨는다). */
+#overlay.decorating { visibility: hidden; }
+#overlay {
+  --tag-ink: #2a2622;
+  /* 테두리와 그림자는 글자보다 옅게 쓴다. */
+  --tag-line: rgb(42 38 34 / 0.62);
+  --tag-shade: rgb(42 38 34 / 0.3);
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--app-w, 100%);
+  height: var(--app-h, 100%);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* 한 사람 몫의 표지: 머리 위 기준점에 붙는다. */
+.actor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.tag {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  /* 종이 명찰: 잉크 테두리, 번지지 않는 그림자, 손으로 붙인 듯 살짝 비뚤다.
+     캐릭터가 주인공이라 선과 그림자는 옅게, 종이는 살짝 비치게 해서 방을 덜 가린다. */
+  transform: translateX(-50%) rotate(var(--tilt, -2deg));
+  width: max-content;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border: 1.5px solid var(--tag-line);
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--tag-ink);
+  background: rgb(255 250 240 / 0.86);
+  box-shadow: 1px 1px 0 var(--tag-shade);
+  transition: background 0.18s, transform 0.18s;
+}
+.actor:nth-child(even) { --tilt: 1.6deg; }
+/* 고른 사람: 그 사람 색을 종이에 섞어 칠하고 테두리를 또렷하게 한다. 글자는 잉크색 그대로 읽히게 색을 다 채우지 않는다. */
+.actor.selected .tag {
+  background: color-mix(in srgb, var(--accent, #ffe27a) 62%, #fffaf0);
+  border-color: color-mix(in srgb, var(--accent, #2a2622) 45%, #2a2622);
+  transform: translateX(-50%) scale(1.1) rotate(var(--tilt, -2deg));
+}
+
+/* 말풍선 자리 틀: 겹치면 위로 밀려 올라간다. 위치는 스크립트가 정한다. */
+.lift {
+  position: absolute;
+  left: 0;
+  width: max-content;
+  transform: translateX(-50%);
+}
+/* 밀려 올라간 말풍선과 주인을 잇는 줄. */
+.leader {
+  position: absolute;
+  left: -0.5px;
+  width: 1px;
+  background: var(--tag-line);
+}
+.leader[hidden] { display: none; }
+.bubble {
+  position: relative;
+  width: max-content;
+  max-width: 190px;
+  padding: 3px 8px 4px;
+  border: 1.5px solid var(--tag-line);
+  border-radius: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--tag-ink);
+  background: rgb(255 250 240 / 0.9);
+  box-shadow: 2px 2px 0 var(--tag-shade);
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-align: center;
+  transform-origin: 50% 120%;
+  animation: pop 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  /* 말풍선이 옆으로 비켜도 꼬리는 주인 머리 위에 남는다. */
+  left: calc(50% + var(--tail, 0px));
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: inherit;
+  border-right: 1.5px solid var(--tag-line);
+  border-bottom: 1.5px solid var(--tag-line);
+  transform: rotate(45deg);
+}
+.bubble[hidden] { display: none; }
+/* 글은 두 줄까지. 넘치면 말줄임표. */
+.bubble .txt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.bubble.dots {
+  display: flex;
+  gap: 5px;
+  padding: 9px 12px 9px;
+}
+.bubble.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #cdbfb4;
+  transition: background 0.15s, transform 0.15s;
+}
+.bubble.dots i.on {
+  background: #6b574c;
+  transform: translateY(-2px);
+}
+.bubble.sleep {
+  border-style: dashed;
+  color: #5c66a0;
+  font-weight: 800;
+  padding: 4px 10px 5px;
+}
+.bubble.sleep span {
+  display: inline-block;
+  /* 브라우저가 따로 합성하는 움직임이라 3D 장면을 다시 그리지 않는다. 끊기지 않게 부드럽게 둔다. */
+  animation: zfloat 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.bubble.sleep span:nth-child(2) {
+  font-size: 1.25em;
+  animation-delay: 0.5s;
+}
+.bubble.spin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bubble.spin i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 3px solid #d9c9bb;
+  border-top-color: #6b574c;
+  /* 브라우저가 따로 합성하는 움직임이라 3D 장면을 다시 그리지 않는다. */
+  animation: bgspin 0.9s linear infinite;
+  will-change: transform;
+}
+.bubble.alert {
+  min-width: 30px;
+  padding: 2px 9px 3px;
+  font-size: 14px;
+  font-weight: 800;
+  background: #ffc24a;
+  animation: pop 0.22s cubic-bezier(0.2, 1.4, 0.4, 1), bob 0.7s ease-in-out 0.22s infinite;
+}
+.bubble.error {
+  color: #fff;
+  background: #e2574c;
+}
+.bubble .tool {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 6px 1px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--accent, #7a8fb8);
+  vertical-align: 1px;
+}
+@keyframes pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes bgspin {
+  to { transform: rotate(360deg); }
+}
+@keyframes zfloat {
+  0%, 100% { transform: translateY(1px); opacity: 0.55; }
+  50% { transform: translateY(-3px); opacity: 1; }
+}
+
+/* 호스트가 화면을 쉬게 했을 때는 CSS 움직임도 멈춘다. */
+body.paused * {
+  animation-play-state: paused !important;
+}
+
+#pill {
+  position: fixed;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  padding: 4px 12px 5px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(70, 50, 44, 0.72);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+#pill[hidden], #clock[hidden] { display: none; }
+#clock {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  padding: 3px 10px 4px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(70, 50, 44, 0.55);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「시키기」 를 분류하는 동안 출입문 위의 「?」. 기준점은 문 위 한 점, 거기서 위로 떠 있다. */
+.door-ask {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.door-ask::before {
+  content: '?';
+  position: absolute;
+  left: -19px;
+  bottom: 6px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #2a2622;
+  border-radius: 3px;
+  background: #fffaf0;
+  color: #2760b5;
+  font-family: 'Pretendard Variable', sans-serif;
+  font-weight: 900;
+  font-size: 22px;
+  box-shadow: 3px 3px 0 #2a2622;
+  animation: door-ask-bob 1.1s ease-in-out infinite;
+}
+.door-ask { font-size: 0; }
+/* 「시키기」 도토 머리 위 말(구성원 말풍선과 같은 모양). 자리 점이 꼬리 끝이다. */
+.clerk-say {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.clerk-say[hidden] { display: none; }
+.clerk-say .bubble {
+  position: absolute;
+  left: 0;
+  bottom: 10px;
+  translate: -50% 0;
+  background: #fff6c8;
+  font-size: 12.5px;
+}
+@keyframes door-ask-bob {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-7px) rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door-ask::before { animation: none; }
+}
+
+/* 방 바꾸기: 방과 이름표가 잠깐 흐려졌다가 새 방으로 밝아진다(배경색은 그대로 남는다). */
+#stage,
+#overlay {
+  transition: opacity 0.14s ease-out;
+}
+body.swapping #stage,
+body.swapping #overlay {
+  opacity: 0;
+}
+
+/* 자란 정도: 이름표 안, 이름 옆의 「기억 3」. 서랍에 기억이 쌓였거나 맡은 매뉴얼이 있을 때만 보인다.
+   이름보다 앞에 나서지 않게 작고 옅게 쓴다. */
+.tag-grow {
+  margin-left: 5px;
+  padding-left: 5px;
+  border-left: 1.5px solid var(--tag-line);
+  font-size: 10px;
+  font-weight: 600;
+  color: color-mix(in srgb, currentColor 62%, transparent);
+}
+.tag-grow[hidden] {
+  display: none;
+}
+
+/* 남은 시간: 이름표 안, 이름 옆의 「4:32」. 세션이 어림한 일을 하는 동안만 보인다. */
+.tag-time {
+  margin-left: 5px;
+  padding-left: 5px;
+  border-left: 1.5px solid var(--tag-line);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tag-time[hidden] {
+  display: none;
+}
+/* 기다리는 중(시계가 멈췄다): 흐리게, 앞에 멈춤 표시. */
+.tag-time.paused {
+  color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.tag-time.paused::before {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 7px;
+  margin-right: 4px;
+  border-left: 2px solid var(--tag-ink);
+  border-right: 2px solid currentColor;
+}
+/* 예상보다 길어짐: 넘긴 만큼 「+1:20」 을 붉게. */
+.tag-time.over {
+  color: #c2452d;
+}
+.actor.selected .tag-time.over {
+  color: #a52a20;
+}

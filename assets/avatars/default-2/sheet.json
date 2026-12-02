@@ -1,0 +1,80 @@
+{
+ "frame_w": 16,
+ "frame_h": 24,
+ "anchor": [
+  8,
+  22
+ ],
+ "animations": {
+  "idle_down": {
+   "row": 0,
+   "frames": 2,
+   "fps": 2
+  },
+  "idle_up": {
+   "row": 1,
+   "frames": 2,
+   "fps": 2
+  },
+  "idle_left": {
+   "row": 2,
+   "frames": 2,
+   "fps": 2
+  },
+  "idle_right": {
+   "row": 3,
+   "frames": 2,
+   "fps": 2
+  },
+  "walk_down": {
+   "row": 4,
+   "frames": 4,
+   "fps": 8
+  },
+  "walk_up": {
+   "row": 5,
+   "frames": 4,
+   "fps": 8
+  },
+  "walk_left": {
+   "row": 6,
+   "frames": 4,
+   "fps": 8
+  },
+  "walk_right": {
+   "row": 7,
+   "frames": 4,
+   "fps": 8
+  },
+  "sit_type": {
+   "row": 8,
+   "frames": 2,
+   "fps": 6
+  },
+  "think": {
+   "row": 9,
+   "frames": 2,
+   "fps": 1
+  },
+  "read": {
+   "row": 10,
+   "frames": 2,
+   "fps": 1
+  },
+  "sleep": {
+   "row": 11,
+   "frames": 2,
+   "fps": 1
+  },
+  "alert": {
+   "row": 12,
+   "frames": 2,
+   "fps": 4
+  },
+  "down": {
+   "row": 13,
+   "frames": 2,
+   "fps": 2
+  }
+ }
+}

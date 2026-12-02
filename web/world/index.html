@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>고담비 · 우리 집</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="apple-mobile-web-app-title" content="고담비" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <!-- 첫 화면이 그려질 때까지 띄우는 로딩 판. 화면 코드·글꼴·모델을 받는 동안 빈 화면 대신 보인다.
+         style.css 보다 먼저 보여야 하므로 여기에 바로 적는다. main.ts 가 첫 그림을 그린 뒤 걷는다. -->
+    <style>
+      #loader { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+        background: #fff6e6; transition: opacity 0.35s ease; }
+      #loader img { width: 96px; height: 96px; border-radius: 22px; animation: loader-breathe 1.6s ease-in-out infinite; }
+      #loader.done { opacity: 0; pointer-events: none; }
+      @keyframes loader-breathe { 50% { transform: scale(0.94); } }
+      @media (prefers-reduced-motion: reduce) { #loader img { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="loader" aria-label="불러오는 중"><img src="./apple-touch-icon.png" alt="" /></div>
+    <canvas id="stage"></canvas>
+    <div id="overlay"></div>
+    <div id="pill" hidden>연결 끊김</div>
+    <div id="clock" hidden></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,2 @@
+// Window / taskbar icon. GPUI on Windows loads icon resource 1 from the exe.
+1 ICON "../../assets/app.ico"

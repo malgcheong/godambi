@@ -1,0 +1,12 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/icon.svg"><title>담비 세 가지 표정</title><style>body{margin:0;background:#f5efe4;font-family:system-ui;color:#44382d}header{position:absolute;top:20px;width:100%;text-align:center;pointer-events:none}h1{font-size:22px;margin:0}p{font-size:14px}footer{position:absolute;bottom:24px;display:flex;width:100%;justify-content:space-around;font-weight:600}canvas{display:block}</style><header><h1>같은 담비 · 세 가지 표정</h1><p>원본 웃음 유지 / 반가움은 몸동작 / 졸 때 눈 감기</p></header><footer><span>평소</span><span>완료·반가움</span><span>졸 때</span></footer><script type="module">
+import * as T from 'three';
+import {ModelAvatar,DAMBI} from '/src/model.ts';
+const q=new URLSearchParams(location.search), scene=new T.Scene();scene.background=new T.Color('#f5efe4');
+const camera=new T.PerspectiveCamera(30,innerWidth/innerHeight,.01,20);camera.position.set(0,.9,4.1);camera.lookAt(0,.42,0);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(devicePixelRatio);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;document.body.append(renderer.domElement);
+scene.add(new T.HemisphereLight(0xfff5df,0x9e8b7c,2.5));const light=new T.DirectionalLight(0xfff4e4,3);light.position.set(-2,4,3);scene.add(light);
+const avatars=Array.from({length:3},()=>{const a=new ModelAvatar(DAMBI,{body:0x503622,accent:0xeebc35},0,()=>window.failed=true);scene.add(a.root);return a});
+window.avatars=avatars;window.scene=scene;window.camera=camera;window.pause=false;
+let t=0;
+function tick(){if(!window.pause){t+=1/60;avatars.forEach((a,i)=>{a.override={nod:0,yaw:0,tilt:0,eye:i===2?1:0};a.update(1/60,2,{x:(i-1)*.85,z:0,facing:Number(q.get('angle')||0),animation:i===1?'chat':i===2?'sleep':'idle',seat:null,selected:false,cameraDir:[0,1]})});}renderer.render(scene,camera);requestAnimationFrame(tick)}tick();
+</script></html>

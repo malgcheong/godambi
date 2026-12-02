@@ -1,0 +1,69 @@
+# 고담비 아이폰 앱. Xcode 프로젝트는 이 파일로 만든다(손으로 고치지 않는다).
+#
+#   cd web/world && npm ci && npm run build     # 앱 안에 넣을 3D 화면
+#   cd ios && xcodegen generate                 # Godambi.xcodeproj 생성
+#   open Godambi.xcodeproj
+#
+# TestFlight: 서명 없이 archive(CODE_SIGNING_ALLOWED=NO) 하면 권한 목록이 빠진다. 내보내기 전에
+#   codesign -f -s - --entitlements Godambi/Godambi.entitlements --generate-entitlement-der <archive>/Products/Applications/Godambi.app
+# 로 붙여 두면 -exportArchive 가 aps-environment 를 production 으로 바꿔 서명한다.
+# 알림을 쓰려면 PUSH_RELAY_URL 에 중계기 주소를 넣는다(비어 있으면 알림 등록을 하지 않는다).
+#
+# 번들 ID 는 맥 앱과 같다(12-01 결정). 팀은 개인 팀만 쓴다.
+name: Godambi
+options:
+  bundleIdPrefix: io.github.malgcheong
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: 65X52X2Z5S
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "6"
+    SWIFT_VERSION: "5.0"
+targets:
+  Godambi:
+    type: application
+    platform: iOS
+    sources:
+      - path: Godambi
+      # 3D 화면(web/world 빌드)을 통째로 앱에 넣는다. 앱 안에서는 dist/ 로 보인다.
+      - path: ../web/world/dist
+        type: folder
+        buildPhase: resources
+    # 알림 권한. 개발 빌드는 development, App Store·TestFlight 로 내보낼 때 Xcode 가 production 으로 바꾼다.
+    entitlements:
+      path: Godambi/Godambi.entitlements
+      properties:
+        aps-environment: development
+        # App Attest(중계기가 진짜 앱인지 보는 보증서). App Store·TestFlight 빌드는 이 값과 상관없이 production 이다.
+        com.apple.developer.devicecheck.appattest-environment: development
+    # 앱 링크: 아이폰 카메라로 맥의 QR(godambi://pair?url=…)을 찍어도 이 앱이 열린다.
+    info:
+      path: Godambi/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # 알림 중계기 주소(services/push-relay). 비어 있으면 알림 등록을 하지 않는다.
+        GodambiPushRelay: $(PUSH_RELAY_URL)
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.malgcheong.godambi
+            CFBundleURLSchemes: [godambi]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.malgcheong.godambi
+        PRODUCT_NAME: Godambi
+        PUSH_RELAY_URL: https://godambi-push-relay.godambi-push-relay.workers.dev
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: GoDambi
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        INFOPLIST_KEY_NSCameraUsageDescription: 맥의 고담비 설정 화면에 뜬 QR 코드를 찍어 연결해요.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO

@@ -1,0 +1,20 @@
+#!/bin/sh
+# 커밋 메시지 첫 줄이 CONTRIBUTING.md 의 규칙을 따르는지 본다.
+# 켜기: cp tools/git-hooks/commit-msg .git/hooks/commit-msg  (Windows 도 Git Bash 로 같다)
+first=$(sed -n '1p' "$1")
+case "$first" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+types='feat|fix|refactor|perf|test|docs|build|ci|chore|revert'
+if printf '%s\n' "$first" | grep -Eq "^($types)(\([a-z0-9,-]+\))?!?: [^ ]"; then
+  exit 0
+fi
+cat >&2 <<MSG
+커밋 거부: 첫 줄이 규칙에 맞지 않는다.
+  지금: $first
+  규칙: <종류>(<범위>): <요약>     예) fix(win): start.vbs 가 로그 파일이 붙잡혀 있어도 죽지 않게 한다
+  종류: feat fix refactor perf test docs build ci chore revert
+  범위(선택): app cli daemon proto web win release assets docs
+자세한 것은 CONTRIBUTING.md
+MSG
+exit 1

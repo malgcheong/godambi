@@ -1,0 +1,15 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>담비 실제 모델 비교</title><style>body{margin:0;background:#f5efe4;font-family:system-ui;color:#44382d}header{position:absolute;top:24px;width:100%;text-align:center;pointer-events:none}h1{font-size:22px;margin:0}p{font-size:14px}footer{position:absolute;bottom:25px;display:flex;width:100%;justify-content:space-around;font-weight:600}</style><header><h1>앱 안 담비 · 실제 3D 모델</h1><p>같은 조명과 자세에서 비교</p></header><footer><span>수정 전</span><span>수정 후</span></footer><script type="module">
+import * as T from 'three';
+import {ModelAvatar,DAMBI} from '/src/model.ts';
+const q=new URLSearchParams(location.search);
+const scene=new T.Scene();scene.background=new T.Color('#f5efe4');
+const camera=new T.PerspectiveCamera(30,innerWidth/innerHeight,.01,20);camera.position.set(0,1.05,3.4);camera.lookAt(0,.4,0);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(devicePixelRatio);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;document.body.append(renderer.domElement);
+scene.add(new T.HemisphereLight(0xfff5df,0x9e8b7c,2.5));const light=new T.DirectionalLight(0xfff4e4,3);light.position.set(-2,4,3);light.castShadow=true;light.shadow.mapSize.set(2048,2048);light.shadow.camera.left=-2;light.shadow.camera.right=2;light.shadow.camera.top=2;light.shadow.camera.bottom=-2;light.shadow.normalBias=.015;scene.add(light);
+const ground=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({color:0xf5efe4,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.006;ground.receiveShadow=true;scene.add(ground);
+const before={...DAMBI,url:'/dambi-rig7.glb',cap:'/dambi-cap3.glb',expressions:undefined,eyes:[[.311,.767,-.117],[.312,.774,.113]],eyeRadius:.032,eyeBall:.037,headCenter:[.15,.76,0],armRest:{down:1.3,fwd:.3},tail:['Tail01','Tail02','Tail03','Tail04'],tailStraight:true};
+const avatars=[before,DAMBI].map((spec,i)=>{const a=new ModelAvatar(spec,{body:0x503622,accent:0xeebc35,gear:q.get('gear')||undefined},0,()=>window.failed=true);scene.add(a.root);return a});
+window.avatars=avatars;window.camera=camera;window.scene=scene;
+const animation=q.get('animation')||'idle';let t=0;
+function tick(){t+=1/60;avatars.forEach((a,i)=>a.update(1/60,q.has('still')?2:t,{x:i? .48:-.48,z:0,facing:Number(q.get('angle')||0),animation,seat:null,selected:false,cameraDir:[0,1],water:animation.startsWith('swim')?1:0}));renderer.render(scene,camera);requestAnimationFrame(tick)}tick();
+</script></html>

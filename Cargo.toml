@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["crates/nh-proto", "crates/nh-daemon", "crates/nh-app", "crates/nh-cli", "spikes/sprite-crisp"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+nh-proto = { path = "crates/nh-proto" }
+
+# GPUI 는 0.x 이고 매주 바뀐다. 정확한 버전으로 고정하고, 올릴 때는 한 번에 올린다.
+gpui-kit = "=0.10.0"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time", "net", "signal", "fs"] }
+tokio-tungstenite = "0.26"
+tungstenite = "0.26"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+toml = "0.9"
+uuid = { version = "1", features = ["v4"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

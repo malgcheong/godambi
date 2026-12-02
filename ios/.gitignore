@@ -1,0 +1,4 @@
+# xcodegen 이 project.yml 로 만든다.
+Godambi.xcodeproj/
+build/
+DerivedData/

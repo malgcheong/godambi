@@ -1,0 +1,107 @@
+/* 종이 명찰 모양: 방 위에 뜨는 칩·탭·판을 체육관 락커의 명찰과 서류처럼 그린다.
+ *
+ * 굵은 잉크 테두리, 번지지 않는 그림자, 각진 모서리, 도장 같은 상태 표시.
+ * ui.css 뒤에 읽혀 모양만 덮어쓴다(배치·크기는 ui.css 가 정한다). 방 안의 이름표·말풍선은 style.css 에 있다.
+ * Astryx 부품은 자기 클래스로 모양을 박아 두어서, 그 위를 덮는 줄에는 !important 가 필요하다.
+ */
+:root {
+  --nt-ink: #2a2622;
+  --nt-paper: #fffaf0;
+  --nt-kraft: #e9dfc8;
+  --nt-hi: #ffe27a;
+  --nt-sh: #2a2622;
+  --lift: 6px 6px 0 var(--nt-sh);
+  --lift-small: 3px 3px 0 var(--nt-sh);
+  --panel: #fffaf0;
+}
+body.night {
+  --nt-ink: #efe6d2;
+  --nt-paper: #23254a;
+  --nt-kraft: #171937;
+  --nt-hi: #f2c94c;
+  --nt-sh: #07081a;
+  --panel: #23254a;
+}
+
+/* ---- 위쪽 탭: 서류철 색인 ---- */
+.ui .views { padding: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; border-bottom: 2px solid var(--nt-ink); }
+.ui .views .astryx-segmented-control { background: none !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; gap: 0 !important; align-items: flex-end !important; border-radius: 0 !important; }
+.ui .views .astryx-segmented-control::before, .ui .views .astryx-segmented-control::after { display: none !important; }
+.ui .views .astryx-segmented-control-item {
+  min-height: 0 !important; height: auto !important; padding: 5px 15px 5px !important; margin: 0 -2px 0 0 !important;
+  border: 2px solid var(--nt-ink) !important; border-bottom: 0 !important; border-radius: 7px 7px 0 0 !important;
+  background: var(--nt-kraft) !important; color: var(--dim) !important; box-shadow: none !important;
+  font-family: var(--font-body) !important; font-weight: 800 !important; font-size: 14px !important;
+}
+.ui .views .astryx-segmented-control-item[aria-checked='true'], .ui .views .astryx-segmented-control-item[aria-pressed='true'], .ui .views .astryx-segmented-control-item[data-selected='true'] {
+  background: var(--nt-paper) !important; color: var(--ink) !important; padding-top: 10px !important; position: relative; top: 2px;
+}
+
+/* ---- 사용량·캐릭터·종: 붙인 스티커 ---- */
+.ui .usage, .ui .bell, .ui .banner {
+  border: 2px solid var(--nt-ink) !important; border-radius: 3px !important; background: var(--nt-paper) !important;
+  box-shadow: 3px 3px 0 var(--nt-sh) !important; color: var(--ink) !important; font-weight: 700 !important; outline: 0;
+}
+.ui button.usage { transform: rotate(-1.4deg); }
+.ui .bell { border-radius: 3px !important; }
+
+/* ---- 방 고르기: 라벨 테이프 ---- */
+
+/* ---- 구성원: 락커 명찰 ---- */
+.ui .chip {
+  position: relative; border: 2px solid var(--nt-ink) !important; border-radius: 3px !important; background: var(--nt-paper) !important;
+  box-shadow: 3px 3px 0 var(--nt-sh) !important; padding-left: 12px !important; transition: none !important;
+}
+.ui .dock .chip:nth-child(odd) { transform: rotate(-1deg); }
+.ui .dock .chip:nth-child(even) { transform: rotate(0.9deg); }
+.ui .chip.selected { background: var(--nt-hi) !important; border-color: var(--nt-ink) !important; --ink: #2a2622; --dim: #5c5346; color: #2a2622; }
+/* 상태 점 → 명찰 끈 구멍(안쪽 색이 구성원 색) */
+.ui .chip-dot { width: 11px !important; height: 11px !important; border: 2px solid var(--nt-ink); box-sizing: border-box; }
+.ui .chip-name { font-family: var(--font-body) !important; font-weight: 800 !important; font-size: 15px !important; }
+/* 상태 → 도장 */
+.ui .chip-status { font-weight: 800 !important; font-size: 11.5px !important; padding: 0 5px; border: 1.5px solid currentColor; border-radius: 2px; transform: rotate(-3deg); justify-self: start; letter-spacing: 0.02em; max-width: none !important; }
+.ui .chip.quiet .chip-status { border-style: dashed; font-weight: 600 !important; }
+.ui .chip.selected.bad .chip-status { color: #a52a20; } .ui .chip.selected.warn .chip-status { color: #7a4a00; } .ui .chip.selected.ok .chip-status { color: #17603a; } .ui .chip.selected.busy .chip-status { color: #1f4f9a; }
+.ui .chip-gauge { height: 5px !important; border-radius: 0 !important; background: transparent !important; border: 1.5px solid var(--nt-ink); box-sizing: border-box; }
+.ui .chip-gauge i { border-radius: 0 !important; }
+
+/* ---- 대화 판: 클립보드 종이 ---- */
+.ui .panel, .ui .sheet { border: 2px solid var(--nt-ink); border-radius: 5px !important; box-shadow: 6px 6px 0 var(--nt-sh) !important; background: var(--nt-paper) !important; }
+.ui .chat-head { border-bottom: 2px dashed var(--nt-ink) !important; }
+.ui .chat-name { font-family: var(--font-body) !important; font-weight: 900 !important; font-size: 24px !important; letter-spacing: -0.02em; }
+.ui .pill { background: transparent !important; border: 2px solid currentColor; border-radius: 3px !important; font-weight: 800 !important; transform: rotate(-4deg); padding: 0 8px !important; letter-spacing: 0.04em; }
+.ui .composer { border-top: 2px solid var(--nt-ink) !important; }
+.ui .composer .chip-editor { border: 2px solid var(--nt-ink) !important; border-radius: 3px !important; background: var(--panel) !important; }
+.ui .send-pill { border: 2px solid var(--nt-ink) !important; border-radius: 3px !important; box-shadow: 2px 2px 0 var(--nt-sh) !important; }
+.ui .composer .astryx-button { border: 2px solid var(--nt-ink) !important; border-radius: 3px !important; }
+.ui .bubble-mine { border: 2px solid var(--nt-ink); border-radius: 3px !important; background: var(--nt-hi) !important; color: #2a2622 !important; box-shadow: 2px 2px 0 var(--nt-sh); }
+/* 내 말풍선에서 글을 끌어 고르면 뒤집힌 색으로 또렷이 보이게 한다. 기본 강조색(구성원 색을 섞은 것)은 말풍선 바탕과 비슷해 고른 티가 나지 않았다. */
+.ui .bubble-mine::selection, .ui .bubble-mine *::selection { background: #2a2622; color: #fff3c4; }
+
+/* ---- 아래 시키기 칸: 접수 창구 쪽지 ---- */
+.ui .route-bar { border: 2px solid var(--nt-ink) !important; border-radius: 4px !important; background: var(--nt-paper) !important; box-shadow: 4px 4px 0 var(--nt-sh) !important; outline: 0 !important; }
+.ui .route-attach { border: 2px solid var(--nt-ink) !important; border-radius: 3px !important; background: var(--nt-kraft) !important; }
+.ui .route-send { border: 2px solid var(--nt-ink) !important; border-radius: 3px !important; font-weight: 800 !important; opacity: 1 !important; }
+
+/* ---- 안쪽 판: 카드·단추·입력칸·대화상자도 각진 종이로 ---- */
+/* ui.css 의 둥근 모서리는 이 두 값을 거친다(값을 지우면 원래의 둥근 모양으로 돌아간다). */
+:root, [data-astryx-theme] {
+  --r-pill: 3px;
+  --r-card: 4px;
+  --radius-full: 3px;
+  --radius-element: 3px;
+  --radius-container: 4px;
+  --radius-chat: 4px;
+  --radius-page: 5px;
+  --lift-card: 2px 2px 0 var(--nt-sh);
+}
+.ui .btn { border: 2px solid var(--nt-ink); font-weight: 700; }
+.ui .btn.ghost { border-color: transparent; font-weight: 500; }
+.ui .btn.primary { border-color: var(--nt-ink); box-shadow: 2px 2px 0 var(--nt-sh); }
+.ui .btn.danger { border-color: var(--bad); }
+.ui select, .ui .editor input:not([type]), .ui .editor textarea { border: 2px solid var(--nt-ink); }
+.ui .stop-pill { border: 2px solid var(--nt-ink) !important; border-radius: 3px !important; }
+.ui .tool, .ui .permission, .ui .task { border-width: 2px; }
+.ui .permission { border-style: dashed; }
+.ui .notice { border: 1.5px solid var(--nt-ink); box-shadow: 2px 2px 0 var(--nt-sh); }
+/* 큰 판이 열리면 방 고르기 띠는 판 밑에 깔린다. 검은 띠라 가장자리가 비쳐 보이므로 숨긴다. */
