@@ -25,7 +25,7 @@
   | `revert` | 되돌림 |
 
 - **범위** (고친 곳이 한 군데면 쓴다, 여럿이면 뺀다)
-  `app`(데스크톱 앱 `crates/nh-app`) · `cli`(`sudal` 명령) · `daemon` · `proto` · `web`(3D 방·채팅 화면 `web/world`) ·
+  `app`(데스크톱 앱 `crates/nh-app`) · `cli`(`dambi` 명령) · `daemon` · `proto` · `web`(3D 방·채팅 화면 `web/world`) ·
   `win`(Windows 전용: `start.vbs`·`run.ps1`) · `release`(묶음·배포) · `assets`(로고·아이콘·모델 파일) · `docs`
 - **요약**: 한국어 한 줄, 무엇이 달라지는지 「~한다」 로 끝낸다. 마침표는 찍지 않는다. 50자 안팎.
 - 쓰는 사람이 바꿔야 하는 것이 생기면(설정·데이터 폴더·명령 이름) 종류 뒤에 `!` 를 붙인다. 예) `refactor!: 앱 이름을 수달짐으로 바꾼다`

@@ -1,6 +1,6 @@
 # 고담비를 한 줄로 설치한다 (Windows). 릴리스 묶음을 받아 풀고 띄운다.
 #
-#   irm https://raw.githubusercontent.com/malgcheong/sudal-gym/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/malgcheong/godambi/main/install.ps1 | iex
 #
 # 다시 돌리면 최신 묶음으로 바꾼다(데이터 폴더와 dist\ 의 로그는 그대로 둔다).
 # PowerShell 로 받은 파일에는 "인터넷에서 받음" 표시가 붙지 않아 SmartScreen 경고 없이 실행된다.
@@ -9,7 +9,7 @@
 #   GODAMBI_VERSION      받을 릴리스 태그 (기본: 최신 릴리스. 예: v0.1.0)
 #   GODAMBI_HOME         풀어 둘 폴더 (기본: %LOCALAPPDATA%\Programs\godambi)
 #   GODAMBI_NO_RUN=1     설치만 하고 띄우지 않는다
-#   GODAMBI_RELEASE_URL  릴리스 주소 (기본: https://github.com/malgcheong/sudal-gym/releases)
+#   GODAMBI_RELEASE_URL  릴리스 주소 (기본: https://github.com/malgcheong/godambi/releases)
 
 # 받다가 끊긴 스크립트가 반만 실행되지 않게 전부 함수 안에 두고 맨 끝에서 부른다.
 function Install-Godambi {
@@ -17,7 +17,7 @@ function Install-Godambi {
     $ProgressPreference = 'SilentlyContinue'   # 진행 막대를 그리면 Windows PowerShell 5.1 에서 받기가 몹시 느리다
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    $releases = if ($env:GODAMBI_RELEASE_URL) { $env:GODAMBI_RELEASE_URL } else { 'https://github.com/malgcheong/sudal-gym/releases' }
+    $releases = if ($env:GODAMBI_RELEASE_URL) { $env:GODAMBI_RELEASE_URL } else { 'https://github.com/malgcheong/godambi/releases' }
     $home_ = if ($env:GODAMBI_HOME) { $env:GODAMBI_HOME } else { Join-Path $env:LOCALAPPDATA 'Programs\godambi' }
     $version = $env:GODAMBI_VERSION
 
@@ -38,7 +38,7 @@ function Install-Godambi {
         $version = [Uri]::UnescapeDataString($Matches[1])
     }
 
-    $name = "sudal-gym-$version-$target"
+    $name = "godambi-$version-$target"
     $file = "$name.zip"
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("godambi-install-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force $tmp | Out-Null
@@ -69,7 +69,7 @@ function Install-Godambi {
         # --- 풀기 --------------------------------------------------------------
         Expand-Archive -Path $zip -DestinationPath $tmp -Force
         $src = Join-Path $tmp $name
-        if (-not (Test-Path (Join-Path $src 'sudal-daemon.exe')) -or -not (Test-Path (Join-Path $src 'run.ps1'))) {
+        if (-not (Test-Path (Join-Path $src 'godambi-daemon.exe')) -or -not (Test-Path (Join-Path $src 'run.ps1'))) {
             throw "묶음 안이 예상과 달라요 ($file)."
         }
 
@@ -104,7 +104,7 @@ function Install-Godambi {
         $shortcut.WorkingDirectory = $home_
         $shortcut.Description = '고담비'
         # 아이콘을 정하지 않으면 PowerShell 아이콘으로 보인다. 창 프로그램에 든 고담비 아이콘을 쓴다.
-        $appExe = Join-Path $home_ 'sudal-app.exe'
+        $appExe = Join-Path $home_ 'godambi-app.exe'
         if (Test-Path $appExe) { $shortcut.IconLocation = "$appExe,0" }
         $shortcut.Save()
         Write-Host '시작 메뉴에 「고담비」 를 넣었어요. 다음부터는 거기서 띄우면 돼요.'
@@ -116,7 +116,7 @@ function Install-Godambi {
     # --- 띄우기 ----------------------------------------------------------------
     if ($env:GODAMBI_NO_RUN -eq '1') { return }
     & $ps -NoProfile -ExecutionPolicy Bypass -File $run
-    if ($upgrade -and (Get-Process sudal-daemon -ErrorAction SilentlyContinue)) {
+    if ($upgrade -and (Get-Process godambi-daemon -ErrorAction SilentlyContinue)) {
         Write-Host '떠 있던 데몬은 옛 버전 그대로일 수 있어요. 새 버전으로 바꾸려면:'
         Write-Host "  powershell -ExecutionPolicy Bypass -File `"$run`" -Restart"
         Write-Host '(주의: 돌던 구성원 세션이 끊겨요.)'

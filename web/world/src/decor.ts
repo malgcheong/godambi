@@ -175,9 +175,9 @@ function readCustom(value: unknown): { custom: RoomCustom; dropped: number } | n
   return { custom: { version: 1, base: raw.base, furniture, style, avatar }, dropped };
 }
 
-// 내보내는 파일에 붙이는 표시. 가져올 때 고담비 방 파일인지 알아본다(없어도 모양이 맞으면 받는다). 옛 이름(남홀딩스) 표시도 받는다.
-const FILE_MARK = 'sudal-gym-room';
-const OLD_FILE_MARK = 'nam-holdings-room';
+// 내보내는 파일에 붙이는 표시. 가져올 때 고담비 방 파일인지 알아본다(없어도 모양이 맞으면 받는다). 옛 이름(수달짐·남홀딩스) 표시도 받는다.
+const FILE_MARK = 'godambi-room';
+const OLD_FILE_MARKS = ['sudal-gym-room', 'nam-holdings-room'];
 
 // 가져온 파일을 읽는다. 받을 수 없으면 까닭을 글로 돌려준다.
 export function readRoomFile(text: string, baseName: string): { custom: RoomCustom; dropped: number } | string {
@@ -189,7 +189,7 @@ export function readRoomFile(text: string, baseName: string): { custom: RoomCust
     return 'JSON 파일이 아니에요';
   }
   const mark = value && typeof value === 'object' ? (value as Record<string, unknown>).app : undefined;
-  if (mark !== undefined && mark !== FILE_MARK && mark !== OLD_FILE_MARK) return '고담비 방 배치 파일이 아니에요';
+  if (mark !== undefined && mark !== FILE_MARK && !OLD_FILE_MARKS.includes(mark as string)) return '고담비 방 배치 파일이 아니에요';
   const read = readCustom(value);
   if (!read) return '고담비 방 배치 파일이 아니에요';
   if (read.custom.base !== baseName) return `다른 방(${read.custom.base})의 배치라 가져올 수 없어요`;
@@ -204,7 +204,7 @@ export function downloadRoom(custom: RoomCustom): void {
   const pad = (n: number): string => String(n).padStart(2, '0');
   const link = document.createElement('a');
   link.href = url;
-  link.download = `sudal-gym-room-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.json`;
+  link.download = `godambi-room-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.json`;
   document.body.append(link);
   link.click();
   link.remove();

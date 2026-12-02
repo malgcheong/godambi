@@ -229,7 +229,7 @@ pub fn run_cli() -> Result<()> {
     let data = match args.next().as_deref() {
         Some("--data-dir") => PathBuf::from(args.next().context("데이터 폴더가 필요해요")?),
         None => crate::config::default_data_dir()?,
-        _ => bail!("사용법: sudal-daemon memory [--data-dir <폴더>] < 요청.json"),
+        _ => bail!("사용법: godambi-daemon memory [--data-dir <폴더>] < 요청.json"),
     };
     if args.next().is_some() { bail!("추가 인자는 받지 않아요. 요청은 JSON 표준 입력으로 주세요"); }
     crate::memory::set_root(&data);

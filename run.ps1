@@ -12,22 +12,22 @@
 #   run.ps1            떠 있는 것은 그대로 두고, 없는 것만 띄운다
 #   run.ps1 -Restart   데몬과 화면을 내리고 최신 빌드로 다시 띄운다
 #
-# 데몬은 창 없이 뜬다. 로그: dist\sudal-daemon.log (직전 실행 것은 sudal-daemon.log.old)
+# 데몬은 창 없이 뜬다. 로그: dist\godambi-daemon.log (직전 실행 것은 godambi-daemon.log.old)
 param([switch]$Restart)
 
 $dist = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 
-# 데몬, 화면, sudal 명령(구성원들이 일을 넘길 때 부른다)이 한 묶음이다. 데몬 기준으로 더 최근 빌드를 고른다.
+# 데몬, 화면, dambi 명령(구성원들이 일을 넘길 때 부른다)이 한 묶음이다. 데몬 기준으로 더 최근 빌드를 고른다.
 # 릴리스 묶음을 풀었으면 실행 파일이 이 스크립트 옆에 있다.
 $src = @((Join-Path $PSScriptRoot 'target\release'), (Join-Path $PSScriptRoot 'target\debug'), $PSScriptRoot) |
-    Where-Object { Test-Path (Join-Path $_ 'sudal-daemon.exe') } |
-    Sort-Object { (Get-Item (Join-Path $_ 'sudal-daemon.exe')).LastWriteTime } -Descending |
+    Where-Object { Test-Path (Join-Path $_ 'godambi-daemon.exe') } |
+    Sort-Object { (Get-Item (Join-Path $_ 'godambi-daemon.exe')).LastWriteTime } -Descending |
     Select-Object -First 1
 if (-not $src) { throw '빌드한 실행 파일이 없어요. 먼저 cargo build 를 실행하세요.' }
 
 if ($Restart) {
-    Get-Process sudal-app, sudal-daemon -ErrorAction SilentlyContinue | Stop-Process -Force -Confirm:$false
+    Get-Process godambi-app, godambi-daemon -ErrorAction SilentlyContinue | Stop-Process -Force -Confirm:$false
     Start-Sleep -Milliseconds 700
 }
 
@@ -36,18 +36,18 @@ function Copy-Part([string]$name) {
     if (Test-Path $from) { Copy-Item $from (Join-Path $dist "$name.exe") -Force }
 }
 
-if (-not (Get-Process sudal-daemon -ErrorAction SilentlyContinue)) {
-    Copy-Part 'sudal-daemon'
-    # sudal 은 데몬 옆에 있어야 데몬이 찾는다. 에이전트가 쓰는 중일 수 있어 실패해도 넘어간다.
-    try { Copy-Part 'sudal' } catch { Write-Warning "sudal.exe 를 바꾸지 못했어요: $_" }
-    # 데몬은 콘솔 프로그램이라 그냥 띄우면 터미널 창이 하나 따라 뜬다. 창은 숨기고 로그는 dist\sudal-daemon.log 로 받는다.
-    # 직전 실행의 로그는 sudal-daemon.log.old 로 하나 남긴다(갑자기 꺼졌을 때 원인을 보려고).
-    $log = Join-Path $dist 'sudal-daemon.log'
+if (-not (Get-Process godambi-daemon -ErrorAction SilentlyContinue)) {
+    Copy-Part 'godambi-daemon'
+    # dambi 는 데몬 옆에 있어야 데몬이 찾는다. 에이전트가 쓰는 중일 수 있어 실패해도 넘어간다.
+    try { Copy-Part 'dambi' } catch { Write-Warning "dambi.exe 를 바꾸지 못했어요: $_" }
+    # 데몬은 콘솔 프로그램이라 그냥 띄우면 터미널 창이 하나 따라 뜬다. 창은 숨기고 로그는 dist\godambi-daemon.log 로 받는다.
+    # 직전 실행의 로그는 godambi-daemon.log.old 로 하나 남긴다(갑자기 꺼졌을 때 원인을 보려고).
+    $log = Join-Path $dist 'godambi-daemon.log'
     if (Test-Path $log) { Move-Item $log "$log.old" -Force }
-    Start-Process -FilePath (Join-Path $dist 'sudal-daemon.exe') -WindowStyle Hidden -RedirectStandardError $log
+    Start-Process -FilePath (Join-Path $dist 'godambi-daemon.exe') -WindowStyle Hidden -RedirectStandardError $log
     Start-Sleep -Seconds 1
 }
-if (-not (Get-Process sudal-app -ErrorAction SilentlyContinue)) {
-    Copy-Part 'sudal-app'
-    Start-Process -FilePath (Join-Path $dist 'sudal-app.exe')
+if (-not (Get-Process godambi-app -ErrorAction SilentlyContinue)) {
+    Copy-Part 'godambi-app'
+    Start-Process -FilePath (Join-Path $dist 'godambi-app.exe')
 }

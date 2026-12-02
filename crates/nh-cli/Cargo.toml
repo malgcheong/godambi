@@ -5,7 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "sudal"
+name = "dambi"
 path = "src/main.rs"
 
 # macOS 앱 묶음(고담비.app)의 실행 파일: 데몬을 띄우고 화면을 연다(packaging/macos/make-app.sh).

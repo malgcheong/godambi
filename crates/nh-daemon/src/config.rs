@@ -3,7 +3,7 @@
 //! ```text
 //! <데이터 폴더>/
 //!   config.toml                포트, 모델 목록 같은 데몬 설정
-//!   sudal-gym.db               채팅 기록, 세션 이력, 넘긴 일
+//!   godambi.db               채팅 기록, 세션 이력, 넘긴 일
 //!   members/order.json         구성원 순서(방 안의 자리 순서)
 //!   members/<id>/member.toml   구성원 한 명의 설정 (데몬이 쓴다. `roster` 모듈)
 //!   members/<id>/PERSONA.md    성격과 규칙
@@ -220,20 +220,20 @@ pub fn default_data_dir() -> Result<PathBuf> {
 /// 기본 데이터 폴더 이름(2026-11-28 고담비로 바꿈). 새 이름이 없고 옛 이름(수달짐·남홀딩스 시절)의 폴더가 있으면 그것을 쓴다.
 pub const DATA_DIR_NAME: &str = "godambi";
 const OLD_DATA_DIR_NAMES: [&str; 2] = ["sudal-gym", "nam-holdings-simple"];
-const DB_NAME: &str = "sudal-gym.db";
-const OLD_DB_NAME: &str = "nam-holdings.db";
-
-/// 새 이름이 없고 옛 이름만 있으면 옛 것을, 아니면 새 것을 고른다.
-fn pick_existing(new: PathBuf, old: PathBuf) -> PathBuf {
-    if !new.exists() && old.exists() { old } else { new }
-}
+const DB_NAME: &str = "godambi.db";
+/// 옛 이름(수달짐, 남홀딩스 시절). 새 이름이 없으면 앞에서부터 있는 것을 쓴다.
+const OLD_DB_NAMES: [&str; 2] = ["sudal-gym.db", "nam-holdings.db"];
 
 pub fn config_path(data_dir: &Path) -> PathBuf {
     data_dir.join("config.toml")
 }
 
 pub fn db_path(data_dir: &Path) -> PathBuf {
-    pick_existing(data_dir.join(DB_NAME), data_dir.join(OLD_DB_NAME))
+    let new = data_dir.join(DB_NAME);
+    if new.exists() {
+        return new;
+    }
+    OLD_DB_NAMES.iter().map(|old| data_dir.join(old)).find(|old| old.exists()).unwrap_or(new)
 }
 
 /// 설정을 읽는다. 처음 실행이면 기본 설정 파일을 만든다.
@@ -394,20 +394,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 옛_이름만_있으면_옛_폴더와_db_를_쓴다() {
+    fn 옛_이름_db_만_있으면_그것을_쓴다() {
         let dir = std::env::temp_dir().join(format!("nh-name-test-{}", uuid::Uuid::new_v4()));
-        let (new, old) = (dir.join(DATA_DIR_NAME), dir.join(OLD_DATA_DIR_NAMES[1]));
+        std::fs::create_dir_all(&dir).unwrap();
         // 아무것도 없으면 새 이름.
-        assert_eq!(pick_existing(new.clone(), old.clone()), new);
-        // 옛 것만 있으면 옛 이름.
-        std::fs::create_dir_all(&old).unwrap();
-        assert_eq!(pick_existing(new.clone(), old.clone()), old);
-        std::fs::write(old.join(OLD_DB_NAME), "").unwrap();
-        assert_eq!(db_path(&old), old.join(OLD_DB_NAME));
+        assert_eq!(db_path(&dir), dir.join(DB_NAME));
+        // 남홀딩스 시절 것만 있으면 그것.
+        std::fs::write(dir.join(OLD_DB_NAMES[1]), "").unwrap();
+        assert_eq!(db_path(&dir), dir.join(OLD_DB_NAMES[1]));
+        // 수달짐 시절 것이 있으면 그쪽이 먼저.
+        std::fs::write(dir.join(OLD_DB_NAMES[0]), "").unwrap();
+        assert_eq!(db_path(&dir), dir.join(OLD_DB_NAMES[0]));
         // 새 것이 생기면 새 이름.
-        std::fs::create_dir_all(&new).unwrap();
-        assert_eq!(pick_existing(new.clone(), old.clone()), new);
-        assert_eq!(db_path(&new), new.join(DB_NAME));
+        std::fs::write(dir.join(DB_NAME), "").unwrap();
+        assert_eq!(db_path(&dir), dir.join(DB_NAME));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -9,9 +9,9 @@
 #   cargo build --release -p nh-daemon -p nh-cli [-p nh-app] [--target <타깃>]
 #   cd web/world && npm ci && npm run build
 #
-# 결과: release/sudal-gym-<이름표>-<타깃>.tar.gz (Windows 는 .zip)
-#   sudal-gym-<이름표>-<타깃>/
-#     sudal-daemon, sudal, (sudal-app)  데몬이 옆의 sudal 을 찾고, 위쪽의 web/world/dist 를 찾는다
+# 결과: release/godambi-<이름표>-<타깃>.tar.gz (Windows 는 .zip)
+#   godambi-<이름표>-<타깃>/
+#     godambi-daemon, dambi, (godambi-app)  데몬이 옆의 dambi 을 찾고, 위쪽의 web/world/dist 를 찾는다
 #     web/world/dist/             3D 방 화면
 #     run.sh / run.ps1, README.md, assets/logo.svg, LICENSE
 set -euo pipefail
@@ -32,18 +32,18 @@ case "$TARGET" in
   *) EXE= ;;
 esac
 
-NAME="sudal-gym-$LABEL-$TARGET"
+NAME="godambi-$LABEL-$TARGET"
 OUT="$ROOT/release"
 STAGE="$OUT/$NAME"
 rm -rf "$STAGE"
 mkdir -p "$STAGE/web/world"
 
-for exe in sudal-daemon sudal; do
+for exe in godambi-daemon dambi; do
   [ -f "$BIN/$exe$EXE" ] || { echo "없어요: $BIN/$exe$EXE (먼저 cargo build)" >&2; exit 1; }
   cp "$BIN/$exe$EXE" "$STAGE/"
 done
 # 창 껍데기는 있으면 넣는다. 없으면 브라우저로 http://127.0.0.1:47610/ 를 연다.
-[ -f "$BIN/sudal-app$EXE" ] && cp "$BIN/sudal-app$EXE" "$STAGE/"
+[ -f "$BIN/godambi-app$EXE" ] && cp "$BIN/godambi-app$EXE" "$STAGE/"
 
 [ -f "$ROOT/web/world/dist/index.html" ] || { echo "없어요: web/world/dist (먼저 npm run build)" >&2; exit 1; }
 cp -R "$ROOT/web/world/dist" "$STAGE/web/world/dist"
@@ -56,7 +56,7 @@ if [ -n "$EXE" ]; then
   cp "$ROOT/run.ps1" "$STAGE/"
 else
   cp "$ROOT/run.sh" "$STAGE/"
-  chmod +x "$STAGE/run.sh" "$STAGE/sudal-daemon" "$STAGE/sudal"
+  chmod +x "$STAGE/run.sh" "$STAGE/godambi-daemon" "$STAGE/dambi"
 fi
 
 cd "$OUT"

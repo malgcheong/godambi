@@ -61,7 +61,7 @@ async def run(step, data, port):
         env["NH_OPEN_EDITOR"] = "alice"
     elif step == "new":
         env["NH_OPEN_EDITOR"] = "new"
-    app = subprocess.Popen([os.path.join(BIN, "sudal-app.exe")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    app = subprocess.Popen([os.path.join(BIN, "godambi-app.exe")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         if step == "handoff":
             ws = await websockets.connect(url, max_size=None)
@@ -91,7 +91,7 @@ async def main():
     data = copy_data()
     port = free_port()
     log = open(os.path.join(data, "daemon.log"), "ab")
-    daemon = subprocess.Popen([os.path.join(BIN, "sudal-daemon.exe"), "--data-dir", data, "--port", str(port)], stdout=log, stderr=log)
+    daemon = subprocess.Popen([os.path.join(BIN, "godambi-daemon.exe"), "--data-dir", data, "--port", str(port)], stdout=log, stderr=log)
     time.sleep(2)
     try:
         if daemon.poll() is not None:

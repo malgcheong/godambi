@@ -166,7 +166,7 @@ pub async fn assign(
     if text.is_empty() {
         bail!("넘길 일의 내용이 비어 있어요");
     }
-    let Some(target) = shared.route(&to) else { bail!("구성원 `{to}` 를 찾을 수 없어요. `sudal team` 으로 id 를 확인하세요") };
+    let Some(target) = shared.route(&to) else { bail!("구성원 `{to}` 를 찾을 수 없어요. `dambi team` 으로 id 를 확인하세요") };
     let from_name = match &from {
         None => "사용자".to_owned(),
         Some(id) if *id == to => bail!("자기 자신에게는 넘길 수 없어요"),
@@ -229,7 +229,7 @@ async fn make_worktree(repo: &std::path::Path, base: &std::path::Path, task_id: 
     if path.exists() {
         bail!("이미 있는 폴더예요: {}", path.display());
     }
-    let branch = format!("sudal/task-{task_id}");
+    let branch = format!("godambi/task-{task_id}");
     let mut command = tokio::process::Command::new("git");
     command.arg("-C").arg(repo).args(["worktree", "add", "-b", &branch]).arg(&path).kill_on_drop(true);
     #[cfg(windows)]
@@ -266,7 +266,7 @@ mod tests {
         git(&repo, &["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "첫 커밋"]).await;
 
         let (path, branch) = make_worktree(&repo, &base, 7).await.unwrap();
-        assert_eq!(branch, "sudal/task-7");
+        assert_eq!(branch, "godambi/task-7");
         assert_eq!(path, base.join("worktrees").join("task-7"));
         assert_eq!(std::fs::read_to_string(path.join("a.txt")).unwrap(), "하나");
         // 같은 번호로 다시 만들 수 없고, 저장소가 아니면 이유를 말한다.

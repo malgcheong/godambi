@@ -81,10 +81,10 @@ jobs:
           url="http://127.0.0.1:$port/"
           if [ -f "$dir/run.sh" ]; then
             "$dir/run.sh" --no-open -- --port $port --data-dir "$work/data"
-            log="$dir/logs/sudal-daemon.log"
+            log="$dir/logs/godambi-daemon.log"
           else
             log="$work/daemon.log"
-            "$dir/sudal-daemon.exe" --port $port --data-dir "$(cygpath -w "$work/data")" >"$log" 2>&1 &
+            "$dir/godambi-daemon.exe" --port $port --data-dir "$(cygpath -w "$work/data")" >"$log" 2>&1 &
           fi
           ok=0
           for _ in $(seq 1 60); do
@@ -105,7 +105,7 @@ jobs:
           if [ -f "$dir/run.sh" ]; then
             kill "$(lsof -ti tcp:$port -sTCP:LISTEN)" || true
           else
-            taskkill //F //IM sudal-daemon.exe || true
+            taskkill //F //IM godambi-daemon.exe || true
           fi
 
       - uses: actions/upload-artifact@v4

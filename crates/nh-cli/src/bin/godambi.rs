@@ -1,6 +1,6 @@
 //! macOS 앱 묶음(고담비.app)의 실행 파일. Finder·Dock 에서 앱을 누르면 이것이 돈다.
 //!
-//! 하는 일은 run.sh 와 같다: 데몬이 안 떠 있으면 옆의 `sudal-daemon` 을 띄우고, 브라우저로 화면을 연다.
+//! 하는 일은 run.sh 와 같다: 데몬이 안 떠 있으면 옆의 `godambi-daemon` 을 띄우고, 브라우저로 화면을 연다.
 //! 데몬은 이 프로그램과 떨어진 프로세스 그룹으로 띄워서, 이 프로그램이 끝나도 구성원 세션과 함께 계속 돈다.
 //!
 //! Finder 가 띄운 앱의 PATH 는 `/usr/bin:/bin:/usr/sbin:/sbin` 뿐이라 데몬이 `claude` 를 못 찾는다.
@@ -91,13 +91,13 @@ mod unix {
     }
 
     fn start_daemon(bin: &Path, home: &Path, port: u16) -> Result<(), String> {
-        let daemon = bin.join("sudal-daemon");
+        let daemon = bin.join("godambi-daemon");
         if !daemon.is_file() {
             return Err(format!("데몬 실행 파일이 없어요: {}", daemon.display()));
         }
         let logs = home.join("Library").join("Logs").join("Godambi");
         std::fs::create_dir_all(&logs).map_err(|e| format!("로그 폴더를 만들지 못했어요: {e}"))?;
-        let log_path = logs.join("sudal-daemon.log");
+        let log_path = logs.join("godambi-daemon.log");
         let log = OpenOptions::new()
             .create(true)
             .append(true)

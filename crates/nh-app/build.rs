@@ -1,4 +1,4 @@
-// Windows 에서 assets/app.ico 를 sudal-app.exe 에 1번 아이콘 리소스로 넣는다.
+// Windows 에서 assets/app.ico 를 godambi-app.exe 에 1번 아이콘 리소스로 넣는다.
 // 다른 OS 에서는 embed-resource 가 아무것도 하지 않는다.
 fn main() {
     println!("cargo:rerun-if-changed=app.rc");

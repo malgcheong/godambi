@@ -163,7 +163,7 @@ const OLDER_PORTS = [8600];
 
 // 그 주소가 고담비인가: 고담비가 내주는 아이콘 그림이 실리는지로 안다(그림은 다른 출처에서도 읽힌다).
 // 같은 포트에 다른 서비스가 있으면 그림이 없어 걸러진다.
-export function looksLikeSudal(url: string, waitMs = 5000): Promise<boolean> {
+export function looksLikeGodambi(url: string, waitMs = 5000): Promise<boolean> {
   return new Promise((resolve) => {
     const image = new Image();
     let timer = 0;
@@ -181,10 +181,10 @@ export function looksLikeSudal(url: string, waitMs = 5000): Promise<boolean> {
 }
 
 // Tailscale 기기 이름으로 고담비가 열린 주소를 찾는다. 후보 포트를 한꺼번에 두드려, 답한 것 가운데 앞 순서의 것을 준다. 없으면 null.
-export async function findSudal(host: string, alsoPort?: number): Promise<string | null> {
+export async function findGodambi(host: string, alsoPort?: number): Promise<string | null> {
   const ports = [...new Set([...REMOTE_PORTS, ...OLDER_PORTS, ...(alsoPort ? [alsoPort] : [])])];
   const urls = ports.map((port) => (port === 443 ? `https://${host}` : `https://${host}:${port}`));
-  const found = await Promise.all(urls.map((url) => looksLikeSudal(url)));
+  const found = await Promise.all(urls.map((url) => looksLikeGodambi(url)));
   return urls.find((_, i) => found[i]) ?? null;
 }
 

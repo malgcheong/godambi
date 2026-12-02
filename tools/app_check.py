@@ -1,4 +1,4 @@
-"""화면 통합 확인: 실제 데몬 + 실제 claude + sudal-app 을 함께 띄우고 단계마다 창을 캡처한다.
+"""화면 통합 확인: 실제 데몬 + 실제 claude + godambi-app 을 함께 띄우고 단계마다 창을 캡처한다.
 
 메시지는 별도 WebSocket 접속으로 보낸다. 데몬은 모든 화면에 같은 사건을 보내므로 앱에도 그대로 보인다.
 캡처는 <출력 폴더>/NN_*.png 로 남는다. 판정은 그림을 보고 한다.
@@ -53,10 +53,10 @@ async def main():
         for mid, name, role in MEMBERS:
             f.write(f"\n[[member]]\nid = \"{mid}\"\nname = \"{name}\"\nrole = \"{role}\"\ncwd = '{workspace}'\nmodel = \"haiku\"\n")
     log = open(os.path.join(data_dir, "daemon.log"), "ab")
-    daemon = subprocess.Popen([os.path.join(BIN, "sudal-daemon.exe"), "--data-dir", data_dir, "--port", str(PORT)],
+    daemon = subprocess.Popen([os.path.join(BIN, "godambi-daemon.exe"), "--data-dir", data_dir, "--port", str(PORT)],
                               stdout=log, stderr=log)
     time.sleep(1.5)
-    app = subprocess.Popen([os.path.join(BIN, "sudal-app.exe")], env=dict(os.environ, NH_DAEMON_URL=URL),
+    app = subprocess.Popen([os.path.join(BIN, "godambi-app.exe")], env=dict(os.environ, NH_DAEMON_URL=URL),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         time.sleep(5)

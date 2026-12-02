@@ -19,8 +19,8 @@ import time
 import websockets
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EXE = os.path.join(ROOT, "target", "debug", "sudal-daemon.exe" if os.name == "nt" else "sudal-daemon")
-NH = os.path.join(ROOT, "target", "debug", "sudal.exe" if os.name == "nt" else "sudal")
+EXE = os.path.join(ROOT, "target", "debug", "godambi-daemon.exe" if os.name == "nt" else "godambi-daemon")
+NH = os.path.join(ROOT, "target", "debug", "dambi.exe" if os.name == "nt" else "dambi")
 
 
 def free_port():
@@ -327,9 +327,9 @@ def handoffs(msgs, member):
 async def step_assign():
     print("[assign] 일을 넘기고 결과를 돌려받는다")
     code, out = nh("team")
-    check("sudal team 이 명단을 보여 준다", code == 0 and WORKER in out and MEMBER in out, out.splitlines()[1][:60] if code == 0 else out[:80])
+    check("dambi team 이 명단을 보여 준다", code == 0 and WORKER in out and MEMBER in out, out.splitlines()[1][:60] if code == 0 else out[:80])
     code, out = nh("manuals")
-    check("sudal manuals 가 매뉴얼을 보여 준다", code == 0 and "새 매뉴얼 만들기" in out, out[:50])
+    check("dambi manuals 가 매뉴얼을 보여 준다", code == 0 and "새 매뉴얼 만들기" in out, out[:50])
     code, out = nh("assign", "nobody", "아무 일", member=MEMBER)
     check("없는 사람에게는 넘기지 못한다", code != 0 and "찾을 수 없어요" in out, out[:60])
     code, out = nh("assign", MEMBER, "나한테", member=MEMBER)
@@ -358,11 +358,11 @@ async def step_assign():
                           for k in [m["item"]["kind"]] if k["kind"] == "assistant_text")
     check("결과를 받은 팀장이 이어서 답한다", "42" in lead_answer, repr(lead_answer[-60:]))
 
-    # 2. 에이전트가 스스로 sudal 명령으로 넘긴다.
+    # 2. 에이전트가 스스로 dambi 명령으로 넘긴다.
     seen.clear()
     done.clear()
     await c.send(type="send_message", member_id=MEMBER,
-                 text=f"지금 바로 Bash 로 sudal 명령을 써서 `{WORKER}` 에게 '8 더하기 9 의 답을 숫자로만 답해' 라는 일을 넘겨. 직접 계산하지 말고, 넘긴 뒤에는 넘겼다고만 말하고 턴을 끝내.")
+                 text=f"지금 바로 Bash 로 dambi 명령을 써서 `{WORKER}` 에게 '8 더하기 9 의 답을 숫자로만 답해' 라는 일을 넘겨. 직접 계산하지 말고, 넘긴 뒤에는 넘겼다고만 말하고 턴을 끝내.")
     # 팀장의 턴이 두 번 끝난다: 넘긴 턴, 결과를 받은 턴.
     finished = []
 
@@ -375,12 +375,12 @@ async def step_assign():
     lead_notes = handoffs(seen, MEMBER)
     used_nh = any(m["type"] == "item_added" and m["item"]["member_id"] == MEMBER and m["item"]["kind"]["kind"] == "tool_call"
                   and "assign" in m["item"]["kind"]["summary"] for m in seen)
-    check("에이전트가 sudal assign 을 직접 부른다", used_nh)
+    check("에이전트가 dambi assign 을 직접 부른다", used_nh)
     check("그렇게 넘긴 일도 결과가 돌아온다",
           [n["result"] for n in lead_notes] == [False, True] and "17" in lead_notes[1]["text"], str([n["text"][:30] for n in lead_notes]))
     await c.ws.close()
 
-    db = sqlite3.connect(os.path.join(DATA_DIR, "sudal-gym.db"))
+    db = sqlite3.connect(os.path.join(DATA_DIR, "godambi.db"))
     tasks = db.execute("SELECT from_member, to_member, status FROM tasks WHERE origin = 'handoff' ORDER BY id").fetchall()
     # 대화로 시킨 일도 업무로 남는다. 에이전트가 넘긴 일은 그때 하던 업무 아래에 달린다.
     missions = db.execute("SELECT id, status, result FROM tasks WHERE origin = 'user' AND to_member = ? ORDER BY id", (MEMBER,)).fetchall()
@@ -404,7 +404,7 @@ async def step_rotate():
         f.write(f"port = {port}\nrotate_tokens = 1000\n\n[[member]]\nid = \"{MEMBER}\"\nname = \"팀장\"\nrole = \"검증\"\ncwd = '{workspace}'\nmodel = \"haiku\"\n")
     daemon = Daemon(data_dir, port)
     daemon.start()
-    db_path = os.path.join(data_dir, "sudal-gym.db")
+    db_path = os.path.join(data_dir, "godambi.db")
 
     def sessions():
         db = sqlite3.connect(db_path)
@@ -506,7 +506,7 @@ async def step_restart(daemon, used_before):
     check("이전 세션을 이어받아 기억한다", "사과" in ans or "apple" in ans.lower(), repr(ans))
     await c.ws.close()
 
-    db = sqlite3.connect(os.path.join(daemon.data_dir, "sudal-gym.db"))
+    db = sqlite3.connect(os.path.join(daemon.data_dir, "godambi.db"))
     sessions = db.execute("SELECT session_id, ended_ms FROM sessions WHERE member_id = ?", (MEMBER,)).fetchall()
     db.close()
     check("세션은 하나로 유지된다", len(sessions) == 1 and sessions[0][1] is None, str(sessions))

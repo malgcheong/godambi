@@ -50,7 +50,7 @@ use tokio::{net::TcpListener, sync::broadcast};
 /// 화면 하나가 밀릴 수 있는 사건 수. 넘으면 그 접속을 끊고 다시 붙게 한다.
 const BUS_CAPACITY: usize = 4096;
 
-const USAGE: &str = "사용법: sudal-daemon [--data-dir <폴더>] [--port <번호>] [--web-dir <폴더>]\n        sudal-daemon --version\n\
+const USAGE: &str = "사용법: godambi-daemon [--data-dir <폴더>] [--port <번호>] [--web-dir <폴더>]\n        godambi-daemon --version\n\
 \n\
   --data-dir  설정과 DB 를 둘 폴더 (기본: 플랫폼의 앱 데이터 폴더 아래 godambi)\n\
   --port      WebSocket 포트 (기본: config.toml 의 port)\n\
@@ -71,7 +71,7 @@ fn parse_args() -> Result<Option<Args>> {
         match arg.as_str() {
             "--help" | "-h" => return Ok(None),
             "--version" | "-V" => {
-                println!("sudal-daemon {}", env!("CARGO_PKG_VERSION"));
+                println!("godambi-daemon {}", env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
             }
             "--data-dir" => args.data_dir = Some(it.next().context("--data-dir 뒤에 폴더가 필요해요")?.into()),
@@ -154,10 +154,10 @@ async fn main() -> Result<()> {
     // 에이전트가 일을 넘길 때 부르는 명령. 데몬 실행 파일 옆에 있다.
     let nh = std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join(if cfg!(windows) { "sudal.exe" } else { "sudal" })))
+        .and_then(|exe| exe.parent().map(|dir| dir.join(if cfg!(windows) { "dambi.exe" } else { "dambi" })))
         .filter(|path| path.is_file());
     if nh.is_none() {
-        tracing::warn!("데몬 옆에 sudal 명령이 없어요. 구성원들이 일을 넘기지 못해요");
+        tracing::warn!("데몬 옆에 dambi 명령이 없어요. 구성원들이 일을 넘기지 못해요");
     }
 
     // 새 세션이 일을 시작할 폴더. 기본값(데이터 폴더 아래 workspace)은 처음 띄울 때 없으니 만들어 둔다.

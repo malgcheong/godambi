@@ -9,7 +9,7 @@
 #   ./run.sh -- <인자...>    "--" 뒤는 데몬에 그대로 넘긴다 (예: -- --port 47611 --data-dir /tmp/nh)
 #
 # 저장소에서 빌드했으면 target/release 나 target/debug 중 더 최근 것을, 릴리스 묶음을 풀었으면
-# 이 스크립트 옆의 실행 파일을 쓴다. 데몬 로그는 logs/sudal-daemon.log 에 쌓인다.
+# 이 스크립트 옆의 실행 파일을 쓴다. 데몬 로그는 logs/godambi-daemon.log 에 쌓인다.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,18 +59,18 @@ fi
 
 # --- 실행 파일 고르기 ----------------------------------------------------------
 BIN_DIR=""
-if [ -x "$ROOT/sudal-daemon" ]; then
+if [ -x "$ROOT/godambi-daemon" ]; then
   BIN_DIR="$ROOT"                                   # 릴리스 묶음
 else
   newest=0
   for d in "$ROOT/target/release" "$ROOT/target/debug"; do
-    [ -x "$d/sudal-daemon" ] || continue
-    t="$(stat -f %m "$d/sudal-daemon" 2>/dev/null || stat -c %Y "$d/sudal-daemon")"
+    [ -x "$d/godambi-daemon" ] || continue
+    t="$(stat -f %m "$d/godambi-daemon" 2>/dev/null || stat -c %Y "$d/godambi-daemon")"
     if [ "$t" -gt "$newest" ]; then newest="$t"; BIN_DIR="$d"; fi
   done
 fi
 [ -n "$BIN_DIR" ] || die "빌드한 실행 파일이 없어요. ./run.sh --build 로 먼저 빌드하세요."
-[ -x "$BIN_DIR/sudal" ] || warn "$BIN_DIR/sudal 이 없어요. 구성원끼리 일 넘기기(sudal assign)가 안 돼요 (cargo build -p nh-cli)."
+[ -x "$BIN_DIR/dambi" ] || warn "$BIN_DIR/dambi 가 없어요. 구성원끼리 일 넘기기(dambi assign)가 안 돼요 (cargo build -p nh-cli)."
 if [ ! -f "$ROOT/web/world/dist/index.html" ]; then
   warn "web/world/dist 가 없어요. 화면이 안 떠요 (cd web/world && npm install && npm run build)."
 fi
@@ -110,7 +110,7 @@ running() { curl -fsS -o /dev/null --max-time 2 "$URL" 2>/dev/null; }
 if [ "$RESTART" = 1 ] && running; then
   warn "데몬을 내려요. 돌던 구성원 세션도 끊겨요."
   pids="$(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)"
-  if [ -n "$pids" ]; then kill $pids || true; else pkill -x sudal-daemon || true; fi
+  if [ -n "$pids" ]; then kill $pids || true; else pkill -x godambi-daemon || true; fi
   for _ in $(seq 1 30); do running || break; sleep 0.2; done
   running && die "데몬이 안 내려가요. launchd/systemd 가 다시 띄우고 있는지 확인하세요."
 fi
@@ -119,9 +119,9 @@ if running; then
   say "데몬이 이미 떠 있어요."
 else
   mkdir -p "$ROOT/logs"
-  LOG="$ROOT/logs/sudal-daemon.log"
+  LOG="$ROOT/logs/godambi-daemon.log"
   # nohup: 이 터미널을 닫아도 데몬과 구성원 세션이 살아 있게 한다.
-  nohup "$BIN_DIR/sudal-daemon" ${DAEMON_ARGS[@]+"${DAEMON_ARGS[@]}"} >>"$LOG" 2>&1 &
+  nohup "$BIN_DIR/godambi-daemon" ${DAEMON_ARGS[@]+"${DAEMON_ARGS[@]}"} >>"$LOG" 2>&1 &
   pid=$!
   up=0
   for _ in $(seq 1 50); do
@@ -139,8 +139,8 @@ fi
 # --- 화면 ---------------------------------------------------------------------
 say "화면: $URL"
 if [ "$OPEN" = 1 ]; then
-  if [ -x "$BIN_DIR/sudal-app" ] && ! pgrep -x sudal-app >/dev/null 2>&1; then
-    nohup "$BIN_DIR/sudal-app" >/dev/null 2>&1 &
+  if [ -x "$BIN_DIR/godambi-app" ] && ! pgrep -x godambi-app >/dev/null 2>&1; then
+    nohup "$BIN_DIR/godambi-app" >/dev/null 2>&1 &
   elif command -v open >/dev/null 2>&1 && [ "$(uname -s)" = Darwin ]; then
     open "$URL"
   elif command -v xdg-open >/dev/null 2>&1; then

@@ -5,7 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "sudal-daemon"
+name = "godambi-daemon"
 path = "src/main.rs"
 
 [dependencies]

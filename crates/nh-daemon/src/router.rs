@@ -847,7 +847,7 @@ mod tests {
         assert!(text.contains("서브에이전트"));
         assert!(text.contains("`기억한 것: "));
         assert!(text.contains("<!-- 사람용 요약 -->"));
-        assert!(!text.contains("sudal assign") && !text.contains("일을 넘기는 법"));
+        assert!(!text.contains("dambi assign") && !text.contains("일을 넘기는 법"));
         // 공개판: 특정 사람 이름을 박아 두지 않는다.
         assert!(text.contains("`## 정할 것`") && !text.contains("가 정할 것") && text.contains("이 주제의 일은") && !text.contains("다. 이 주제의"));
         let named = session_persona(&cfg, Some("민수"));

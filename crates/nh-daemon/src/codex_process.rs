@@ -216,7 +216,7 @@ impl CodexProcess {
             Pending::Initialize,
             "initialize",
             json!({
-                "clientInfo": { "name": "sudal_gym", "title": "Go Dambi", "version": env!("CARGO_PKG_VERSION") },
+                "clientInfo": { "name": "godambi", "title": "Go Dambi", "version": env!("CARGO_PKG_VERSION") },
                 "capabilities": { "experimentalApi": false },
             }),
         );

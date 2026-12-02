@@ -43,7 +43,7 @@ if os.environ.get("NH_CHECK_REPORTS"):
 if os.environ.get("NH_CHECK_HISTORY") == "1":
     import sqlite3
     source_db = sqlite3.connect(f"file:{os.path.join(SOURCE, 'nam-holdings.db')}?mode=ro", uri=True)
-    copy_db = sqlite3.connect(os.path.join(data, "sudal-gym.db"))
+    copy_db = sqlite3.connect(os.path.join(data, "godambi.db"))
     source_db.backup(copy_db)
     source_db.close()
     copy_db.execute("DELETE FROM sessions")
@@ -53,7 +53,7 @@ if os.environ.get("NH_CHECK_HISTORY") == "1":
 if os.environ.get("NH_CHECK_FAKE_USAGE") == "1":
     import random
     import sqlite3
-    db = sqlite3.connect(os.path.join(data, "sudal-gym.db"))
+    db = sqlite3.connect(os.path.join(data, "godambi.db"))
     db.execute("""CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id TEXT NOT NULL,
         ts_ms INTEGER NOT NULL, task_id INTEGER, cost_usd REAL NOT NULL DEFAULT 0, tokens_in INTEGER NOT NULL DEFAULT 0,
         tokens_out INTEGER NOT NULL DEFAULT 0, work_ms INTEGER NOT NULL DEFAULT 0)""")
@@ -80,7 +80,7 @@ for folder, _, files in os.walk(data):
 
 port = free_port()
 log = open(os.path.join(data, "daemon.log"), "ab")
-daemon = subprocess.Popen([os.path.join(ROOT, "target", "debug", "sudal-daemon.exe"), "--data-dir", data, "--port", str(port)],
+daemon = subprocess.Popen([os.path.join(ROOT, "target", "debug", "godambi-daemon.exe"), "--data-dir", data, "--port", str(port)],
                           stdout=log, stderr=log)
 time.sleep(2)
 try:

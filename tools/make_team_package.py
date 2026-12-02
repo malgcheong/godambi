@@ -323,18 +323,18 @@ if not exist "data\members" (
     exit /b 1
   )
 )
-tasklist /FI "IMAGENAME eq sudal-daemon.exe" | find /I "sudal-daemon.exe" >nul
+tasklist /FI "IMAGENAME eq godambi-daemon.exe" | find /I "godambi-daemon.exe" >nul
 if errorlevel 1 (
-  start "sudal-daemon" /min "bin\sudal-daemon.exe" --data-dir "data"
+  start "godambi-daemon" /min "bin\godambi-daemon.exe" --data-dir "data"
   timeout /t 2 /nobreak >nul
 )
-start "" "bin\sudal-app.exe"
+start "" "bin\godambi-app.exe"
 """
 
 STOP_CMD = r"""@echo off
 rem Closes the window and stops the daemon.
-taskkill /IM sudal-app.exe /F >nul 2>nul
-taskkill /IM sudal-daemon.exe /F >nul 2>nul
+taskkill /IM godambi-app.exe /F >nul 2>nul
+taskkill /IM godambi-daemon.exe /F >nul 2>nul
 echo stopped.
 timeout /t 2 /nobreak >nul
 """
@@ -382,7 +382,7 @@ Claude Code 사원 세 명(작가 · 아트 · 마케터)이 한 방에서 일�
 - `start.cmd` 를 더블클릭합니다. 처음 한 번은 사원 설정을 `data` 폴더에 풀고 창이 뜹니다.
 - 처음 실행할 때 Windows 가 "알 수 없는 게시자" 경고를 띄울 수 있습니다(서명하지 않은 프로그램입니다).
   "추가 정보" → "실행" 으로 넘어갑니다.
-- 창을 닫아도 뒤에서 도는 프로그램(sudal-daemon)은 남습니다. 완전히 끄려면 `stop.cmd` 를 실행합니다.
+- 창을 닫아도 뒤에서 도는 프로그램(godambi-daemon)은 남습니다. 완전히 끄려면 `stop.cmd` 를 실행합니다.
 - 창이 하얗게만 뜨면 Microsoft Edge WebView2 런타임을, 실행 파일이 DLL 오류를 내면
   Microsoft Visual C++ 재배포 패키지(x64)를 설치해 주세요.
 
@@ -455,7 +455,7 @@ def write(path, text, encoding="utf-8", newline="\n"):
 def main():
     release = ROOT / "target" / "release"
     dist = ROOT / "web" / "world" / "dist"
-    for needed in [release / "sudal-daemon.exe", release / "sudal-app.exe", release / "sudal.exe", dist / "index.html"]:
+    for needed in [release / "godambi-daemon.exe", release / "godambi-app.exe", release / "dambi.exe", dist / "index.html"]:
         if not needed.is_file():
             sys.exit(f"없어요: {needed}\n먼저 빌드하세요.")
 
@@ -464,7 +464,7 @@ def main():
     if stage.exists():
         shutil.rmtree(stage)
 
-    for exe in ["sudal-daemon.exe", "sudal-app.exe", "sudal.exe"]:
+    for exe in ["godambi-daemon.exe", "godambi-app.exe", "dambi.exe"]:
         (stage / "bin").mkdir(parents=True, exist_ok=True)
         shutil.copy2(release / exe, stage / "bin" / exe)
     shutil.copytree(dist, stage / "web" / "world" / "dist")

@@ -1,4 +1,4 @@
-//! `sudal`: 구성원(에이전트)이 Bash 로 부르는 명령. 데몬에 붙어 팀을 보고 일을 넘긴다.
+//! `dambi`: 구성원(에이전트)이 Bash 로 부르는 명령. 데몬에 붙어 팀을 보고 일을 넘긴다.
 //!
 //! 데몬 주소는 `NH_DAEMON_URL`, 부르는 구성원은 `NH_MEMBER_ID` 로 받는다. 둘 다 데몬이
 //! 에이전트 프로세스를 띄울 때 넣어 준다. `NH_MEMBER_ID` 가 없으면 사용자가 부른 것으로 본다.
@@ -13,10 +13,10 @@ use std::{
 use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
 
 const USAGE: &str = "사용법:
-  sudal team                               누가 있고 지금 무엇을 하는지 본다
-  sudal assign <id> [--repo <저장소>] [글]  일을 넘긴다. 글을 적지 않으면 표준 입력에서 읽는다
-  sudal manuals                            매뉴얼 목록을 본다
-  sudal --version                          버전을 본다
+  dambi team                               누가 있고 지금 무엇을 하는지 본다
+  dambi assign <id> [--repo <저장소>] [글]  일을 넘긴다. 글을 적지 않으면 표준 입력에서 읽는다
+  dambi manuals                            매뉴얼 목록을 본다
+  dambi --version                          버전을 본다
 
 일을 넘길 때는 카드에 목표, 범위 밖, 할 일, 검증 방법, 멈출 지점을 적는다.
 --repo 를 주면 그 저장소의 worktree 를 새로 만들어 작업 폴더로 알려 준다.
@@ -48,7 +48,7 @@ fn run(args: &[String]) -> Result<String, String> {
         Some("team") => team(),
         Some("assign") => assign(&args[1..]),
         Some("manuals") => manuals(),
-        Some("--version") | Some("-V") => Ok(format!("sudal {}", env!("CARGO_PKG_VERSION"))),
+        Some("--version") | Some("-V") => Ok(format!("dambi {}", env!("CARGO_PKG_VERSION"))),
         Some("--help") | Some("-h") | None => Ok(USAGE.to_owned()),
         Some(other) => Err(format!("모르는 명령이에요: {other}\n\n{USAGE}")),
     }

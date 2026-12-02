@@ -32,7 +32,7 @@ AI 코딩 에이전트(Claude Code, 원하면 Codex CLI) 여러 개를 구성원
 | Rust | 1.85 이상 (edition 2024) | 소스에서 빌드할 때만 |
 | Node.js | 22 권장 (20.19 이상) | 소스에서 빌드할 때만 |
 
-운영체제: macOS, Linux, Windows. 화면은 브라우저로 연다(Windows 는 창 껍데기 `sudal-app` 도 있다).
+운영체제: macOS, Linux, Windows. 화면은 브라우저로 연다(Windows 는 창 껍데기 `godambi-app` 도 있다).
 
 ## 구성
 
@@ -41,7 +41,7 @@ AI 코딩 에이전트(Claude Code, 원하면 Codex CLI) 여러 개를 구성원
 | `crates/nh-proto` | 데몬과 화면이 주고받는 메시지 계약 |
 | `crates/nh-daemon` | 감독자 데몬. `claude` 프로세스 관리, 기록 저장, 일 넘기기, 세션 교체, WebSocket 서버(127.0.0.1) |
 | `crates/nh-app` | 창 껍데기(GPUI). 창 전체가 WebView 하나이고 화면은 `web/world` 가 그린다. 옛 GPUI 화면은 `NH_UI=classic` 으로만 뜬다 |
-| `crates/nh-cli` | `sudal` 명령. 구성원(에이전트)이 팀을 보고 일을 넘길 때 부른다 |
+| `crates/nh-cli` | `dambi` 명령. 구성원(에이전트)이 팀을 보고 일을 넘길 때 부른다 |
 | `web/world` | 3D 방(three.js). 데몬이 같은 포트로 내준다 |
 
 ## 실행
@@ -53,12 +53,12 @@ AI 코딩 에이전트(Claude Code, 원하면 Codex CLI) 여러 개를 구성원
 
 ```sh
 # macOS / Linux — ~/.godambi 에 풀고 ./run.sh 로 띄운다
-curl -fsSL https://raw.githubusercontent.com/malgcheong/sudal-gym/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/malgcheong/godambi/main/install.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell) — %LOCALAPPDATA%\Programs\godambi 에 풀고, 시작 메뉴에 「고담비」 를 넣고 띄운다
-irm https://raw.githubusercontent.com/malgcheong/sudal-gym/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/malgcheong/godambi/main/install.ps1 | iex
 ```
 
 | 환경 변수 | 뜻 |
@@ -72,13 +72,13 @@ Windows 실행 파일은 아직 서명하지 않았다. 위 명령으로 받으�
 
 ### 빌드된 묶음을 직접 받아서
 
-[Releases](https://github.com/malgcheong/sudal-gym/releases) 에서 운영체제에 맞는 묶음을 받아 푼다. 안에 데몬(`sudal-daemon`), `sudal` 명령, 화면(`web/world/dist`)이 다 들어 있다.
-묶음에는 소스가 없다. 이 글의 「구성」, 「검증」, 「문서」 가 가리키는 `crates/`, `tools/`, `docs/` 는 [저장소](https://github.com/malgcheong/sudal-gym)에 있다.
+[Releases](https://github.com/malgcheong/godambi/releases) 에서 운영체제에 맞는 묶음을 받아 푼다. 안에 데몬(`godambi-daemon`), `dambi` 명령, 화면(`web/world/dist`)이 다 들어 있다.
+묶음에는 소스가 없다. 이 글의 「구성」, 「검증」, 「문서」 가 가리키는 `crates/`, `tools/`, `docs/` 는 [저장소](https://github.com/malgcheong/godambi)에 있다.
 
 ```sh
 # macOS / Linux
-tar -xzf sudal-gym-<버전>-<타깃>.tar.gz
-cd sudal-gym-<버전>-<타깃>
+tar -xzf godambi-<버전>-<타깃>.tar.gz
+cd godambi-<버전>-<타깃>
 xattr -dr com.apple.quarantine .   # macOS 만: 서명하지 않은 실행 파일이라 처음 한 번 필요하다
 ./run.sh                           # 데몬을 띄우고 브라우저로 http://127.0.0.1:47610/ 을 연다
 ```
@@ -92,8 +92,8 @@ Windows 는 zip 을 풀고 `.\run.ps1`.
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 . "$HOME/.cargo/env"
 
-git clone https://github.com/malgcheong/sudal-gym.git
-cd sudal-gym
+git clone https://github.com/malgcheong/godambi.git
+cd godambi
 ./run.sh --build        # 빌드하고(처음에는 10분쯤) 띄운다
 ```
 
@@ -102,19 +102,19 @@ cd sudal-gym
 ```sh
 cargo build --release -p nh-daemon -p nh-cli
 (cd web/world && npm install && npm run build)
-./target/release/sudal-daemon    # 127.0.0.1:47610. 옆의 sudal 과 위쪽의 web/world/dist 를 스스로 찾는다
+./target/release/godambi-daemon    # 127.0.0.1:47610. 옆의 dambi 과 위쪽의 web/world/dist 를 스스로 찾는다
 ```
 
 | 명령 | 하는 일 |
 |---|---|
-| `./run.sh` | 데몬이 없으면 띄우고(로그 `logs/sudal-daemon.log`) 화면을 연다. 이미 떠 있으면 화면만 연다 |
+| `./run.sh` | 데몬이 없으면 띄우고(로그 `logs/godambi-daemon.log`) 화면을 연다. 이미 떠 있으면 화면만 연다 |
 | `./run.sh --build` | 먼저 빌드한다 |
 | `./run.sh --restart` | 데몬을 내리고 다시 띄운다. **데몬 아래서 돌던 구성원 세션도 끊긴다** |
 | `./run.sh --no-open` | 화면은 열지 않는다 |
 | `./run.sh -- --port 47611 --data-dir /tmp/nh` | `--` 뒤는 데몬에 그대로 넘긴다(포트와 데이터 폴더를 달리 하면 여러 개를 띄울 수 있다) |
 
 터미널을 닫아도 데몬은 계속 돈다. 로그인할 때 자동으로 띄우려면 macOS 는 launchd 의 LaunchAgent,
-Linux 는 systemd `--user` 서비스로 `sudal-daemon` 을 등록한다(구성원이 사용자 계정의 Claude 로그인을 써야 하므로 시스템 서비스가 아니라 사용자 서비스로).
+Linux 는 systemd `--user` 서비스로 `godambi-daemon` 을 등록한다(구성원이 사용자 계정의 Claude 로그인을 써야 하므로 시스템 서비스가 아니라 사용자 서비스로).
 
 ### 소스에서 — Windows
 
@@ -153,11 +153,11 @@ allowed_origins = ["https://<기기 이름>.<tailnet>.ts.net:9444"]
 
 | 운영체제 | 위치 |
 |---|---|
-| macOS | `~/Library/Application Support/sudal-gym` |
-| Linux | `$XDG_DATA_HOME/sudal-gym` (보통 `~/.local/share/sudal-gym`) |
-| Windows | `%LOCALAPPDATA%\sudal-gym` |
+| macOS | `~/Library/Application Support/godambi` |
+| Linux | `$XDG_DATA_HOME/godambi` (보통 `~/.local/share/godambi`) |
+| Windows | `%LOCALAPPDATA%\godambi` |
 
-`sudal-daemon --data-dir <폴더>` 로 바꿀 수 있다.
+`godambi-daemon --data-dir <폴더>` 로 바꿀 수 있다.
 남홀딩스(nam-holdings) 시절의 옛 폴더 `nam-holdings-simple` 만 있으면 그 폴더와 그 안의 `nam-holdings.db` 를 그대로 쓴다.
 
 | 파일 | 내용 |
@@ -168,7 +168,7 @@ allowed_origins = ["https://<기기 이름>.<tailnet>.ts.net:9444"]
 | `members/<id>/handoffs/` | 세션을 갈아 끼울 때마다 남긴 인계서 |
 | `members/order.json` | 구성원 순서(방 안의 자리 순서) |
 | `manuals/<이름>.md` | 매뉴얼. `_template.md` 가 양식 |
-| `sudal-gym.db` | 채팅 기록, 세션 이력, 넘긴 일 |
+| `godambi.db` | 채팅 기록, 세션 이력, 넘긴 일 |
 | `reports/` | 구성원이 쓴 리포트(화면의 「리포트」) |
 
 `config.toml` 에 쓸 수 있는 것(모두 생략 가능):
@@ -195,17 +195,17 @@ allowed_origins = ["https://<기기 이름>.<tailnet>.ts.net:9444"]
   사무실과 「꾸미기」(가구 옮기기, 유령 / 동물 캐릭터 고르기)는 당분간 숨겼다. 주소 뒤에 `?layout=office` 를 붙이면 열린다
   (동물은 수달·펭귄 모델 파일 `web/world/public/*.glb` 로 그린다. Tripo 로 만든 것이다).
 - **리포트·사용량**: 위의 「리포트」 에서 구성원이 쓴 리포트를 보고, 「사용량」 에서 각 서비스의 사용량을 본다.
-- **일 넘기기**: 구성원들이 스스로 `sudal assign` 으로 넘긴다. 맡은 사람의 턴이 끝나면 결과가 맡긴 사람에게 돌아가고,
+- **일 넘기기**: 구성원들이 스스로 `dambi assign` 으로 넘긴다. 맡은 사람의 턴이 끝나면 결과가 맡긴 사람에게 돌아가고,
   양쪽 대화에 "맡긴 일" 과 "돌아온 결과" 카드가 남는다. 방에서는 그 사람에게 걸어갔다 온다.
-  저장소에서 따로 작업할 일은 `sudal assign <id> --repo <저장소>` 로 넘기면 그 일만의 worktree 를 만들어 준다
-  (`<작업 폴더>/worktrees/task-<번호>`, 브랜치 `sudal/task-<번호>`). worktree 는 자동으로 지우지 않는다.
+  저장소에서 따로 작업할 일은 `dambi assign <id> --repo <저장소>` 로 넘기면 그 일만의 worktree 를 만들어 준다
+  (`<작업 폴더>/worktrees/task-<번호>`, 브랜치 `godambi/task-<번호>`). worktree 는 자동으로 지우지 않는다.
 - **매뉴얼**: 자주 하는 일의 절차를 `manuals/<이름>.md` 로 둔다. 구성원들은 목록만 알고 있다가 해당하는 일이 오면 본문을 읽는다.
 - **세션 교체**: 컨텍스트가 `rotate_tokens`(기본 150,000)를 넘으면 턴 사이에 인계서를 받아 새 세션으로 갈아 끼운다.
   채팅은 그대로 이어지고 화면에는 드러나지 않는다.
 - **승인**: 기본은 "화면에서 물어보기". 툴 실행 요청이 채팅 위에 카드로 뜨고, 허용하거나 거절할 때까지 그 구성원은 기다린다.
   구성원 설정에서 "묻지 않고 허용" 으로 바꾸면 데몬이 대신 허용한다(맨 위 경고 참고). `member.toml` 에 `approval` 이 없으면 물어보기로 읽는다.
   「시키기」 칸이 만드는 새 세션은 `config.toml` 의 `session_approval` 을 따른다(기본 물어보기).
-  구성원끼리 일을 넘기는 `sudal assign` 도 셸 명령이라, 물어보기인 구성원은 넘길 때마다 한 번 허용해야 한다.
+  구성원끼리 일을 넘기는 `dambi assign` 도 셸 명령이라, 물어보기인 구성원은 넘길 때마다 한 번 허용해야 한다.
 - **모델**: 편집의 모델 목록은 기본으로 Fable 5.2 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5 이다. 계정이나 Claude Code 버전에 따라
   쓸 수 없는 모델이 있으면 "기본 모델"(Claude Code 의 기본값)을 고르거나, `config.toml` 에 목록을 직접 적는다.
 

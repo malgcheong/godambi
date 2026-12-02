@@ -1,5 +1,5 @@
 // 실제 데몬의 목록·본문·경로 검사와 PC·휴대폰 스킬 화면. 임시 홈·데이터만 쓴다.
-// node tools/skills-check.mjs <sudal-daemon 경로> <출력 폴더>
+// node tools/skills-check.mjs <godambi-daemon 경로> <출력 폴더>
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync, symlinkSync } from 'node:fs';

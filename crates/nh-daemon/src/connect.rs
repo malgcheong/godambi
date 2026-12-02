@@ -190,7 +190,7 @@ async fn fetch_codex_models() -> anyhow::Result<CodexModels> {
     let mut stdin = child.stdin.take().context("stdin 을 열지 못했어요")?;
     let stdout = child.stdout.take().context("stdout 을 열지 못했어요")?;
     for line in [
-        r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"sudal-daemon","version":"0"}}}"#,
+        r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"godambi-daemon","version":"0"}}}"#,
         r#"{"method":"initialized"}"#,
         r#"{"id":2,"method":"model/list","params":{}}"#,
     ] {

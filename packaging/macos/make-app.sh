@@ -15,8 +15,8 @@
 # 결과: release/macos/고담비.app, release/godambi-<이름표>-macos-<arch>.dmg
 #   고담비.app/Contents/
 #     MacOS/godambi        실행기: 데몬이 없으면 띄우고 브라우저로 화면을 연다(crates/nh-cli/src/bin/godambi.rs)
-#     MacOS/sudal-daemon   데몬. 옆의 sudal 을 찾는다
-#     MacOS/sudal          CLI
+#     MacOS/godambi-daemon   데몬. 옆의 dambi 을 찾는다
+#     MacOS/dambi          CLI
 #     Resources/web/world/dist, Resources/AppIcon.icns
 set -euo pipefail
 
@@ -36,14 +36,14 @@ DMG="$OUT/godambi-$LABEL-macos-$ARCH.dmg"
 say() { printf '%s\n' "$*"; }
 die() { printf '오류: %s\n' "$*" >&2; exit 1; }
 
-for exe in godambi sudal-daemon sudal; do
+for exe in godambi godambi-daemon dambi; do
   [ -x "$BIN/$exe" ] || die "없어요: $BIN/$exe (먼저 cargo build --release -p nh-daemon -p nh-cli)"
 done
 [ -f "$ROOT/web/world/dist/index.html" ] || die "없어요: web/world/dist (먼저 npm run build)"
 
 rm -rf "$WORK"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web/world"
-cp "$BIN/godambi" "$BIN/sudal-daemon" "$BIN/sudal" "$APP/Contents/MacOS/"
+cp "$BIN/godambi" "$BIN/godambi-daemon" "$BIN/dambi" "$APP/Contents/MacOS/"
 # 심볼릭 링크·확장 속성은 서명을 깨므로 실제 파일만 복사한다.
 rsync -aL --exclude '.DS_Store' "$ROOT/web/world/dist/" "$APP/Contents/Resources/web/world/dist/"
 xattr -cr "$APP"
@@ -91,7 +91,7 @@ if [ -n "${SIGN_ID:-}" ]; then
   if [ -n "${SIGN_KEYCHAIN:-}" ] && [ -n "${SIGN_KEYCHAIN_PASS_FILE:-}" ]; then
     security unlock-keychain -p "$(cat "$SIGN_KEYCHAIN_PASS_FILE")" "$SIGN_KEYCHAIN"
   fi
-  for exe in sudal sudal-daemon godambi; do
+  for exe in dambi godambi-daemon godambi; do
     codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP/Contents/MacOS/$exe"
   done
   codesign --force --options runtime --timestamp --sign "$SIGN_ID" "$APP"

@@ -77,7 +77,7 @@ for (const step of steps.length ? steps : ['first']) {
     // 팀장에게 넘기는 일을 시킨다.
     await page.locator('.chip:not(.add)').first().click();
     await box.fill(
-      '시험이야. 지금 바로 sudal assign 으로 테스터(tester)에게 "1 더하기 1 이 얼마인지 한 줄로 답해 줘" 라고 일을 넘겨. 결과가 돌아오면 그 답을 나에게 한 줄로 보고해.',
+      '시험이야. 지금 바로 dambi assign 으로 테스터(tester)에게 "1 더하기 1 이 얼마인지 한 줄로 답해 줘" 라고 일을 넘겨. 결과가 돌아오면 그 답을 나에게 한 줄로 보고해.',
     );
     await box.press('Enter');
     await page.getByRole('radio', { name: /업무/ }).click({ force: true });

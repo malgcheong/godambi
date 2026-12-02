@@ -49,7 +49,7 @@ rig8 까지는 `armRest` 를 0 으로 두고 거의 모든 동작에서 손을 �
 ## 다시 만들기
 
 Blender 5.3 내장 NumPy 사용. `web/world`에서 실행한다.
-원본은 저장소 밖 `sudal/dev/dambi-tripo-20261128/dambiN1-rig.glb`에 보관했다.
+원본은 저장소 밖 작업 폴더(`dambi-tripo-20261128/dambiN1-rig.glb`)에 보관했다.
 Tripo 3D 작업 ID: `0e903b77-9799-42c4-a48f-336fc27dd666`.
 
 ```sh

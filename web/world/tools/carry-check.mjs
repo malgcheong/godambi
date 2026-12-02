@@ -1,6 +1,6 @@
 // 캐릭터 들어 옮기기·합치기 움직임 확인: 빈 데이터 폴더로 데몬을 띄우고, 세션 셋을 만든 뒤
 // 방에서 캐릭터를 집어 옮기고 놓고 합치면서 장면을 연달아 찍는다. 찍은 것은 한 장(contact.png)으로도 모은다.
-//   node tools/carry-check.mjs <sudal-daemon 실행 파일> <출력 폴더>
+//   node tools/carry-check.mjs <godambi-daemon 실행 파일> <출력 폴더>
 // claude 는 띄우지 않는다. 먼저 `npm run build` 를 해 둬야 한다.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const [daemonBin, out] = process.argv.slice(2);
-if (!daemonBin || !out) throw new Error('사용: node tools/carry-check.mjs <sudal-daemon> <출력 폴더>');
+if (!daemonBin || !out) throw new Error('사용: node tools/carry-check.mjs <godambi-daemon> <출력 폴더>');
 mkdirSync(out, { recursive: true });
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 

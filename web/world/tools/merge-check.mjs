@@ -1,5 +1,5 @@
 // 세션 합치기 확인: 빈 데이터 폴더로 데몬을 띄우고, 세션을 몇 개 만든 뒤 화면에서 직접 합쳐 본다.
-//   node tools/merge-check.mjs <sudal-daemon 실행 파일> <출력 폴더>
+//   node tools/merge-check.mjs <godambi-daemon 실행 파일> <출력 폴더>
 // claude 는 띄우지 않는다(세션을 만들고 합치기만 한다). 먼저 `npm run build` 를 해 둬야 한다.
 //   1. 칩 끌어 놓기: 다른 주제 「세션C」 를 「세션A」 칩 위에 놓는다 → 확인 카드(다른 주제 경고) → 합치기 → 예약이 따라옴.
 //   2. 「합치기」 단추: 갈래 「세션A 2」 에서 「세션A」 를 고른다 → 「반대로」 → 합치기 → 갈래가 원래 세션이 됨.
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const [daemonBin, out] = process.argv.slice(2);
-if (!daemonBin || !out) throw new Error('사용: node tools/merge-check.mjs <sudal-daemon> <출력 폴더>');
+if (!daemonBin || !out) throw new Error('사용: node tools/merge-check.mjs <godambi-daemon> <출력 폴더>');
 mkdirSync(out, { recursive: true });
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 

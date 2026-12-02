@@ -13,10 +13,10 @@ import { bridge } from '../bridge';
 import {
   addServer,
   defaultName,
-  findSudal,
+  findGodambi,
   isLoopback,
   normalizeUrl,
-  looksLikeSudal,
+  looksLikeGodambi,
   portLabel,
   removeServer,
   renameServer,
@@ -350,7 +350,7 @@ function ServerRow({ server, current }: { server: Server; current: boolean }) {
     if (current) return;
     let live = true;
     // 아무 서비스나 답한다고 초록으로 두지 않는다. 포트를 틀리게 넣은 서버가 바로 드러나야 한다.
-    void looksLikeSudal(server.url).then((ok) => live && setAlive(ok));
+    void looksLikeGodambi(server.url).then((ok) => live && setAlive(ok));
     return () => {
       live = false;
     };
@@ -402,7 +402,7 @@ export function ServerListSection() {
     let live = true;
     setFound({});
     for (const peer of peers) {
-      void findSudal(peer.host, ownPort).then((url) => live && setFound((prev) => ({ ...prev, [peer.host]: url })));
+      void findGodambi(peer.host, ownPort).then((url) => live && setFound((prev) => ({ ...prev, [peer.host]: url })));
     }
     return () => {
       live = false;

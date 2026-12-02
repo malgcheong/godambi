@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 고담비를 한 줄로 설치한다 (macOS / Linux). 릴리스 묶음을 받아 풀고 띄운다.
 #
-#   curl -fsSL https://raw.githubusercontent.com/malgcheong/sudal-gym/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/malgcheong/godambi/main/install.sh | bash
 #
 # 다시 돌리면 최신 묶음으로 바꾼다(데이터 폴더와 로그는 그대로 둔다).
 # 뒤에 붙인 인자는 run.sh 에 그대로 넘긴다.
@@ -11,12 +11,12 @@
 #   GODAMBI_VERSION      받을 릴리스 태그 (기본: 최신 릴리스. 예: v0.1.0)
 #   GODAMBI_HOME         풀어 둘 폴더 (기본: ~/.godambi)
 #   GODAMBI_NO_RUN=1     설치만 하고 띄우지 않는다
-#   GODAMBI_RELEASE_URL  릴리스 주소 (기본: https://github.com/malgcheong/sudal-gym/releases)
+#   GODAMBI_RELEASE_URL  릴리스 주소 (기본: https://github.com/malgcheong/godambi/releases)
 set -euo pipefail
 
 # 받다가 끊긴 스크립트가 반만 실행되지 않게 전부 함수 안에 두고 맨 끝에서 부른다.
 main() {
-  local releases="${GODAMBI_RELEASE_URL:-https://github.com/malgcheong/sudal-gym/releases}"
+  local releases="${GODAMBI_RELEASE_URL:-https://github.com/malgcheong/godambi/releases}"
   local home="${GODAMBI_HOME:-$HOME/.godambi}"
   local version="${GODAMBI_VERSION:-}"
 
@@ -34,7 +34,7 @@ main() {
     Darwin/arm64) target=aarch64-apple-darwin ;;
     Darwin/x86_64) target=x86_64-apple-darwin ;;
     Linux/x86_64 | Linux/amd64) target=x86_64-unknown-linux-gnu ;;
-    *) die "$os $arch 용 묶음은 아직 없어요. 소스에서 빌드해 주세요: https://github.com/malgcheong/sudal-gym#실행" ;;
+    *) die "$os $arch 용 묶음은 아직 없어요. 소스에서 빌드해 주세요: https://github.com/malgcheong/godambi#실행" ;;
   esac
 
   # --- 버전 --------------------------------------------------------------------
@@ -49,7 +49,7 @@ main() {
     esac
   fi
 
-  local name="sudal-gym-$version-$target"
+  local name="godambi-$version-$target"
   local file="$name.tar.gz"
   local tmp
   tmp="$(mktemp -d)"
@@ -79,7 +79,7 @@ main() {
 
   # --- 풀기 --------------------------------------------------------------------
   tar -xzf "$tmp/$file" -C "$tmp"
-  [ -x "$tmp/$name/sudal-daemon" ] && [ -f "$tmp/$name/run.sh" ] || die "묶음 안이 예상과 달라요 ($file)."
+  [ -x "$tmp/$name/godambi-daemon" ] && [ -f "$tmp/$name/run.sh" ] || die "묶음 안이 예상과 달라요 ($file)."
   # macOS: 브라우저로 받은 파일에 붙는 격리 표시가 있으면 지운다(curl 로 받으면 보통 없다).
   if [ "$os" = Darwin ]; then xattr -dr com.apple.quarantine "$tmp/$name" 2>/dev/null || true; fi
 
