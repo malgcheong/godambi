@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { bridge } from '../bridge';
 import { onViewSize } from '../viewport';
 import { ChatPanel } from './Chat';
-import { Reports } from './Reports';
+import { Files } from './Files';
 import { Notes } from './Notes';
 import { Icon } from './Icon';
 import { Face, useFaces, useWantFaces } from './Face';
@@ -865,7 +865,7 @@ export function App() {
 
       {view !== 'room' && (
         <main className="sheet">
-          {view === 'reports' ? <Reports /> : view === 'notes' ? <Notes /> : view === 'settings' ? <SettingsView /> : <UsageView />}
+          {view === 'reports' ? <Files /> : view === 'notes' ? <Notes /> : view === 'settings' ? <SettingsView /> : <UsageView />}
         </main>
       )}
 

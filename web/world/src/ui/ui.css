@@ -2601,11 +2601,9 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .mread-head > :last-child { flex: none; }
 .mread-step.titled > .md:first-child, .mread-step.titled > .md:first-child p { margin-bottom: 4px; font-weight: var(--name-weight); font-size: 15px; }
 
-/* ---- 파일 화면의 「폴더」 보기(웹하드) ----
-   위: 보기 고르기 · 뿌리 폴더 · 찾기, 그 아래 지금 폴더 경로, 나머지는 타일 격자. 파일을 고르면 격자 대신 미리보기. */
-.fx-mode { display: inline-flex; flex: none; padding: 3px; border-radius: var(--r-pill, 999px); background: color-mix(in srgb, var(--ink) 8%, var(--panel)); }
-.fx-mode button { padding: 4px 14px; border: 0; border-radius: var(--r-pill, 999px); background: transparent; color: var(--dim); font-size: var(--t-sm); font-weight: 700; cursor: pointer; }
-.fx-mode button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 18%, transparent); }
+/* ---- 파일 화면(웹하드) ----
+   위: 뿌리 폴더 · 찾기, 그 아래 지금 폴더 경로, 나머지는 타일 격자. 파일을 고르면 격자 대신 미리보기.
+   「작업물」 맨 위는 달 폴더 줄 + 쓴 세션 거름 + 최근 리포트 카드(날짜별). */
 .fx { min-height: 0; }
 .fx-top { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px 0; }
 .fx-roots { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2631,6 +2629,24 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-ext { max-width: 90%; padding: 4px 10px; border-radius: var(--r-pill, 999px); background: var(--panel); color: var(--dim); font-family: var(--font-code); font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
 .fx-name { font-size: var(--t-sm); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fx-meta { margin-top: auto; display: flex; justify-content: space-between; gap: 8px; font-size: var(--t-xs); color: var(--dim); font-variant-numeric: tabular-nums; }
+.fx-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 18px; }
+.fx-shelf { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.fx-folder { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 14px 8px 12px; border: 2px solid transparent; border-radius: var(--r-card, 12px); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--ink); font: inherit; font-size: var(--t-sm); font-weight: 700; cursor: pointer; }
+.fx-folder:hover { border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.fx-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-folder-count { color: var(--dim); font-size: var(--t-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fx-who { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.fx-feed { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-content: start; gap: 10px; }
+.fx-feed .report-group { margin: 6px 2px 0; }
+.fx-meta { align-items: center; }
+.fx-meta > span { flex: none; white-space: nowrap; }
+.fx-meta > .fx-by { flex: 0 1 auto; }
+.fx-meta .pill { font-size: var(--t-xs); padding: 0 7px; }
+.fx-by { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-reveal { margin-left: 6px; font-weight: 500; }
+.fx-action:disabled { opacity: 0.5; cursor: default; }
+.ui.phone .fx-scroll { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
+.ui.phone .fx-feed { grid-template-columns: minmax(0, 1fr); }
 .fx-view { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .fx-view .report-body { flex: 1; }
 .fx-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -2642,5 +2658,7 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-text { margin: 0; font-family: var(--font-code); font-size: var(--t-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ui.phone .fx-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 .ui.phone .fx-search { max-width: none; margin-left: 0; flex-basis: 100%; }
-.ui.phone .fx-reading .report-title-row { flex-direction: column; }
+.ui.phone .fx-action { padding: 7px; }
+.ui.phone .fx-action > span { display: none; }
+.ui.phone .report-confirm .fx-action > span { display: inline; }
 .ui.phone .fx-actions { justify-content: flex-start; }

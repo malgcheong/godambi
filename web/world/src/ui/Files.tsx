@@ -1,13 +1,14 @@
-// 파일 화면의 「폴더」 보기: 고담비가 쌓아 둔 폴더(작업물·받은 파일·기억·매뉴얼)를 웹하드처럼 둘러본다.
-// 폴더를 타고 들어가고, 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 보고 내려받는다. 고치거나 지우지 않는다.
+// 파일 화면: 고담비가 쌓아 둔 폴더(작업물·받은 파일·기억·매뉴얼)를 웹하드처럼 둘러본다.
+// 폴더를 타고 들어가고, 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 보고 내려받는다.
+// 「작업물」 맨 위에는 달 폴더와 함께 최근 리포트가 날짜별로 나오고, 리포트를 열면 쓴 세션·요청·상태가 같이 보인다.
 
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { bridge } from '../bridge';
 import { BASE } from './Attachments';
 import { Icon } from './Icon';
 import { Markdown } from './Markdown';
-import { useStore, type FileEntry } from './state';
+import { REPORT_DRAG_TYPE, openChatWith, reportPreText, setDragging, taskOfReport, useStore, type FileEntry, type ReportInfo } from './state';
 
 type Kind = 'image' | 'video' | 'audio' | 'html' | 'markdown' | 'text' | 'pdf' | 'other';
 
@@ -61,6 +62,57 @@ function bodyOf(text: string): string {
   return clean.slice(clean.indexOf('\n', end + 1) + 1);
 }
 
+// 데몬과 같은 PC 에서 보고 있는가(탐색기 열기는 데몬 PC 에서만 뜻이 있다).
+const onDaemonPc = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname);
+
+function whenLabel(report: ReportInfo): string {
+  return report.date ?? dayLabel(report.modified_ms);
+}
+
+// 상태 도장에는 첫 낱말만 쓴다(「완료(…덧붙인 말)」 처럼 길게 적힌 것이 카드 밖으로 넘치지 않게).
+function shortStatus(status: string): string {
+  return status.split(/[\s(（:,·]/)[0] || status;
+}
+
+function toneOf(status: string | null): string {
+  const word = status ? shortStatus(status) : null;
+  if (word === '완료') return 'ok';
+  if (word === '막힘') return 'bad';
+  if (word === '일부') return 'warn';
+  return 'quiet';
+}
+
+// 최근 리포트 묶음: 오늘 / 어제 / 이번 주 / 그 전(달별).
+function groupOf(ms: number): string {
+  const day = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(new Date(ms))) / 86_400_000);
+  if (days <= 0) return '오늘';
+  if (days === 1) return '어제';
+  if (days < 7) return '이번 주';
+  const d = new Date(ms);
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+}
+
+// 두 제목이 같은 글인가(빈칸·문장부호·대소문자는 무시).
+function sameTitle(a: string, b: string): boolean {
+  const norm = (s: string): string => s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  return norm(a) !== '' && norm(a) === norm(b);
+}
+
+// 리포트 타일·카드를 끌어 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워진다.
+function dragProps(report: ReportInfo) {
+  return {
+    draggable: true,
+    onDragStart: (event: React.DragEvent): void => {
+      event.dataTransfer.setData(REPORT_DRAG_TYPE, report.file);
+      event.dataTransfer.setData('text/plain', reportPreText(report));
+      event.dataTransfer.effectAllowed = 'copy';
+      setDragging(true);
+    },
+    onDragEnd: (): void => setDragging(false),
+  };
+}
+
 const LAST_ROOT = 'godambi-files-root';
 
 function savedRoot(): string {
@@ -71,24 +123,51 @@ function savedRoot(): string {
   }
 }
 
-export function Files({ switcher }: { switcher: ReactNode }) {
+export function Files() {
   const connected = useStore((s) => s.connected);
   const roots = useStore((s) => s.fileRoots);
   const listing = useStore((s) => s.fileList);
   const doc = useStore((s) => s.fileText);
-  const [root, setRoot] = useState(savedRoot);
+  const reports = useStore((s) => s.reports);
+  const reportsLoaded = useStore((s) => s.reportsLoaded);
+  const wanted = useStore((s) => s.openReport);
+  const tasks = useStore((s) => s.tasks);
+  const members = useStore((s) => s.members);
+  const [root, setRoot] = useState(() => (wanted ? 'reports' : savedRoot()));
   const [path, setPath] = useState('');
   // 고른 파일(뿌리 기준 경로). 없으면 폴더를 보는 중이다.
-  const [file, setFile] = useState<string | null>(null);
+  const [file, setFile] = useState<string | null>(wanted?.file ?? null);
   const [query, setQuery] = useState('');
+  // 최근 리포트를 쓴 세션으로 거르기(null 이면 전부).
+  const [who, setWho] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // 지우기 단추를 한 번 누르면 「옮길까요?」 로 바뀐다.
+  const [confirming, setConfirming] = useState(false);
+  // 폰 읽기 화면: 「요청」·파일 경로는 「정보」를 눌러야 펼친다.
+  const [info, setInfo] = useState(false);
+  const [toc, setToc] = useState<{ text: string; level: number; index: number }[]>([]);
+  const body = useRef<HTMLDivElement>(null);
 
+  // 폴더 목록은 들어올 때와 리포트 목록이 바뀔 때(지웠을 때) 새로 받는다.
   useEffect(() => {
     if (connected) bridge.send({ type: 'list_files', root, path });
-  }, [connected, root, path]);
+  }, [connected, root, path, reports]);
+  useEffect(() => {
+    if (connected) bridge.send({ type: 'list_reports' });
+  }, [connected]);
   useEffect(() => {
     setQuery('');
   }, [root, path]);
+  // 다른 화면(업무 카드)에서 리포트를 열어 달라고 하면 작업물에서 그 리포트를 연다.
+  useEffect(() => {
+    if (!wanted) return;
+    setRoot('reports');
+    setFile(wanted.file);
+  }, [wanted]);
+  useEffect(() => {
+    setConfirming(false);
+    setInfo(false);
+  }, [file]);
   const kind = file ? kindOf(file) : null;
   useEffect(() => {
     if (file && connected && (kind === 'markdown' || kind === 'text')) bridge.send({ type: 'get_file', root, path: file });
@@ -104,11 +183,41 @@ export function Files({ switcher }: { switcher: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [file]);
 
+  const inReports = root === 'reports';
+  // 리포트 폴더 기준 경로 → 리포트 정보. 작업물 안에서만 쓴다.
+  const reportOf = useMemo(() => new Map(reports.map((r) => [r.file, r])), [reports]);
+  const reportAt = (entryPath: string, entry: FileEntry): ReportInfo | null =>
+    !inReports ? null : (reportOf.get(entry.dir ? `${entryPath}/index.html` : entryPath) ?? null);
+  // 작업물 맨 위: 달 폴더 아래에 최근 리포트를 날짜별로 보인다.
+  const feed = inReports && path === '';
+
   const here = listing && listing.root === root && listing.path === path ? listing.entries : null;
-  const shown = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return (here ?? []).filter((e) => words.every((w) => e.name.toLowerCase().includes(w)));
-  }, [here, query]);
+  const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
+  const shown = useMemo(
+    () =>
+      (here ?? []).filter((e) => {
+        const report = reportAt(join(path, e.name), e);
+        const hay = `${e.name} ${report ? `${report.title} ${report.author ?? ''}` : ''}`.toLowerCase();
+        return words.every((w) => hay.includes(w));
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [here, words, reportOf, path, inReports],
+  );
+  const recent = useMemo(
+    () =>
+      reports.filter((r) => {
+        if (who && r.author !== who) return false;
+        const hay = `${r.title} ${r.author ?? ''} ${r.request ?? ''} ${r.file}`.toLowerCase();
+        return words.every((w) => hay.includes(w));
+      }),
+    [reports, who, words],
+  );
+  // 거름 칩: 많이 쓴 작성자부터 여섯.
+  const authors = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const r of reports) if (r.author) count.set(r.author, (count.get(r.author) ?? 0) + 1);
+    return Array.from(count).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name]) => name);
+  }, [reports]);
   const total = useMemo(() => (here ?? []).reduce((sum, e) => sum + e.size, 0), [here]);
   const rootInfo = roots.find((r) => r.key === root);
   const crumbs = path ? path.split('/') : [];
@@ -132,19 +241,71 @@ export function Files({ switcher }: { switcher: ReactNode }) {
   };
 
   const current = file ? ((here ?? []).find((e) => join(path, e.name) === file) ?? null) : null;
+  const report = file && inReports ? (reportOf.get(file) ?? null) : null;
   const name = file ? file.split('/').pop() ?? file : '';
   // 리포트 폴더의 첫 화면을 보는 중이면 폴더 이름이 제목이다.
   const viaFolder = file !== null && current === null && file.endsWith('/index.html');
-  const title = viaFolder ? file.split('/').slice(-2, -1)[0] : name;
+  const title = report?.title ?? (viaFolder && file ? file.split('/').slice(-2, -1)[0] : name);
   const text = doc && doc.root === root && doc.path === file ? doc.text : null;
   const fullPath = rootInfo && file ? `${rootInfo.dir}/${file}` : '';
+  const source = report ? taskOfReport(tasks, report, members) : null;
+  // 이 리포트를 쓴 세션: 이름이 같은 세션, 없으면 그 일을 한 세션.
+  const writer = report ? ((report.author ? members.find((m) => m.name === report.author) : undefined) ?? (source ? members.find((m) => m.id === source.to) : undefined)) : undefined;
+
+  // 글이 그려지면 제목들로 목차를 만든다(제목이 셋 이상일 때만 보여 준다).
+  useEffect(() => {
+    const el = body.current;
+    if (!el || text === null || kind !== 'markdown') {
+      setToc([]);
+      return;
+    }
+    const heads = Array.from(el.querySelectorAll<HTMLElement>('.md h1, .md h2, .md h3'));
+    setToc(heads.map((h, index) => ({ text: h.textContent?.trim() ?? '', level: Number(h.tagName[1]), index })));
+    // 본문 첫 제목이 머리 제목과 같으면 표시해 둔다(폰에서는 숨긴다 — 같은 글이 두 번 보이지 않게).
+    const first = el.querySelector('.md')?.firstElementChild;
+    if (first && /^H[12]$/.test(first.tagName)) first.classList.toggle('dup-title', sameTitle(first.textContent ?? '', title));
+  }, [text, file, title, kind]);
+  const jump = (index: number): void => {
+    body.current?.querySelectorAll<HTMLElement>('.md h1, .md h2, .md h3')[index]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const tile = (entry: FileEntry) => {
+    const k = entry.dir ? null : kindOf(entry.name);
+    const entryPath = join(path, entry.name);
+    const rep = reportAt(entryPath, entry);
+    return (
+      <button key={entry.name} type="button" className={`fx-tile ${entry.dir ? 'fx-dir' : ''}`} title={entry.name} onClick={() => open(entry)} {...(rep ? dragProps(rep) : {})}>
+        <span className="fx-thumb">
+          {entry.dir && entry.cover ? (
+            <>
+              <img src={fileUrl(root, `${entryPath}/${entry.cover}`)} alt="" loading="lazy" decoding="async" />
+              <span className="fx-badge">
+                <Icon name={entry.report ? 'book' : 'folder'} size={14} />
+              </span>
+            </>
+          ) : entry.dir ? (
+            <Icon name={entry.report ? 'book' : 'folder'} size={30} />
+          ) : k === 'image' ? (
+            <img src={fileUrl(root, entryPath)} alt="" loading="lazy" decoding="async" />
+          ) : (
+            <span className="fx-ext">{extOf(entry.name) || '파일'}</span>
+          )}
+        </span>
+        <span className="fx-name">{rep?.title ?? entry.name}</span>
+        <span className="fx-meta">
+          <span className="fx-by">{rep ? (rep.author ?? '리포트') : entry.dir ? (entry.report ? '리포트' : `${entry.items ?? 0}개`) : sizeLabel(entry.size)}</span>
+          {rep?.status && <span className={`pill ${toneOf(rep.status)}`} title={rep.status}>{shortStatus(rep.status)}</span>}
+          <span>{dayLabel(entry.modified_ms).slice(5, 10)}</span>
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className={`sheet-body fx ${file ? 'fx-reading' : ''}`}>
       {!file ? (
         <>
           <div className="fx-top">
-            {switcher}
             <div className="fx-roots" role="group" aria-label="폴더 고르기">
               {roots.map((r) => (
                 <button key={r.key} type="button" className={`filter-chip ${r.key === root ? 'on' : ''}`} title={r.dir} onClick={() => go(r.key, '')}>
@@ -153,7 +314,7 @@ export function Files({ switcher }: { switcher: ReactNode }) {
               ))}
             </div>
             <div className="fx-search">
-              <TextInput label="찾기" isLabelHidden size="sm" value={query} placeholder="이 폴더에서 이름으로 찾기" hasClear onChange={setQuery} width="100%" />
+              <TextInput label="찾기" isLabelHidden size="sm" value={query} placeholder={feed ? '제목, 작성자, 요청으로 찾기' : '이 폴더에서 이름으로 찾기'} hasClear onChange={setQuery} width="100%" />
             </div>
           </div>
           <div className="fx-crumbs" aria-label="지금 폴더">
@@ -168,100 +329,180 @@ export function Files({ switcher }: { switcher: ReactNode }) {
                 </button>
               </span>
             ))}
+            {feed && onDaemonPc && (
+              <button type="button" className="fx-crumb fx-reveal" title={rootInfo?.dir} disabled={!connected} onClick={() => bridge.send({ type: 'open_reports_folder', file: null })}>
+                탐색기에서 열기
+              </button>
+            )}
             {here && (
               <span className="fx-count">
-                {here.length}개{total > 0 ? ` · ${sizeLabel(total)}` : ''}
+                {feed ? `리포트 ${reports.length}건` : `${here.length}개${total > 0 ? ` · ${sizeLabel(total)}` : ''}`}
               </span>
             )}
           </div>
-          <div className="fx-grid">
-            {crumbs.length > 0 && (
-              <button type="button" className="fx-tile fx-up" onClick={() => go(root, crumbs.slice(0, -1).join('/'))}>
-                <span className="fx-thumb">
-                  <Icon name="back" size={22} />
-                </span>
-                <span className="fx-name">위 폴더로</span>
-              </button>
-            )}
-            {here === null ? (
-              <div className="lane-empty fx-wide">불러오는 중</div>
-            ) : shown.length === 0 ? (
-              <div className="lane-empty fx-wide">{here.length === 0 ? '빈 폴더예요.' : '찾는 이름이 없어요.'}</div>
-            ) : (
-              shown.map((entry) => {
-                const k = entry.dir ? null : kindOf(entry.name);
-                return (
-                  <button key={entry.name} type="button" className={`fx-tile ${entry.dir ? 'fx-dir' : ''}`} title={entry.name} onClick={() => open(entry)}>
-                    <span className="fx-thumb">
-                      {entry.dir && entry.cover ? (
-                        <>
-                          <img src={fileUrl(root, `${join(path, entry.name)}/${entry.cover}`)} alt="" loading="lazy" decoding="async" />
-                          <span className="fx-badge">
-                            <Icon name={entry.report ? 'book' : 'folder'} size={14} />
-                          </span>
-                        </>
-                      ) : entry.dir ? (
-                        <Icon name={entry.report ? 'book' : 'folder'} size={30} />
-                      ) : k === 'image' ? (
-                        <img src={fileUrl(root, join(path, entry.name))} alt="" loading="lazy" decoding="async" />
-                      ) : (
-                        <span className="fx-ext">{extOf(entry.name) || '파일'}</span>
-                      )}
-                    </span>
-                    <span className="fx-name">{entry.name}</span>
-                    <span className="fx-meta">
-                      {entry.dir ? (entry.report ? '리포트' : `${entry.items ?? 0}개`) : sizeLabel(entry.size)}
-                      <span>{dayLabel(entry.modified_ms).slice(5, 10)}</span>
-                    </span>
+          {feed ? (
+            <div className="fx-scroll">
+              {shown.length > 0 && (
+                <div className="fx-shelf" aria-label="폴더">
+                  {shown.map((entry) => (
+                    <button key={entry.name} type="button" className="fx-folder" title={entry.name} onClick={() => open(entry)}>
+                      <Icon name={entry.dir ? 'folder' : 'book'} size={16} />
+                      <span className="fx-folder-name">{entry.name}</span>
+                      {entry.dir && <span className="fx-folder-count">{entry.items ?? 0}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {authors.length > 1 && (
+                <div className="fx-who" role="group" aria-label="쓴 세션으로 거르기">
+                  <button type="button" className={`filter-chip ${who === null ? 'on' : ''}`} onClick={() => setWho(null)}>
+                    전부
                   </button>
-                );
-              })
-            )}
-          </div>
+                  {authors.map((author) => (
+                    <button key={author} type="button" className={`filter-chip ${who === author ? 'on' : ''}`} onClick={() => setWho(who === author ? null : author)}>
+                      {author}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="fx-feed">
+                {!reportsLoaded ? (
+                  <div className="lane-empty fx-wide">불러오는 중</div>
+                ) : recent.length === 0 ? (
+                  <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 리포트가 없어요. 세션에게 「리포트로 정리해 줘」라고 시켜 보세요.' : '찾는 리포트가 없어요.'}</div>
+                ) : (
+                  recent.map((r, i) => (
+                    <Fragment key={r.file}>
+                      {(i === 0 || groupOf(recent[i - 1].modified_ms) !== groupOf(r.modified_ms)) && <div className="report-group fx-wide">{groupOf(r.modified_ms)}</div>}
+                      <button type="button" className="report-row" title="끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요" onClick={() => setFile(r.file)} {...dragProps(r)}>
+                        <span className="report-title">{r.title}</span>
+                        <span className="report-meta">
+                          <span>{r.author ?? '작성자 모름'}</span>
+                          <span>{whenLabel(r)}</span>
+                          {r.status && <span className={`pill ${toneOf(r.status)}`} title={r.status}>{shortStatus(r.status)}</span>}
+                        </span>
+                      </button>
+                    </Fragment>
+                  ))
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="fx-grid">
+              {crumbs.length > 0 && (
+                <button type="button" className="fx-tile fx-up" onClick={() => go(root, crumbs.slice(0, -1).join('/'))}>
+                  <span className="fx-thumb">
+                    <Icon name="back" size={22} />
+                  </span>
+                  <span className="fx-name">위 폴더로</span>
+                </button>
+              )}
+              {here === null ? (
+                <div className="lane-empty fx-wide">불러오는 중</div>
+              ) : shown.length === 0 ? (
+                <div className="lane-empty fx-wide">{here.length === 0 ? '빈 폴더예요.' : '찾는 이름이 없어요.'}</div>
+              ) : (
+                shown.map(tile)
+              )}
+            </div>
+          )}
         </>
       ) : (
         <article className="fx-view">
-          <div className="report-head">
+          <div className={`report-head ${info ? 'info-open' : ''}`}>
             <button type="button" className="report-back" aria-label="폴더로" title="폴더로" onClick={() => setFile(null)}>
               <Icon name="back" size={16} />
               <span className="report-back-label">폴더로</span>
             </button>
             <div className="report-title-row">
               <h3 className="report-heading" title={title}>{title}</h3>
-              <div className="fx-actions">
-                {viaFolder && (
-                  <button type="button" className="fx-action" onClick={() => go(root, file.split('/').slice(0, -1).join('/'))}>
-                    <Icon name="folder" size={15} />
-                    폴더 안 보기
+              {confirming ? (
+                <div className="report-confirm">
+                  <span>지운 것 폴더로 옮길까요?</span>
+                  <button
+                    type="button"
+                    className="btn danger"
+                    disabled={!connected}
+                    onClick={() => {
+                      bridge.send({ type: 'delete_report', file });
+                      setConfirming(false);
+                      setFile(null);
+                    }}
+                  >
+                    옮기기
                   </button>
-                )}
-                <a className="fx-action" href={fileUrl(root, file)} download={name}>
-                  <Icon name="down" size={15} />
-                  내려받기
-                </a>
-                <button
-                  type="button"
-                  className="fx-action"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(fullPath).then(
-                      () => {
-                        setCopied(true);
-                        window.setTimeout(() => setCopied(false), 1500);
-                      },
-                      () => {},
-                    );
-                  }}
-                >
-                  <Icon name={copied ? 'check' : 'copy'} size={15} />
-                  {copied ? '복사했어요' : '경로 복사'}
-                </button>
-              </div>
+                  <button type="button" className="fx-action" onClick={() => setConfirming(false)}>
+                    <span>취소</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="fx-actions">
+                  {writer && (
+                    <button type="button" className="fx-action" title={`이 리포트를 쓴 「${writer.name}」 와 대화 열기`} aria-label={`${writer.name}과 대화`} onClick={() => openChatWith(writer.id)}>
+                      <Icon name="chat" size={15} />
+                      <span>대화</span>
+                    </button>
+                  )}
+                  {viaFolder && (
+                    <button type="button" className="fx-action" title="폴더 안 보기" aria-label="폴더 안 보기" onClick={() => go(root, file.split('/').slice(0, -1).join('/'))}>
+                      <Icon name="folder" size={15} />
+                      <span>폴더 안 보기</span>
+                    </button>
+                  )}
+                  <a className="fx-action" href={fileUrl(root, file)} download={name} title="내려받기" aria-label="내려받기">
+                    <Icon name="down" size={15} />
+                    <span>내려받기</span>
+                  </a>
+                  <button
+                    type="button"
+                    className="fx-action"
+                    title={fullPath}
+                    aria-label="경로 복사"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(fullPath).then(
+                        () => {
+                          setCopied(true);
+                          window.setTimeout(() => setCopied(false), 1500);
+                        },
+                        () => {},
+                      );
+                    }}
+                  >
+                    <Icon name={copied ? 'check' : 'copy'} size={15} />
+                    <span>{copied ? '복사했어요' : '경로 복사'}</span>
+                  </button>
+                  {inReports && onDaemonPc && (
+                    <button type="button" className="fx-action" title="탐색기에서 보기" aria-label="탐색기에서 보기" disabled={!connected} onClick={() => bridge.send({ type: 'open_reports_folder', file })}>
+                      <Icon name="folder" size={15} />
+                      <span>탐색기</span>
+                    </button>
+                  )}
+                  {report && (
+                    <button type="button" className="fx-action" title="지우기(리포트 폴더의 _지운것 으로 옮겨요)" aria-label="리포트 지우기" disabled={!connected} onClick={() => setConfirming(true)}>
+                      <Icon name="trash" size={15} />
+                      <span>지우기</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <div className="report-facts">
-              {current && <span>{sizeLabel(current.size)}</span>}
-              {current && <span>{dayLabel(current.modified_ms)}</span>}
-              <span className="report-path">{`${rootInfo?.name ?? root}/${file}`}</span>
+              {report?.author && <span className="report-author">{report.author}</span>}
+              {report ? <span>{whenLabel(report)}</span> : current && <span>{dayLabel(current.modified_ms)}</span>}
+              {report?.status && <span className={`pill ${toneOf(report.status)}`} title={report.status}>{shortStatus(report.status)}</span>}
+              {!report && current && <span>{sizeLabel(current.size)}</span>}
+              <button type="button" className="report-info-toggle" aria-expanded={info} onClick={() => setInfo(!info)}>
+                {info ? '정보 접기' : '정보'}
+                <Icon name="chevron" size={14} />
+              </button>
             </div>
+            {report?.request && (
+              <div className="report-request">
+                <span className="report-label">요청</span>
+                <span>{report.request}</span>
+              </div>
+            )}
+            <div className="report-path" title={fullPath}>{`${rootInfo?.name ?? root}/${file}`}</div>
           </div>
           {kind === 'html' ? (
             <iframe key={file} className="report-frame" title={title} src={fileUrl(root, file)} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" />
@@ -280,8 +521,20 @@ export function Files({ switcher }: { switcher: ReactNode }) {
           ) : kind === 'pdf' ? (
             <iframe key={file} className="report-frame" title={title} src={fileUrl(root, file)} />
           ) : kind === 'markdown' || kind === 'text' ? (
-            <div className="report-body">
-              {text === null ? <div className="dim">불러오는 중</div> : kind === 'markdown' ? <Markdown text={bodyOf(text)} /> : <pre className="fx-text">{text}</pre>}
+            <div className="report-read">
+              <div className="report-body" ref={body}>
+                {text === null ? <div className="dim">불러오는 중</div> : kind === 'markdown' ? <Markdown text={bodyOf(text)} /> : <pre className="fx-text">{text}</pre>}
+              </div>
+              {toc.length >= 3 && (
+                <nav className="report-toc" aria-label="목차">
+                  <div className="report-toc-title">목차</div>
+                  {toc.map((h) => (
+                    <button key={h.index} type="button" className={`toc-item l${h.level}`} onClick={() => jump(h.index)}>
+                      {h.text}
+                    </button>
+                  ))}
+                </nav>
+              )}
             </div>
           ) : (
             <div className="fx-stage">
