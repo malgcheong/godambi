@@ -858,6 +858,8 @@ pub enum ServerMsg {
     Report { file: String, text: String },
     /// [`ClientMsg::ListFiles`] 의 답. `roots` 는 둘러볼 수 있는 뿌리 전부.
     Files { roots: Vec<FileRoot>, root: String, path: String, entries: Vec<FileEntry> },
+    /// [`ClientMsg::TrashFiles`] 의 결과. `moved` 는 옮긴 개수, `failed` 는 못 옮긴 것의 까닭. 화면은 폴더 목록을 새로 받는다.
+    FilesTrashed { root: String, moved: u32, failed: Vec<String> },
     /// [`ClientMsg::GetFile`] 의 답.
     FileText { root: String, path: String, text: String },
     /// [`ClientMsg::ListTasks`] 의 답(최근 것부터).
@@ -996,7 +998,16 @@ pub enum ClientMsg {
     /// 리포트 하나의 본문을 달라.
     GetReport { file: String },
     /// 뿌리 `root` 안 `path`(`/` 로 구분, 빈 글이면 뿌리) 폴더의 항목을 달라.
-    ListFiles { root: String, path: String },
+    /// `deep` 이면 아래 폴더의 파일까지 한꺼번에 준다(이름이 `path` 기준 경로가 된다).
+    ListFiles {
+        root: String,
+        path: String,
+        #[serde(default)]
+        deep: bool,
+    },
+    /// 작업물·받은 파일의 파일·폴더 여럿을 그 뿌리의 `_지운것/` 으로 옮긴다(파일은 남아 되살릴 수 있다).
+    /// 답은 모든 화면에 [`ServerMsg::FilesTrashed`], 작업물이면 새 [`ServerMsg::Reports`] 도.
+    TrashFiles { root: String, paths: Vec<String> },
     /// 글 파일 하나의 본문을 달라.
     GetFile { root: String, path: String },
     /// 업무 카드를 지운다(그 업무에서 넘긴 일까지). 대화 기록은 그대로 둔다. 하는 중인 일은 지울 수 없다.

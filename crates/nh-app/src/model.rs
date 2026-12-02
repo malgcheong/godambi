@@ -348,6 +348,7 @@ impl Model {
             | ServerMsg::Skill { .. }
             | ServerMsg::Files { .. }
             | ServerMsg::FileText { .. }
+            | ServerMsg::FilesTrashed { .. }
             | ServerMsg::Settings { .. } => Vec::new(),
         }
     }

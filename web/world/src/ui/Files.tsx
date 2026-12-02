@@ -114,6 +114,10 @@ function dragProps(report: ReportInfo) {
 }
 
 const LAST_ROOT = 'godambi-files-root';
+// 지운 것을 모아 두는 폴더(뿌리 바로 아래). 이 안에서는 고르거나 지우지 않는다.
+const TRASH = '_지운것';
+// 화면에서 지울 수 있는 뿌리.
+const TRASHABLE = ['reports', 'inbox'];
 
 function savedRoot(): string {
   try {
@@ -128,6 +132,7 @@ export function Files() {
   const roots = useStore((s) => s.fileRoots);
   const listing = useStore((s) => s.fileList);
   const doc = useStore((s) => s.fileText);
+  const filesRev = useStore((s) => s.filesRev);
   const reports = useStore((s) => s.reports);
   const reportsLoaded = useStore((s) => s.reportsLoaded);
   const wanted = useStore((s) => s.openReport);
@@ -145,18 +150,26 @@ export function Files() {
   const [confirming, setConfirming] = useState(false);
   // 폰 읽기 화면: 「요청」·파일 경로는 「정보」를 눌러야 펼친다.
   const [info, setInfo] = useState(false);
+  // 여러 개 고르기: 켜면 타일을 눌러 고르고 한 번에 지운 것으로 옮긴다. 고른 것은 뿌리 기준 경로.
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [asking, setAsking] = useState(false);
   const [toc, setToc] = useState<{ text: string; level: number; index: number }[]>([]);
   const body = useRef<HTMLDivElement>(null);
 
   // 폴더 목록은 들어올 때와 리포트 목록이 바뀔 때(지웠을 때) 새로 받는다.
   useEffect(() => {
-    if (connected) bridge.send({ type: 'list_files', root, path });
-  }, [connected, root, path, reports]);
+    // 받은 파일 맨 위는 날짜 폴더를 펼쳐 한꺼번에 받는다.
+    if (connected) bridge.send({ type: 'list_files', root, path, deep: root === 'inbox' && path === '' });
+  }, [connected, root, path, reports, filesRev]);
   useEffect(() => {
     if (connected) bridge.send({ type: 'list_reports' });
   }, [connected]);
   useEffect(() => {
     setQuery('');
+    setPicking(false);
+    setPicked(new Set());
+    setAsking(false);
   }, [root, path]);
   // 다른 화면(업무 카드)에서 리포트를 열어 달라고 하면 작업물에서 그 리포트를 연다.
   useEffect(() => {
@@ -190,6 +203,15 @@ export function Files() {
     !inReports ? null : (reportOf.get(entry.dir ? `${entryPath}/index.html` : entryPath) ?? null);
   // 작업물 맨 위: 달 폴더 아래에 최근 리포트를 날짜별로 보인다.
   const feed = inReports && path === '';
+  // 받은 파일 맨 위: 날짜 폴더를 펼쳐 그림 격자로 한꺼번에 보인다.
+  const flat = root === 'inbox' && path === '';
+  const inTrash = (file ?? path).split('/')[0] === TRASH;
+  const canTrash = TRASHABLE.includes(root) && !inTrash;
+  // 지울 때 옮길 것: HTML 리포트 폴더의 첫 화면이면 폴더째.
+  const trashTarget = (target: string): string => {
+    const parts = target.split('/');
+    return inReports && reportOf.has(target) && parts.length >= 3 && /^index\.html$/i.test(parts[parts.length - 1]) ? parts.slice(0, -1).join('/') : target;
+  };
 
   const here = listing && listing.root === root && listing.path === path ? listing.entries : null;
   const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
@@ -219,6 +241,30 @@ export function Files() {
     return Array.from(count).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name]) => name);
   }, [reports]);
   const total = useMemo(() => (here ?? []).reduce((sum, e) => sum + e.size, 0), [here]);
+  // 지금 화면에서 고를 수 있는 것: 뿌리 기준 경로 → 크기.
+  const pickable = useMemo(() => {
+    const out = new Map<string, number>();
+    if (feed) for (const r of recent) out.set(trashTarget(r.file), r.size);
+    else for (const e of shown) if (!(flat && e.dir)) out.set(join(path, e.name), e.size);
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feed, flat, recent, shown, path, reportOf]);
+  const pickedSize = useMemo(() => Array.from(picked).reduce((sum, p) => sum + (pickable.get(p) ?? 0), 0), [picked, pickable]);
+  const toggle = (targets: string[]): void => {
+    const next = new Set(picked);
+    const allOn = targets.every((t) => next.has(t));
+    for (const t of targets) {
+      if (allOn) next.delete(t);
+      else next.add(t);
+    }
+    setPicked(next);
+    setAsking(false);
+  };
+  const stopPicking = (): void => {
+    setPicking(false);
+    setPicked(new Set());
+    setAsking(false);
+  };
   const rootInfo = roots.find((r) => r.key === root);
   const crumbs = path ? path.split('/') : [];
 
@@ -274,8 +320,17 @@ export function Files() {
     const entryPath = join(path, entry.name);
     const rep = reportAt(entryPath, entry);
     return (
-      <button key={entry.name} type="button" className={`fx-tile ${entry.dir ? 'fx-dir' : ''}`} title={entry.name} onClick={() => open(entry)} {...(rep ? dragProps(rep) : {})}>
+      <button
+        key={entry.name}
+        type="button"
+        className={`fx-tile ${entry.dir ? 'fx-dir' : ''} ${picking && picked.has(entryPath) ? 'picked' : ''}`}
+        title={entry.name}
+        aria-pressed={picking ? picked.has(entryPath) : undefined}
+        onClick={() => (picking ? toggle([entryPath]) : open(entry))}
+        {...(rep && !picking ? dragProps(rep) : {})}
+      >
         <span className="fx-thumb">
+          {picking && <span className="fx-pick">{picked.has(entryPath) && <Icon name="check" size={13} />}</span>}
           {entry.dir && entry.cover ? (
             <>
               <img src={fileUrl(root, `${entryPath}/${entry.cover}`)} alt="" loading="lazy" decoding="async" />
@@ -291,15 +346,20 @@ export function Files() {
             <span className="fx-ext">{extOf(entry.name) || '파일'}</span>
           )}
         </span>
-        <span className="fx-name">{rep?.title ?? entry.name}</span>
+        <span className="fx-name">{rep?.title ?? (flat ? entry.name.split('/').pop() : entry.name)}</span>
         <span className="fx-meta">
           <span className="fx-by">{rep ? (rep.author ?? '리포트') : entry.dir ? (entry.report ? '리포트' : `${entry.items ?? 0}개`) : sizeLabel(entry.size)}</span>
           {rep?.status && <span className={`pill ${toneOf(rep.status)}`} title={rep.status}>{shortStatus(rep.status)}</span>}
-          <span>{dayLabel(entry.modified_ms).slice(5, 10)}</span>
+          <span>{flat ? dayLabel(entry.modified_ms).slice(11, 16) : dayLabel(entry.modified_ms).slice(5, 10)}</span>
         </span>
       </button>
     );
   };
+  // 받은 파일을 펼친 격자: 지운 것 폴더는 따로, 파일은 날짜 폴더별로 묶는다.
+  const flatDirs = flat ? shown.filter((e) => e.dir) : [];
+  // 경로가 `<날짜>/<시각>_<이름>` 이라 이름 역순이 새 것부터다(파일을 옮겨 와 고친 시각이 바뀌어도 맞다).
+  const flatFiles = flat ? shown.filter((e) => !e.dir).sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)) : [];
+  const dayOf = (entry: FileEntry): string => (entry.name.includes('/') ? entry.name.split('/')[0] : '날짜 없음');
 
   return (
     <div className={`sheet-body fx ${file ? 'fx-reading' : ''}`}>
@@ -336,10 +396,55 @@ export function Files() {
             )}
             {here && (
               <span className="fx-count">
-                {feed ? `리포트 ${reports.length}건` : `${here.length}개${total > 0 ? ` · ${sizeLabel(total)}` : ''}`}
+                {feed ? `리포트 ${reports.length}건` : `${flat ? flatFiles.length : here.length}개${total > 0 ? ` · ${sizeLabel(total)}` : ''}`}
               </span>
             )}
+            {canTrash && !picking && pickable.size > 0 && (
+              <button type="button" className="fx-action fx-pick-start" disabled={!connected} onClick={() => setPicking(true)}>
+                <Icon name="check" size={14} />
+                <span>여러 개 고르기</span>
+              </button>
+            )}
           </div>
+          {picking && (
+            <div className="fx-pickbar" role="group" aria-label="고른 것">
+              <b className="fx-picked-count">
+                {picked.size}개 골랐어요{pickedSize > 0 ? ` · ${sizeLabel(pickedSize)}` : ''}
+              </b>
+              {asking ? (
+                <div className="report-confirm">
+                  <span>「{TRASH}」 폴더로 옮길까요?</span>
+                  <button
+                    type="button"
+                    className="btn danger"
+                    disabled={!connected}
+                    onClick={() => {
+                      bridge.send({ type: 'trash_files', root, paths: Array.from(picked) });
+                      stopPicking();
+                    }}
+                  >
+                    옮기기
+                  </button>
+                  <button type="button" className="fx-action" onClick={() => setAsking(false)}>
+                    <span>취소</span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button type="button" className="fx-action" onClick={() => toggle(Array.from(pickable.keys()))}>
+                    <span>{pickable.size > 0 && Array.from(pickable.keys()).every((p) => picked.has(p)) ? '전부 풀기' : '보이는 것 전부'}</span>
+                  </button>
+                  <button type="button" className="fx-action fx-trash" disabled={!connected || picked.size === 0} onClick={() => setAsking(true)}>
+                    <Icon name="trash" size={14} />
+                    <span>지우기</span>
+                  </button>
+                  <button type="button" className="fx-action" onClick={stopPicking}>
+                    <span>그만</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           {feed ? (
             <div className="fx-scroll">
               {shown.length > 0 && (
@@ -374,9 +479,17 @@ export function Files() {
                   recent.map((r, i) => (
                     <Fragment key={r.file}>
                       {(i === 0 || groupOf(recent[i - 1].modified_ms) !== groupOf(r.modified_ms)) && <div className="report-group fx-wide">{groupOf(r.modified_ms)}</div>}
-                      <button type="button" className="report-row" title="끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요" onClick={() => setFile(r.file)} {...dragProps(r)}>
+                      <button
+                        type="button"
+                        className={`report-row ${picking && picked.has(trashTarget(r.file)) ? 'picked' : ''}`}
+                        title={picking ? r.title : '끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요'}
+                        aria-pressed={picking ? picked.has(trashTarget(r.file)) : undefined}
+                        onClick={() => (picking ? toggle([trashTarget(r.file)]) : setFile(r.file))}
+                        {...(picking ? {} : dragProps(r))}
+                      >
                         <span className="report-title">{r.title}</span>
                         <span className="report-meta">
+                          {picking && <span className="fx-pick">{picked.has(trashTarget(r.file)) && <Icon name="check" size={13} />}</span>}
                           <span>{r.author ?? '작성자 모름'}</span>
                           <span>{whenLabel(r)}</span>
                           {r.status && <span className={`pill ${toneOf(r.status)}`} title={r.status}>{shortStatus(r.status)}</span>}
@@ -384,6 +497,48 @@ export function Files() {
                       </button>
                     </Fragment>
                   ))
+                )}
+              </div>
+            </div>
+          ) : flat ? (
+            <div className="fx-scroll">
+              {flatDirs.length > 0 && (
+                <div className="fx-shelf" aria-label="폴더">
+                  {flatDirs.map((entry) => (
+                    <button key={entry.name} type="button" className="fx-folder" title={entry.name} onClick={() => open(entry)}>
+                      <Icon name="folder" size={16} />
+                      <span className="fx-folder-name">{entry.name === TRASH ? '지운 것' : entry.name}</span>
+                      <span className="fx-folder-count">{entry.items ?? 0}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="fx-flat">
+                {here === null ? (
+                  <div className="lane-empty fx-wide">불러오는 중</div>
+                ) : flatFiles.length === 0 ? (
+                  <div className="lane-empty fx-wide">{here.length === 0 ? '아직 받은 파일이 없어요. 채팅에 파일을 끌어 놓으면 여기 모여요.' : '찾는 이름이 없어요.'}</div>
+                ) : (
+                  flatFiles.map((entry, i) => {
+                    const day = dayOf(entry);
+                    const ofDay = flatFiles.filter((e) => dayOf(e) === day);
+                    return (
+                      <Fragment key={entry.name}>
+                        {(i === 0 || dayOf(flatFiles[i - 1]) !== day) && (
+                          <div className="report-group fx-wide fx-day">
+                            <span>{day}</span>
+                            <span className="fx-day-count">{ofDay.length}개</span>
+                            {picking && (
+                              <button type="button" className="fx-day-all" onClick={() => toggle(ofDay.map((e) => e.name))}>
+                                {ofDay.every((e) => picked.has(e.name)) ? '이 날 풀기' : '이 날 전부'}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {tile(entry)}
+                      </Fragment>
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -424,7 +579,7 @@ export function Files() {
                     className="btn danger"
                     disabled={!connected}
                     onClick={() => {
-                      bridge.send({ type: 'delete_report', file });
+                      bridge.send({ type: 'trash_files', root, paths: [trashTarget(file)] });
                       setConfirming(false);
                       setFile(null);
                     }}
@@ -477,8 +632,8 @@ export function Files() {
                       <span>탐색기</span>
                     </button>
                   )}
-                  {report && (
-                    <button type="button" className="fx-action" title="지우기(리포트 폴더의 _지운것 으로 옮겨요)" aria-label="리포트 지우기" disabled={!connected} onClick={() => setConfirming(true)}>
+                  {canTrash && (
+                    <button type="button" className="fx-action" title="지우기(_지운것 폴더로 옮겨요)" aria-label="지우기" disabled={!connected} onClick={() => setConfirming(true)}>
                       <Icon name="trash" size={15} />
                       <span>지우기</span>
                     </button>

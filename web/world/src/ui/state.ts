@@ -389,6 +389,8 @@ export interface State {
   fileRoots: FileRoot[];
   fileList: { root: string; path: string; entries: FileEntry[] } | null;
   fileText: { root: string; path: string; text: string } | null;
+  // 파일을 지운 것으로 옮길 때마다 오른다. 파일 화면이 이것을 보고 폴더 목록을 새로 받는다.
+  filesRev: number;
   openReport: { file: string; at: number } | null;
   // 다른 화면에서 열어 달라고 한 업무 카드.
   openTask: { id: number; at: number } | null;
@@ -532,6 +534,7 @@ let state: State = {
   fileRoots: [],
   fileList: null,
   fileText: null,
+  filesRev: 0,
   openReport: null,
   openTask: null,
   deletedTasks: [],
@@ -769,6 +772,14 @@ export function apply(raw: unknown): void {
     case 'files':
       set({ fileRoots: (msg.roots as FileRoot[]) ?? [], fileList: { root: msg.root as string, path: msg.path as string, entries: (msg.entries as FileEntry[]) ?? [] } });
       return;
+    case 'files_trashed': {
+      const failed = (msg.failed as string[]) ?? [];
+      const moved = (msg.moved as number) ?? 0;
+      set({ filesRev: state.filesRev + 1 });
+      if (failed.length > 0) notify({ tone: 'bad', title: `${failed.length}개를 옮기지 못했어요`, body: failed.slice(0, 3).join('\n'), memberId: null, taskId: null });
+      else if (moved > 1) notify({ tone: 'ok', title: `${moved}개를 지운 것 폴더로 옮겼어요`, body: '파일은 「_지운것」 폴더에 남아 있어요', memberId: null, taskId: null });
+      return;
+    }
     case 'file_text':
       set({ fileText: { root: msg.root as string, path: msg.path as string, text: msg.text as string } });
       return;

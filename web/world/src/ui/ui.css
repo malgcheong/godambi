@@ -2647,6 +2647,24 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-meta .pill { font-size: var(--t-xs); padding: 0 7px; }
 .fx-by { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-reveal { margin-left: 6px; font-weight: 500; }
+.fx-flat { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); align-content: start; gap: 10px; }
+.ui.phone .fx-flat { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.fx-day { display: flex; align-items: center; gap: 8px; }
+.fx-day-count { font-weight: 500; }
+.fx-day-all { padding: 2px 9px; border: 1px dashed var(--line); border-radius: var(--r-pill, 999px); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.fx-day-all:hover { background: var(--card); }
+.fx-pick-start { margin-left: 8px; background: transparent; color: var(--ink); font: inherit; font-size: var(--t-xs); cursor: pointer; }
+.fx-pickbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 16px 8px; padding: 8px 12px; border: 2px dashed var(--ink); border-radius: var(--r-card, 12px); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-size: var(--t-sm); }
+.fx-pickbar .fx-action { background: var(--panel); color: var(--ink); font: inherit; font-size: var(--t-sm); cursor: pointer; }
+.fx-pickbar .fx-action:hover:not(:disabled) { background: var(--card); }
+.fx-picked-count { margin-right: auto; font-variant-numeric: tabular-nums; }
+.fx-trash:not(:disabled) { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.fx-pick { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; background: var(--panel); color: var(--panel); }
+.fx-thumb .fx-pick { position: absolute; top: 6px; right: 6px; z-index: 1; }
+.picked .fx-pick { background: var(--ink); }
+.ui.phone .fx-pickbar .fx-action > span, .ui.phone .fx-pick-start > span { display: inline; }
+.ui.phone .fx-pickbar .fx-action { padding: 5px 10px; }
+.fx-tile.picked, .report-row.picked { border-color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
 .fx-action:disabled { opacity: 0.5; cursor: default; }
 .ui.phone .fx-scroll { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 .ui.phone .fx-feed { grid-template-columns: minmax(0, 1fr); }

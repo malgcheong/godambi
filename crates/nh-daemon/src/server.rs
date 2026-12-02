@@ -258,10 +258,36 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             shared.send_to(conn_id, ServerMsg::Report { file, text });
             Ok(())
         }
-        ClientMsg::ListFiles { root, path } => {
-            let entries = crate::files::list(&shared.data_dir, &shared.reports_dir, &root, &path).map_err(explain)?;
+        ClientMsg::ListFiles { root, path, deep } => {
+            let entries = if deep {
+                crate::files::list_deep(&shared.data_dir, &shared.reports_dir, &root, &path)
+            } else {
+                crate::files::list(&shared.data_dir, &shared.reports_dir, &root, &path)
+            }
+            .map_err(explain)?;
             let roots = crate::files::root_infos(&shared.data_dir, &shared.reports_dir);
             shared.send_to(conn_id, ServerMsg::Files { roots, root, path, entries });
+            Ok(())
+        }
+        ClientMsg::TrashFiles { root, paths } => {
+            if paths.is_empty() || paths.len() > crate::files::MAX_TRASH {
+                return Err(format!("한 번에 1~{}개까지 옮길 수 있어요", crate::files::MAX_TRASH));
+            }
+            let (mut moved, mut failed) = (0u32, Vec::new());
+            for path in &paths {
+                match crate::files::trash(&shared.data_dir, &shared.reports_dir, &root, path) {
+                    Ok(to) => {
+                        moved += 1;
+                        tracing::info!(root, path, to = %to.display(), "지운 것으로 옮겼어요");
+                    }
+                    Err(e) => failed.push(format!("{path}: {e:#}")),
+                }
+            }
+            if root == "reports" {
+                let dir = shared.reports_dir.display().to_string();
+                shared.broadcast(ServerMsg::Reports { dir, reports: reports::list(&shared.reports_dir) });
+            }
+            shared.broadcast(ServerMsg::FilesTrashed { root, moved, failed });
             Ok(())
         }
         ClientMsg::GetFile { root, path } => {
