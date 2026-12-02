@@ -13,8 +13,6 @@ import { getState, useStore } from './state';
 
 // 이 기기에서 연출을 끄는 열쇠(값 "off").
 export const STAGE_KEY = 'nh-simple.routeStage';
-// 시키기 담당 이름(설정 글에 쓴다).
-export const CLERK = '도토';
 // 건네기를 기다리는 가장 긴 시간(도토가 길을 못 찾거나 방이 쉬고 있어도 대화는 열린다).
 const HANDOFF_MAX_MS = 6500;
 

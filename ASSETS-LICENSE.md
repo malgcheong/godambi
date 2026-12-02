@@ -20,7 +20,7 @@ See `TRADEMARKS.md`.
 
 | Files | What |
 |---|---|
-| `web/world/public/otter-*.glb`, `web/world/public/penguin-*.glb`, `web/world/public/redpanda-*.glb`, `web/world/public/polarbear-*.glb`, `web/world/public/dambi-*.glb`, `web/world/public/dodo-*.glb` | Animal character models |
+| `web/world/public/otter-*.glb`, `web/world/public/penguin-*.glb`, `web/world/public/redpanda-*.glb`, `web/world/public/polarbear-*.glb`, `web/world/public/dambi-*.glb`, `web/world/public/dodo-*.glb`, `web/world/public/girl-*.glb` | Character models |
 
 These models were generated with Tripo AI and then rigged and edited by the author. They are not MIT licensed, and the author
 grants no license to use them outside an unmodified copy of Go Dambi. Tripo AI's terms of service may also apply to them.

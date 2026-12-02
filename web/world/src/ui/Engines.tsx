@@ -16,7 +16,7 @@ import { ROOMS, switchRoom, type RoomName } from '../room-choice';
 import { AvatarSettings, useAnimalReady } from './Decor';
 import { Icon } from './Icon';
 import { IN_APP, PhoneSection, RemoteSection, ServerListSection } from './Remote';
-import { CLERK, previewStage, reducedMotion, setStageEnabled, stageEnabled } from './RouteStage';
+import { previewStage, reducedMotion, setStageEnabled, stageEnabled } from './RouteStage';
 import { useStore, type EngineInfo, type EngineJob } from './state';
 
 type Tone = 'ok' | 'warn' | 'off';
