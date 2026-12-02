@@ -512,7 +512,7 @@ export class Clerk {
     }
     this.orb.visible = this.orbScale > 0.01 && this.orbMode !== 'none';
     this.orb.scale.setScalar(Math.max(0.001, this.orbScale));
-    this.orbLight.intensity = 1.6 * this.orbScale;
+    this.orbLight.intensity = 0.6 * this.orbScale;
     if (this.orb.visible) this.trailPts.unshift({ p: this.orb.position.clone(), age: 0 });
     for (const pt of this.trailPts) pt.age += dt;
     while (this.trailPts.length > this.trail.length || (this.trailPts.length && this.trailPts[this.trailPts.length - 1].age > 0.35)) this.trailPts.pop();
