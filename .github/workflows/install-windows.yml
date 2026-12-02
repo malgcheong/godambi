@@ -44,7 +44,8 @@ jobs:
       - name: run and check daemon
         run: |
           $home_ = Join-Path $env:LOCALAPPDATA 'Programs\godambi'
-          & (Join-Path $PSHOME 'powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $home_ 'run.ps1')
+          # same launcher as the start menu shortcut: Windows PowerShell 5.1
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $home_ 'run.ps1')
           $ok = $false
           foreach ($i in 1..30) {
             try {
