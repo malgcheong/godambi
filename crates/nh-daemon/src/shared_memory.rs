@@ -59,6 +59,11 @@ fn metadata(text: &str) -> Result<Option<Metadata>> {
     Ok(Some(serde_json::from_str(line.trim_start_matches("godambi_memory: "))?))
 }
 
+/// 이 명령이 남긴 확정 기억이 대신한 옛 기억의 파일 이름. 이 명령이 만들지 않았거나 후보이거나 대신한 것이 없으면 없다.
+pub(crate) fn confirmed_supersedes(text: &str) -> Option<String> {
+    metadata(text).ok().flatten().filter(|m| m.status == Status::Confirmed).and_then(|m| m.supersedes)
+}
+
 fn records(scopes: &[Scope]) -> Result<Vec<(String, String, String, Option<Metadata>)>> {
     let mut out = Vec::new();
     for scope in scopes {

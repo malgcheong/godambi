@@ -241,6 +241,8 @@ fn notes(dir: &Path) -> Vec<MemoryNote> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
+    // (옛 기억 파일, 그것을 대신한 확정 기억 파일).
+    let mut replaced: Vec<(String, String)> = Vec::new();
     let mut found: Vec<MemoryNote> = entries
         .flatten()
         .filter_map(|entry| {
@@ -259,6 +261,9 @@ fn notes(dir: &Path) -> Vec<MemoryNote> {
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .map_or(0, |d| d.as_millis() as i64);
             let slug = get("name").unwrap_or_default();
+            if let Some(old) = crate::shared_memory::confirmed_supersedes(&text) {
+                replaced.push((old, file.clone()));
+            }
             Some(MemoryNote {
                 // 목차 줄의 제목(`- [제목](파일.md)`)이 사람이 읽기 좋다. 없으면 머리말의 name, 그것도 없으면 파일 이름.
                 name: index_title(&index, &file).or_else(|| get("name")).unwrap_or_else(|| file.clone()),
@@ -270,11 +275,19 @@ fn notes(dir: &Path) -> Vec<MemoryNote> {
                 file,
                 modified_ms,
                 via: String::new(),
+                replaced_by: String::new(),
             })
         })
         .collect();
     found.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| a.file.cmp(&b.file)));
     mark_via(&mut found);
+    // 여러 기억이 같은 옛 기억을 대신했으면 파일 이름이 앞선 것을 적어 결과가 흔들리지 않게 한다.
+    replaced.sort();
+    for (old, new) in replaced {
+        if let Some(n) = found.iter_mut().find(|n| n.file == old && n.replaced_by.is_empty()) {
+            n.replaced_by = new;
+        }
+    }
     found
 }
 
@@ -480,6 +493,7 @@ mod tests {
             slug: slug.into(),
             links: links.iter().map(|l| (*l).to_owned()).collect(),
             via: String::new(),
+            replaced_by: String::new(),
         };
         let mut notes = vec![
             note("hub", "", true, &["x-slug", "y.md"]),
@@ -496,6 +510,26 @@ mod tests {
         assert_eq!(via("z"), "hub 제목", "두 번 거쳐도");
         assert_eq!(via("lone"), "", "목차에서 닿지 않으면 비운다(제가 남을 가리키는 건 상관없다)");
         assert_eq!(via("hub"), "", "목차에 있으면 비운다");
+    }
+
+    #[test]
+    fn 확정_기억이_대신한_옛_기억에_새_기억을_적는다() {
+        let dir = std::env::temp_dir().join(format!("nh-memory-replaced-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let saved = |status: &str, old: &str| {
+            format!("---\nname: n\ngodambi_memory: {{\"title\":\"t\",\"source\":\"s\",\"created_ms\":1,\"status\":\"{status}\",\"supersedes\":\"{old}\"}}\n---\n\n본문\n")
+        };
+        std::fs::write(dir.join("MEMORY.md"), "- [새](new.md) — 새\n").unwrap();
+        std::fs::write(dir.join("old.md"), "옛 결정\n").unwrap();
+        std::fs::write(dir.join("kept.md"), "후보만 대신하려는 기억\n").unwrap();
+        std::fs::write(dir.join("new.md"), saved("confirmed", "old")).unwrap();
+        std::fs::write(dir.join("maybe.md"), saved("candidate", "kept")).unwrap();
+        let found = notes(&dir);
+        let by = |f: &str| found.iter().find(|n| n.file == f).unwrap().replaced_by.clone();
+        assert_eq!(by("old"), "new", "확정 기억이 대신한 옛 기억");
+        assert_eq!(by("kept"), "", "후보는 대신하지 못한다");
+        assert_eq!(by("new"), "", "새 기억 자신은 비운다");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

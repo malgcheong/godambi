@@ -64,6 +64,7 @@ export function NoteRooms() {
     if (gone) setOpen(null);
   }, [gone]);
 
+  const replacer = note?.replaced_by && openFolder ? (openFolder.notes.find((n) => n.file === note.replaced_by) ?? null) : null;
   const pick = (folder: string, file: string): void => {
     setConfirming(false);
     if (open && open.folder === folder && open.file === file) {
@@ -167,9 +168,9 @@ export function NoteRooms() {
                 <button
                   key={n.file}
                   type="button"
-                  className={`rooms-word ${isOpen(f.key, n.file) ? 'on' : ''} ${linked.has(`${f.key}/${n.file}`) ? 'linked' : ''} ${!n.indexed && !n.via ? 'orphan' : ''}`}
+                  className={`rooms-word ${isOpen(f.key, n.file) ? 'on' : ''} ${linked.has(`${f.key}/${n.file}`) ? 'linked' : ''} ${n.replaced_by ? 'replaced' : !n.indexed && !n.via ? 'orphan' : ''}`}
                   aria-pressed={isOpen(f.key, n.file)}
-                  title={linked.has(`${f.key}/${n.file}`) ? `고른 기억과 이어져 있어요${n.description ? ` · ${n.description}` : ''}` : n.description || undefined}
+                  title={linked.has(`${f.key}/${n.file}`) ? `고른 기억과 이어져 있어요${n.description ? ` · ${n.description}` : ''}` : n.replaced_by ? `새 기억으로 바뀐 옛 기억이에요${n.description ? ` · ${n.description}` : ''}` : n.description || undefined}
                   onClick={() => pick(f.key, n.file)}
                 >
                   {n.name}
@@ -201,7 +202,16 @@ export function NoteRooms() {
               닫기
             </button>
           </div>
-          {note && !note.indexed &&
+          {note && note.replaced_by ? (
+            <span className="memory-replaced">
+              새 기억으로 바뀐 옛 기억이에요. 그래서 목차에서 뺐고, 세션은 새 기억을 읽어요.{' '}
+              {replacer && (
+                <button type="button" className="memory-replaced-go" onClick={() => pick(open.folder, replacer.file)}>
+                  새 기억 「{replacer.name}」 보기
+                </button>
+              )}
+            </span>
+          ) : note && !note.indexed &&
             (note.via ? (
               <span className="memory-via">목차에는 없지만, 세션이 허브 「{note.via}」를 열면 찾아요.</span>
             ) : (
