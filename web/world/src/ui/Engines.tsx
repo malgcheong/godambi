@@ -449,7 +449,7 @@ export function SettingsView() {
               <AvatarSettings />
             </Section>
           )}
-          <Section id="stage" title="시키기 연출" note={`시킬 때 ${CLERK}(다람쥐)가 방에 들어와 맞는 세션을 골라 일을 건네줘요. 세션을 직접 고르면 오지 않아요. 이 기기에만 저장돼요.`}>
+          <Section id="stage" title="시키기 연출" note={`시킬 때 배달꾼이 방에 들어와 맞는 세션을 골라 일을 건네줘요. 세션을 직접 고르면 오지 않아요. 이 기기에만 저장돼요.`}>
             <StageSettings />
           </Section>
           <Section id="remote" title="다른 기기에서 쓰기" note="휴대폰이나 다른 컴퓨터에서 이 고담비를 열고, 여러 컴퓨터의 고담비를 오가요.">
