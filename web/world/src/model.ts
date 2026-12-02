@@ -61,6 +61,8 @@ export interface ModelSpec {
   // 꼬리가 몸 축을 따라 곧게 뻗지 않고 아래로 내려와 옆으로 휜 모양이다(레서판다). 헤엄치며 몸을 굴리면 꼬리가 위로 휘둘려
   // 솟으므로, 물에 엎드리거나 누우면 꼬리 마디를 물과 나란히 몸 뒤쪽으로 곧게 편다.
   tailStraight?: boolean;
+  // 사람 체형이다(팔다리가 길다). 걸을 때 뒤뚱거림을 줄이고 팔꿈치를 굽혀 흔들며, 걸음 박자를 늦춘다.
+  human?: boolean;
   // 다른 동물보다 크게 그리는 배율(기본 1). 키 HEIGHT 에 곱한다. shoulder 는 배율을 곱하기 전 값으로 적는다.
   size?: number;
   // 엎드리거나 누워 헤엄칠 때 더 가라앉는 깊이(방 단위, 기본 0). 몸통이 두꺼운 동물은 배율만큼만 잠기면 등이 물 위로 솟는다.
@@ -289,6 +291,25 @@ interface Ctx {
   hang: { arm: number; out: number; bend: number };
   // 걷는 정도(0~1). 걸을 때는 팔을 앞뒤로 흔드니 뒤로 뺀 값을 푼다.
   stride: number;
+  // 걸음 박자(라디안)와 사람 체형인지(1/0). 들어 옮기기 자세가 걸음을 이어 갈 때 쓴다.
+  walk: number;
+  human: number;
+}
+
+// 사람 체형의 걸음: 다리를 크게 엇갈리고, 팔은 팔꿈치를 굽혀 반대로 흔든다(arms 0 이면 다리만). 몸은 조금만 흔든다.
+function humanGait(p: Pose, c: Ctx, arms = 1): void {
+  const s = Math.sin(c.walk);
+  const st = c.stride;
+  p.lift += Math.abs(Math.cos(c.walk)) * 0.028 * st;
+  p.roll += s * 0.03 * st;
+  p.pitch += 0.05 * st;
+  p.legL += -s * 0.55 * st;
+  p.legR += s * 0.55 * st;
+  if (!arms) return;
+  p.armL += s * 0.5 * st;
+  p.armR += -s * 0.5 * st;
+  p.bendL += (0.3 + 0.4 * Math.max(0, -s)) * st;
+  p.bendR += (0.3 + 0.4 * Math.max(0, s)) * st;
 }
 
 const NO_HANG = { arm: 0, out: 0, bend: 0 };
@@ -1040,6 +1061,31 @@ const CARRY_POSES: Record<CarryMode, (p: Pose, c: Ctx, s: number, v: number) => 
     p.outR = 0.7 + 0.25 * Math.sin(c.t * 12 + Math.PI);
     p.eye = 1;
   },
+  // (사람 체형 배달꾼) 두 팔을 뒤로 뺐다가 위로 휘둘러 머리 위 구슬을 던지고, 팔을 천천히 내린다. 처음 0.22초가 뒤로 빼는 시간이다(clerk.ts 의 TOSS_WINDUP).
+  toss(p, _c, s) {
+    const wind = clamp(s / 0.2, 0, 1);
+    const u = clamp((s - 0.2) / 0.16, 0, 1);
+    const fling = u * u * (3 - 2 * u);
+    const d = clamp((s - 0.85) / 0.5, 0, 1);
+    const keep = 1 - d * d * (3 - 2 * d);
+    const hop = Math.sin(Math.PI * clamp((s - 0.2) / 0.4, 0, 1));
+    p.lift = 0.045 * hop;
+    p.pitch = (-0.06 * wind * (1 - fling) + 0.1 * fling) * keep;
+    p.nod = -0.15 * fling * keep;
+    p.armL = p.armR = mix(0.5 * wind, -2.2, fling) * keep;
+    p.outL = p.outR = 0.25 * fling * keep;
+    p.bendL = p.bendR = mix(0.5 * wind, 0.1, fling) * keep;
+  },
+  // (사람 체형 배달꾼) 한 손을 들어 흔들며 걸어 나간다.
+  wave(p, c, s) {
+    humanGait(p, c, 1);
+    const up = clamp(s / 0.2, 0, 1);
+    p.armR = -0.15 * up;
+    p.outR = (1.75 + 0.28 * Math.sin(c.t * 11)) * up;
+    p.bendR = 0.45 * up;
+    p.tilt = 0.08 * up;
+    p.nod = -0.06 * up;
+  },
 };
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -1293,7 +1339,7 @@ export class ModelAvatar implements Avatar {
   // 시험용: 어떤 동작의 어느 순간 자세를 계산해 준다(override 에 넣어 멈춘 그림으로 본다).
   poseOf(animation: string, t: number): Pose {
     const s = rest();
-    POSES[kindOf(animation)](s, { t, since: t, seat: 0, cam: 0, shoulder: this.spec.shoulder * this.size, seatY: 0, arm: this.armLen, ph: 0, punchFix: this.punchFix, wing: this.spec.wing ? 1 : 0, sweep: this.spec.wing ? 1 : this.spec.backSweep ?? 0, hang: this.spec.armHang ?? NO_HANG, stride: 0 });
+    POSES[kindOf(animation)](s, { t, since: t, seat: 0, cam: 0, shoulder: this.spec.shoulder * this.size, seatY: 0, arm: this.armLen, ph: 0, punchFix: this.punchFix, wing: this.spec.wing ? 1 : 0, sweep: this.spec.wing ? 1 : this.spec.backSweep ?? 0, hang: this.spec.armHang ?? NO_HANG, stride: 0, walk: 0, human: this.spec.human ? 1 : 0 });
     return s;
   }
   private readonly fullness = new Fullness();
@@ -1896,7 +1942,7 @@ export class ModelAvatar implements Avatar {
     const turned = d * (1 - Math.exp(-dt * 9));
     this.facing += turned;
     const moved = Math.hypot(x - this.root.position.x, z - this.root.position.z);
-    this.walk += moved * 11;
+    this.walk += moved * (this.spec.human ? 7 : 11);
     // 출발대에서 날아가거나 물에서 올라서는 동안은 걷는 몸짓을 하지 않는다.
     const walking = dt > 0 && moved / dt > 0.05 && !seat && kind !== 'swimStart' && kind !== 'swimGlide' && kind !== 'swimOut' ? 1 : 0;
     this.stride += (walking - this.stride) * Math.min(1, dt * 8);
@@ -1909,7 +1955,7 @@ export class ModelAvatar implements Avatar {
     const leftZ = -Math.sin(this.facing);
     const cam = Math.atan2(leftX * input.cameraDir[0] + leftZ * input.cameraDir[1], Math.sin(this.facing) * input.cameraDir[0] + Math.cos(this.facing) * input.cameraDir[1]);
     const t = time + this.ph;
-    const ctx: Ctx = { t, since: this.since, seat: ease, cam, shoulder: this.spec.shoulder * this.size, seatY: this.lastSeat ? this.lastSeat.height * ease : 0, arm: this.armLen, ph: this.ph, punchFix: this.punchFix, wing: this.spec.wing ? 1 : 0, sweep: this.spec.wing ? 1 : this.spec.backSweep ?? 0, hang: this.spec.armHang ?? NO_HANG, stride: this.stride };
+    const ctx: Ctx = { t, since: this.since, seat: ease, cam, shoulder: this.spec.shoulder * this.size, seatY: this.lastSeat ? this.lastSeat.height * ease : 0, arm: this.armLen, ph: this.ph, punchFix: this.punchFix, wing: this.spec.wing ? 1 : 0, sweep: this.spec.wing ? 1 : this.spec.backSweep ?? 0, hang: this.spec.armHang ?? NO_HANG, stride: this.stride, walk: this.walk, human: this.spec.human ? 1 : 0 };
     const p = this.pose;
     for (const key of KEYS) p[key] = 0;
     p.barY = p.barZ = 0;
@@ -1942,14 +1988,17 @@ export class ModelAvatar implements Avatar {
     p.outR += tread * (0.75 + 0.25 * Math.sin(t * 4.2 + 0.6));
     const s = Math.sin(this.walk);
     const st = this.stride * (1 - this.wet);
-    p.lift += Math.abs(Math.cos(this.walk)) * 0.035 * st;
-    p.roll += s * 0.11 * st;
     p.yaw *= 1 - st;
-    p.tilt += s * 0.05 * st;
-    p.legL += -s * 0.45 * st;
-    p.legR += s * 0.45 * st;
-    p.armL += s * 0.4 * st;
-    p.armR += -s * 0.4 * st;
+    if (this.spec.human) humanGait(p, { ...ctx, stride: st });
+    else {
+      p.lift += Math.abs(Math.cos(this.walk)) * 0.035 * st;
+      p.roll += s * 0.11 * st;
+      p.tilt += s * 0.05 * st;
+      p.legL += -s * 0.45 * st;
+      p.legR += s * 0.45 * st;
+      p.armL += s * 0.4 * st;
+      p.armR += -s * 0.4 * st;
+    }
     // 앉기: 다리를 앞으로 조금 뻗고 살짝 뒤로 기댄다. 누워 있을 때는 빼 준다.
     const lying = clamp(-p.pitch / 0.8, 0, 1);
     p.legL += -0.5 * ease * (1 - lying);

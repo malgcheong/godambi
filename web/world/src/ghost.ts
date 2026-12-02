@@ -52,7 +52,8 @@ export interface Avatar {
 //   beckon: (받을 세션) 위를 올려다보며 두 팔을 들어 받을 준비를 한다.
 //   dive: 눈을 꼭 감고 두 팔을 머리 위로 모아 쏙 들어간다.
 //   happy: (받은 세션) 눈웃음 짓고 통통 튀며 좋아한다.
-export type CarryMode = 'held' | 'reach' | 'beckon' | 'dive' | 'happy';
+//   toss · wave: 사람 체형 배달꾼(clerk.ts)이 구슬을 던지기 · 한 손 흔들며 나가기.
+export type CarryMode = 'held' | 'reach' | 'beckon' | 'dive' | 'happy' | 'toss' | 'wave';
 
 // 마우스를 올렸을 때 커지는 정도, 눌렀을 때 튀는 정도와 시간.
 const HOVER_GROW = 0.28;
@@ -1076,6 +1077,9 @@ const ANIMATIONS = Object.keys(POSES) as Animation[];
 // 들어 옮기기 자세. 평소 자세 위에 덮어씌운다. `s` 는 그 자세가 된 뒤 흐른 시간, `v` 는 움직이는 빠르기.
 type CarryFn = (p: Params, c: Ctx, s: number, v: number) => void;
 const CARRY_POSES: Record<CarryMode, CarryFn> = {
+  // 사람 체형 전용 자세. 유령은 쓰지 않으니 비슷한 자세로 돌린다.
+  toss: (p, c, s, v) => CARRY_POSES.happy(p, c, s, v),
+  wave: (p, c, s, v) => CARRY_POSES.happy(p, c, s, v),
   held(p, c, s, v) {
     const startle = Math.exp(-s * 5);
     const fast = Math.min(1, v / 2.5);

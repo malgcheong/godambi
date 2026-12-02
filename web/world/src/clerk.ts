@@ -31,6 +31,26 @@ export const DODO: ModelSpec = {
   size: 1.25,
 };
 
+// 도토(사람, 노란 모자 배달꾼). 그림 눈이 커서 눈꺼풀은 붙이지 않는다(eyes 를 비운다. 눈 자리는 [0.158, 0.668, ±0.086]).
+export const DODO_GIRL: ModelSpec = {
+  url: '/girl-rig1.glb',
+  eyes: [],
+  eyeRadius: 0.033,
+  headCenter: [0, 0.72, 0],
+  cap: null,
+  bandY: 0.9,
+  waistY: 0.3,
+  shoulder: 0.355,
+  armRest: { down: 1.2, fwd: 0.2 },
+  tail: [],
+  tailYaw: 0,
+  size: 1.25,
+  human: true,
+};
+
+// 지금 배달꾼으로 쓰는 모델. 다람쥐로 되돌리려면 DODO 로 바꾼다.
+export const COURIER: ModelSpec = { ...DODO_GIRL };
+
 export type ClerkCue =
   | { kind: 'start' }
   | { kind: 'result'; memberId: string; name: string; created: boolean }
@@ -142,9 +162,12 @@ export class Clerk {
   say: string | null = null;
   // 시험용: 받은 세션.
   gaveTo: string | null = null;
+  // 사람 체형 배달꾼인가. 두 팔을 벌려 들고 뛰는 동작(팔이 짧은 동물용) 대신 팔을 흔들며 걷고, 한 팔로 던지고, 손을 흔들며 나간다.
+  private readonly human: boolean;
 
   constructor(private readonly world: ClerkWorld) {
-    this.avatar = new ModelAvatar(DODO, { body: 0xc98345, accent: 0x2f8f5b }, 0, () => (this.failed = true));
+    this.human = !!COURIER.human;
+    this.avatar = new ModelAvatar(COURIER, { body: 0xc98345, accent: 0x2f8f5b }, 0, () => (this.failed = true));
     this.group.add(this.avatar.root);
     this.group.visible = false;
 
@@ -335,7 +358,7 @@ export class Clerk {
     }
     this.t += dt;
     let animation: 'walk' | 'idle' | 'think' = 'idle';
-    let carry: 'beckon' | 'happy' | null = null;
+    let carry: 'beckon' | 'happy' | 'toss' | 'wave' | null = null;
     const members = this.world.members();
     const ringMat = this.ring.material as THREE.MeshBasicMaterial;
     let ringWant = 0;
@@ -351,7 +374,8 @@ export class Clerk {
       case 'search': {
         this.searchT += dt;
         carry = 'beckon';
-        animation = 'think';
+        // 생각하는 자세는 한 팔을 옆으로 드는데, 팔이 긴 사람 체형에서는 뻗은 팔로만 보여서 서서 둘러보기만 한다.
+        animation = this.human ? 'idle' : 'think';
         this.say = '누구한테 맡길까?';
         // 세션을 하나씩 바라본다.
         if (members.length > 0) {
@@ -413,7 +437,7 @@ export class Clerk {
         const target = this.world.find(r.memberId);
         ringWant = 0.9;
         if (target) this.faceTo(target.root.position.x, target.root.position.z, dt, 14);
-        carry = this.t < TOSS_WINDUP ? 'beckon' : 'happy';
+        carry = this.human ? 'toss' : this.t < TOSS_WINDUP ? 'beckon' : 'happy';
         this.say = r.created ? '어서 와, 부탁해!' : '부탁해!';
         if (this.t >= TOSS_WINDUP && this.orbMode === 'held') {
           this.orbMode = 'flying';
@@ -447,7 +471,7 @@ export class Clerk {
         animation = 'walk';
         if (this.t > 0.8) this.say = null;
         // 다 끝나 홀가분하다: 던진 뒤엔 손을 흔들며 나간다.
-        carry = this.hit && this.t < 0.9 ? 'happy' : null;
+        carry = this.hit && this.t < (this.human ? 1.5 : 0.9) ? (this.human ? 'wave' : 'happy') : null;
         if (this.walk(dt) || this.t > 12) {
           this.stop();
           return true;
@@ -457,6 +481,7 @@ export class Clerk {
     }
 
     // ---- 도토 ----
+    if (this.human && carry === 'beckon') carry = null;
     this.avatar.carry(carry);
     this.avatar.update(dt, time, { x: this.x, z: this.z, facing: this.facing, animation, seat: null, selected: false, cameraDir: this.world.cameraDir() });
 
