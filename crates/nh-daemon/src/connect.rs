@@ -72,7 +72,47 @@ pub async fn probe(shared: &Arc<Shared>) -> Vec<EngineInfo> {
         let path = tool_path(shared, tool);
         async move { probe_one(tool, path.as_deref()).await }
     });
-    futures_util::future::join_all(checks).await
+    let engines = futures_util::future::join_all(checks).await;
+    if let Some(codex) = engines.iter().find(|e| e.id == "codex") {
+        codex_login_seen(shared, codex.logged_in);
+    }
+    engines
+}
+
+/// 마지막으로 본 Codex 로그인 상태. 바뀌면 기억해 둔 모델 목록을 버린다.
+static CODEX_LOGIN: std::sync::Mutex<Option<Option<bool>>> = std::sync::Mutex::new(None);
+
+/// Codex 는 로그인 전에는 자기에게 든 기본 목록(옛 모델 포함)을, 로그인 뒤에는 계정이 쓸 수 있는 목록을 준다.
+/// 로그인 상태가 바뀌었는데 옛 목록을 계속 주면 계정이 못 쓰는 모델을 고르게 된다.
+/// 그래서 상태가 바뀌면 목록을 버리고, 이미 목록을 받아 간 화면이 있을 수 있으니 새로 받아 모두에게 보낸다.
+fn codex_login_seen(shared: &Arc<Shared>, logged_in: Option<bool>) {
+    let changed = {
+        let mut last = CODEX_LOGIN.lock().unwrap_or_else(|p| p.into_inner());
+        let changed = *last != Some(logged_in);
+        *last = Some(logged_in);
+        changed
+    };
+    if !changed {
+        return;
+    }
+    let had_list = CODEX_MODELS.lock().unwrap_or_else(|p| p.into_inner()).take().is_some();
+    if !had_list {
+        return;
+    }
+    tracing::info!(?logged_in, "Codex 로그인 상태가 바뀌어 모델 목록을 다시 받아요");
+    let shared = shared.clone();
+    tokio::spawn(async move {
+        let (models, default_model, problem) = match codex_models(true).await {
+            Ok((models, default)) => (models, default, None),
+            Err(e) => (Vec::new(), None, Some(format!("{e:#}"))),
+        };
+        shared.broadcast(nh_proto::ServerMsg::EngineModels {
+            engine: nh_proto::Engine::Codex,
+            models,
+            default_model,
+            problem,
+        });
+    });
 }
 
 async fn probe_one(tool: &Tool, path: Option<&Path>) -> EngineInfo {
