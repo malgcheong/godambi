@@ -432,7 +432,7 @@ export function attach(socket, scenario = 'cycle') {
       // 「AI 연결」·처음 안내 시험용. MOCK_CLAUDE=out 이면 Claude 가 로그인 안 된 셈 친다.
       const out = ENV.MOCK_CLAUDE === 'out';
       const engine = (id, name, vendor, supported, logged_in) => ({
-        id, name, vendor, supported, path: `/usr/local/bin/${id}`, version: '1.0.0', logged_in,
+        id, name, vendor, supported, path: `/usr/local/bin/${id}`, version: '1.0.0', latest: '1.0.0', outdated: false, logged_in,
         login_method: logged_in ? '구독' : null, install: `npm i -g ${id}`, login: `${id} login`, problem: null,
       });
       session.send({

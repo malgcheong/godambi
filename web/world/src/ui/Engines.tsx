@@ -152,7 +152,22 @@ function EngineCard({ engine, job }: { engine: EngineInfo; job: EngineJob | unde
         <i aria-hidden="true" />
         {label}
       </div>
-      {engine.version && <div className="dim">버전 {engine.version}</div>}
+      {engine.version && (
+        <div className="dim">
+          버전 {engine.version}
+          {engine.outdated && engine.latest && ` · 최신은 ${engine.latest}`}
+        </div>
+      )}
+      {engine.supported && engine.outdated && !running && (
+        // 옛 버전은 새 모델을 몰라 모델 목록이 옛것으로 나오고, 새 설정 값을 못 읽어 멈추기도 한다.
+        <div className="engine-step">
+          <span>옛 버전이에요. 새 모델이 안 보이거나 설정을 못 읽어 멈출 수 있어요.</span>
+          <div className="engine-actions">
+            <Button label="업데이트" variant="primary" size="sm" onClick={() => act('install')} />
+            <span className="dim">{engine.path}</span>
+          </div>
+        </div>
+      )}
       {engine.supported && !running && (
         <div className="engine-actions">
           {!engine.path ? (

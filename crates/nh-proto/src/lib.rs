@@ -411,6 +411,12 @@ pub struct EngineInfo {
     /// 찾은 실행 파일. 없으면 깔려 있지 않다.
     pub path: Option<String>,
     pub version: Option<String>,
+    /// npm 에 올라 있는 최신 버전(예: 「0.162.1」). 못 알아내면 `None`.
+    #[serde(default)]
+    pub latest: Option<String>,
+    /// 깔린 버전이 `latest` 보다 낮은지. 화면은 이때 「업데이트」 버튼을 보인다.
+    #[serde(default)]
+    pub outdated: bool,
     /// 로그인돼 있는지. 알 수 없으면 `None`.
     pub logged_in: Option<bool>,
     /// 어떤 방식으로 로그인했는지(예: 「Claude 구독」, 「ChatGPT」). 메일 주소는 담지 않는다.

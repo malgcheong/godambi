@@ -153,6 +153,9 @@ export interface EngineInfo {
   supported: boolean;
   path: string | null;
   version: string | null;
+  // npm 에 올라 있는 최신 버전과, 깔린 것이 그보다 낮은지.
+  latest?: string | null;
+  outdated?: boolean;
   logged_in: boolean | null;
   login_method: string | null;
   install: string;
