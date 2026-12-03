@@ -34,7 +34,12 @@ pub fn roots(data_dir: &Path, reports_dir: &Path) -> Vec<(&'static str, &'static
 pub fn root_infos(data_dir: &Path, reports_dir: &Path) -> Vec<FileRoot> {
     roots(data_dir, reports_dir)
         .into_iter()
-        .map(|(key, name, dir)| FileRoot { key: key.into(), name: name.into(), dir: dir.display().to_string() })
+        .map(|(key, name, dir)| FileRoot {
+            key: key.into(),
+            name: name.into(),
+            dir: dir.display().to_string(),
+            count: (key == "inbox").then(|| crate::inbox::count(data_dir)),
+        })
         .collect()
 }
 
@@ -77,6 +82,7 @@ pub fn list(data_dir: &Path, reports_dir: &Path, key: &str, path: &str) -> Resul
     }
     out.sort_by(|a, b| b.dir.cmp(&a.dir).then_with(|| a.name.cmp(&b.name)));
     out.truncate(MAX_ENTRIES);
+    fill_origins(data_dir, key, path, &mut out);
     Ok(out)
 }
 
@@ -103,7 +109,26 @@ fn entry_of(entry: &std::fs::DirEntry) -> Option<FileEntry> {
     } else {
         (false, None, false, None)
     };
-    Some(FileEntry { name, dir: is_dir, size: if is_dir { 0 } else { meta.len() }, modified_ms, items, report, cover })
+    Some(FileEntry { name, dir: is_dir, size: if is_dir { 0 } else { meta.len() }, modified_ms, items, report, cover, from: None, from_id: None })
+}
+
+/// 받은 파일이면 붙인 세션을 채운다. `path` 는 `entries` 의 이름이 기준 삼는 폴더.
+fn fill_origins(data_dir: &Path, key: &str, path: &str, entries: &mut [FileEntry]) {
+    if key != "inbox" {
+        return;
+    }
+    let origins = crate::inbox::origins(data_dir);
+    if origins.is_empty() {
+        return;
+    }
+    let path = path.trim_matches('/');
+    for entry in entries.iter_mut().filter(|e| !e.dir) {
+        let rel = if path.is_empty() { entry.name.clone() } else { format!("{path}/{}", entry.name) };
+        if let Some(origin) = origins.get(&rel) {
+            entry.from = Some(origin.name.clone());
+            entry.from_id = Some(origin.member_id.clone());
+        }
+    }
 }
 
 /// 폴더 아래의 파일을 폴더를 타고 내려가며 한꺼번에 모은다. 이름은 `path` 기준 경로(`/` 로 구분)다.
@@ -132,6 +157,7 @@ pub fn list_deep(data_dir: &Path, reports_dir: &Path, key: &str, path: &str) -> 
     }
     files.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| a.name.cmp(&b.name)));
     files.truncate(MAX_ENTRIES);
+    fill_origins(data_dir, key, path, &mut files);
     kept.extend(files);
     Ok(kept)
 }

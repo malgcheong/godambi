@@ -291,6 +291,9 @@ pub struct FileRoot {
     pub name: String,
     /// 데몬 PC 의 실제 폴더.
     pub dir: String,
+    /// 안에 든 파일 수(지운 것 빼고). 받은 파일만 센다 — 작업물은 화면이 리포트 목록으로 안다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u32>,
 }
 
 /// 폴더 안의 항목 하나.
@@ -309,6 +312,12 @@ pub struct FileEntry {
     /// 폴더 안의 첫 그림 파일 이름(타일의 표지로 쓴다).
     #[serde(default)]
     pub cover: Option<String>,
+    /// 받은 파일을 붙인 세션의 그때 이름. 기록이 없으면(기록하기 전에 받은 파일) 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// 받은 파일을 붙인 세션의 id. 화면은 그 세션이 아직 있으면 지금 이름으로 보인다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_id: Option<String>,
 }
 
 /// 리포트 파일 하나의 머리말. 본문은 [`ClientMsg::GetReport`] 로 받는다.

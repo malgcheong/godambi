@@ -524,6 +524,8 @@ impl Actor {
         match cmd {
             Cmd::Note { text } => self.notice(NoticeLevel::Info, text),
             Cmd::Send { text, new_task } => {
+                // 받은 파일 경로가 든 말이면 그 파일을 이 세션에 붙였다고 적어 둔다(파일 화면이 보인다).
+                crate::inbox::note_origins(&self.shared.data_dir, &text, &self.member.id.to_string(), &self.member.name);
                 let mut shown = Vec::new();
                 if new_task {
                     shown.push(ChatItemKind::Notice { level: NoticeLevel::Info, text: "── 새 업무 ──".into() });

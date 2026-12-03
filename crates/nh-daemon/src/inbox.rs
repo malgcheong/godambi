@@ -60,9 +60,127 @@ pub fn save(data_dir: &Path, stamp: &str, name: &str, data_b64: &str) -> Result<
     Ok((path, bytes.len() as u64))
 }
 
+/// 받은 파일을 어느 세션에 붙였는지 적어 두는 파일(받은 파일 폴더 바로 아래, 한 줄에 하나).
+/// 숨은 파일이라 파일 화면 목록에는 나오지 않는다.
+const ORIGINS_FILE: &str = ".origins.jsonl";
+
+/// 받은 파일 하나를 붙인 세션.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origin {
+    pub member_id: String,
+    /// 붙일 때의 세션 이름(세션이 닫히거나 이름이 바뀌어도 남는다).
+    pub name: String,
+}
+
+/// 받은 파일(받은 파일 폴더 기준 경로, `/` 로 구분) → 붙인 세션. 같은 파일이 두 번 적혔으면 처음 것.
+pub fn origins(data_dir: &Path) -> std::collections::HashMap<String, Origin> {
+    let mut out = std::collections::HashMap::new();
+    let Ok(text) = std::fs::read_to_string(dir(data_dir).join(ORIGINS_FILE)) else { return out };
+    for line in text.lines() {
+        let Ok(row) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+        let (Some(file), Some(member), Some(name)) = (row["file"].as_str(), row["member"].as_str(), row["name"].as_str()) else {
+            continue;
+        };
+        out.entry(file.to_owned()).or_insert_with(|| Origin { member_id: member.to_owned(), name: name.to_owned() });
+    }
+    out
+}
+
+/// 세션에 보낸 말 `text` 에 든 받은 파일 경로를 찾아 「이 세션에 붙였다」 고 적는다. 새로 적은 개수를 돌려준다.
+/// 화면은 올린 파일의 절대 경로를 입력 칸에 붙여 보내므로, 보낸 말에서 경로를 찾으면 어디에 붙였는지 안다
+/// (「시키기」 처럼 올릴 때는 받을 세션이 정해지지 않은 경우에도 맞다). 이미 적힌 파일은 그대로 둔다.
+pub fn note_origins(data_dir: &Path, text: &str, member_id: &str, member_name: &str) -> usize {
+    let root = dir(data_dir);
+    let prefix = format!("{}/", root.display().to_string().replace('\\', "/"));
+    let text = text.replace('\\', "/");
+    if !text.contains(&prefix) {
+        return 0;
+    }
+    let known = origins(data_dir);
+    let mut lines = String::new();
+    let mut seen = std::collections::HashSet::new();
+    for (at, _) in text.match_indices(&prefix) {
+        let rest = &text[at + prefix.len()..];
+        let mut rel = rest.split(char::is_whitespace).next().unwrap_or("");
+        // 경로 뒤에 붙은 문장부호(「…png)」「…png.」)는 그 파일이 없을 때만 하나씩 뗀다.
+        while !rel.is_empty() && !root.join(rel).is_file() {
+            match rel.char_indices().next_back() {
+                Some((cut, c)) if ")]}'\"`.,;:>".contains(c) => rel = &rel[..cut],
+                _ => rel = "",
+            }
+        }
+        if rel.is_empty() || rel.split('/').any(|part| part == ".." || part.starts_with('.')) || rel.starts_with('_') {
+            continue;
+        }
+        if known.contains_key(rel) || !seen.insert(rel.to_owned()) {
+            continue;
+        }
+        lines.push_str(&serde_json::json!({ "file": rel, "member": member_id, "name": member_name }).to_string());
+        lines.push('\n');
+    }
+    if lines.is_empty() {
+        return 0;
+    }
+    use std::io::Write as _;
+    let written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(root.join(ORIGINS_FILE))
+        .and_then(|mut file| file.write_all(lines.as_bytes()));
+    match written {
+        Ok(()) => seen.len(),
+        Err(e) => {
+            tracing::warn!("받은 파일을 붙인 세션을 적지 못했어요: {e}");
+            0
+        }
+    }
+}
+
+/// 받은 파일 수(날짜 폴더 안의 파일. 숨은 것과 `_` 로 시작하는 폴더(지운 것)는 뺀다).
+pub fn count(data_dir: &Path) -> u32 {
+    let visible = |entry: &std::fs::DirEntry| !entry.file_name().to_string_lossy().starts_with(['.', '_']);
+    let Ok(days) = std::fs::read_dir(dir(data_dir)) else { return 0 };
+    let mut n = 0usize;
+    for day in days.flatten().filter(visible) {
+        match std::fs::read_dir(day.path()) {
+            Ok(files) => n += files.flatten().filter(visible).count(),
+            // 날짜 폴더 밖에 바로 놓인 파일.
+            Err(_) => n += 1,
+        }
+    }
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 보낸_말에서_받은_파일을_찾아_붙인_세션을_적는다() {
+        let data = std::env::temp_dir().join(format!("nh-inbox-origin-{}", uuid::Uuid::new_v4()));
+        let b64 = base64::engine::general_purpose::STANDARD.encode(b"x");
+        let (a, _) = save(&data, "2026-12-03_163157", "image.png", &b64).unwrap();
+        let (b, _) = save(&data, "2026-12-03_163200", "캡처(1).png", &b64).unwrap();
+        let (c, _) = save(&data, "2026-12-04_090000", "c.txt", &b64).unwrap();
+        assert_eq!(count(&data), 3);
+        assert!(origins(&data).is_empty());
+
+        let said = format!("아래 고쳐줘\n\n첨부(사진 1): {}\n(참고: {})", a.display(), b.display());
+        assert_eq!(note_origins(&data, &said, "s48", "고담비 노트·파일"), 2, "뒤에 붙은 닫는 괄호는 뗀다");
+        // 같은 파일을 다른 세션에 다시 보내도 처음 붙인 곳이 남는다. 없는 파일·폴더 밖은 적지 않는다.
+        let again = format!("{} 그리고 {}/2026-12-03/없음.png {}/../config.toml", a.display(), dir(&data).display(), dir(&data).display());
+        assert_eq!(note_origins(&data, &again, "s1", "다른 세션"), 0);
+        assert_eq!(note_origins(&data, "경로 없는 말", "s1", "다른 세션"), 0);
+
+        let map = origins(&data);
+        assert_eq!(map.len(), 2);
+        assert_eq!(map["2026-12-03/163157_image.png"], Origin { member_id: "s48".into(), name: "고담비 노트·파일".into() });
+        assert_eq!(map["2026-12-03/163200_캡처(1).png"].member_id, "s48");
+        assert!(!map.contains_key("2026-12-04/090000_c.txt"));
+        assert_eq!(count(&data), 3, "기록 파일은 세지 않는다");
+        let _ = c;
+        std::fs::remove_dir_all(&data).ok();
+    }
 
     #[test]
     fn 이름을_다듬는다() {
