@@ -1,6 +1,7 @@
 // 파일 화면: 고담비가 쌓아 둔 작업물(리포트)과 받은 파일을 본다. 기억·매뉴얼은 노트 화면에 있다.
 // 「작업물」 맨 위에는 최근 리포트가 날짜별로, 「받은 파일」 맨 위에는 받은 그림·파일이 날짜별로 나온다.
-// 달 폴더·지운 것 폴더는 「폴더로 보기」 를 켜야 보인다. 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 본다.
+// 묶음 머리의 「전부 고르기」 로 그 날(묶음) 것을 한 번에 고른다. 지운 것 폴더는 목록 맨 아래에서 연다.
+// 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 본다.
 // 넓은 화면에서는 목록을 왼쪽에 둔 채 고른 파일을 오른쪽에 보이고, ↑↓ 로 넘겨 본다.
 
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -174,8 +175,6 @@ export function Files() {
   const [asking, setAsking] = useState(false);
   const [toc, setToc] = useState<{ text: string; level: number; index: number }[]>([]);
   const body = useRef<HTMLDivElement>(null);
-  // 맨 위에서 달 폴더·지운 것 폴더·경로 줄을 보일지(「폴더로 보기」).
-  const [browse, setBrowse] = useState(false);
   // 넓으면 목록 옆에 고른 파일을 같이 보인다.
   const frame = useRef<HTMLDivElement>(null);
   const [split, setSplit] = useState(false);
@@ -395,10 +394,43 @@ export function Files() {
     );
   };
   // 받은 파일을 펼친 격자: 지운 것 폴더는 따로, 파일은 날짜 폴더별로 묶는다.
-  const flatDirs = flat ? shown.filter((e) => e.dir) : [];
   // 경로가 `<날짜>/<시각>_<이름>` 이라 이름 역순이 새 것부터다(파일을 옮겨 와 고친 시각이 바뀌어도 맞다).
   const flatFiles = flat ? shown.filter((e) => !e.dir).sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)) : [];
   const dayOf = (entry: FileEntry): string => (entry.name.includes('/') ? entry.name.split('/')[0] : '날짜 없음');
+
+  // 날짜(묶음) 머리: 이름 · 개수 · 그 묶음을 한 번에 고르는 단추. 누르면 고르기가 켜진다.
+  const groupHead = (label: string, targets: string[]) => {
+    const allOn = picking && targets.every((t) => picked.has(t));
+    return (
+      <div className="report-group fx-wide fx-day">
+        <span>{label}</span>
+        <span className="fx-day-count">{targets.length}개</span>
+        {canTrash && (
+          <button
+            type="button"
+            className="fx-day-all"
+            disabled={!connected}
+            aria-label={`${label} ${allOn ? '전부 풀기' : '전부 고르기'}`}
+            onClick={() => {
+              setPicking(true);
+              toggle(targets);
+            }}
+          >
+            {allOn ? '전부 풀기' : '전부 고르기'}
+          </button>
+        )}
+      </div>
+    );
+  };
+  // 지운 것 폴더(있을 때만 목록 맨 아래에서 연다).
+  const trashDir = atTop ? ((here ?? []).find((e) => e.dir && e.name === TRASH) ?? null) : null;
+  const trashLink = trashDir && !picking && (
+    <button type="button" className="fx-trash-link" onClick={() => open(trashDir)}>
+      <Icon name="trash" size={14} />
+      <span>지운 것 보기</span>
+      <span className="fx-folder-count">{trashDir.items ?? 0}</span>
+    </button>
+  );
 
   // 지금 목록에 보이는 차례대로의 파일(↑↓ 로 넘겨 볼 때 쓴다).
   const order = feed
@@ -455,12 +487,6 @@ export function Files() {
                 </select>
               </label>
             )}
-            {atTop && (
-              <button type="button" className={`fx-action fx-browse ${browse ? 'on' : ''}`} aria-pressed={browse} title="달 폴더와 지운 것 폴더를 보여요" onClick={() => setBrowse(!browse)}>
-                <Icon name="folder" size={14} />
-                <span>폴더로 보기</span>
-              </button>
-            )}
             {canTrash && !picking && pickable.size > 0 && (
               <button type="button" className="fx-action fx-pick-start" disabled={!connected} title="여러 개를 골라 한 번에 지워요" aria-label="여러 개 고르기" onClick={() => setPicking(true)}>
                 <Icon name="check" size={14} />
@@ -468,7 +494,7 @@ export function Files() {
               </button>
             )}
           </div>
-          {(!atTop || browse) && (
+          {!atTop && (
           <div className="fx-crumbs" aria-label="지금 폴더">
             <button type="button" className="fx-crumb" disabled={crumbs.length === 0} onClick={() => go(root, '')}>
               {rootInfo?.name ?? root}
@@ -481,14 +507,9 @@ export function Files() {
                 </button>
               </span>
             ))}
-            {feed && onDaemonPc && (
-              <button type="button" className="fx-crumb fx-reveal" title={rootInfo?.dir} disabled={!connected} onClick={() => bridge.send({ type: 'open_reports_folder', file: null })}>
-                탐색기에서 열기
-              </button>
-            )}
-            {here && !feed && (
+            {here && (
               <span className="fx-count">
-                {`${flat ? flatFiles.length : here.length}개${total > 0 ? ` · ${sizeLabel(total)}` : ''}`}
+                {`${here.length}개${total > 0 ? ` · ${sizeLabel(total)}` : ''}`}
               </span>
             )}
           </div>
@@ -534,17 +555,6 @@ export function Files() {
           )}
           {feed ? (
             <div className="fx-scroll">
-              {browse && shown.length > 0 && (
-                <div className="fx-shelf" aria-label="폴더">
-                  {shown.map((entry) => (
-                    <button key={entry.name} type="button" className="fx-folder" title={entry.name} onClick={() => open(entry)}>
-                      <Icon name={entry.dir ? 'folder' : 'book'} size={16} />
-                      <span className="fx-folder-name">{entry.name === TRASH ? '지운 것' : entry.name}</span>
-                      {entry.dir && <span className="fx-folder-count">{entry.items ?? 0}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
               <div className="fx-feed">
                 {!reportsLoaded ? (
                   <div className="lane-empty fx-wide">불러오는 중</div>
@@ -553,7 +563,11 @@ export function Files() {
                 ) : (
                   recent.map((r, i) => (
                     <Fragment key={r.file}>
-                      {(i === 0 || groupOf(recent[i - 1].modified_ms) !== groupOf(r.modified_ms)) && <div className="report-group fx-wide">{groupOf(r.modified_ms)}</div>}
+                      {(i === 0 || groupOf(recent[i - 1].modified_ms) !== groupOf(r.modified_ms)) &&
+                        groupHead(
+                          groupOf(r.modified_ms),
+                          recent.filter((x) => groupOf(x.modified_ms) === groupOf(r.modified_ms)).map((x) => trashTarget(x.file)),
+                        )}
                       <button
                         type="button"
                         className={`report-row ${picking && picked.has(trashTarget(r.file)) ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''}`}
@@ -575,20 +589,10 @@ export function Files() {
                   ))
                 )}
               </div>
+              {trashLink}
             </div>
           ) : flat ? (
             <div className="fx-scroll">
-              {browse && flatDirs.length > 0 && (
-                <div className="fx-shelf" aria-label="폴더">
-                  {flatDirs.map((entry) => (
-                    <button key={entry.name} type="button" className="fx-folder" title={entry.name} onClick={() => open(entry)}>
-                      <Icon name="folder" size={16} />
-                      <span className="fx-folder-name">{entry.name === TRASH ? '지운 것' : entry.name}</span>
-                      <span className="fx-folder-count">{entry.items ?? 0}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
               <div className="fx-flat">
                 {here === null ? (
                   <div className="lane-empty fx-wide">불러오는 중</div>
@@ -600,23 +604,14 @@ export function Files() {
                     const ofDay = flatFiles.filter((e) => dayOf(e) === day);
                     return (
                       <Fragment key={entry.name}>
-                        {(i === 0 || dayOf(flatFiles[i - 1]) !== day) && (
-                          <div className="report-group fx-wide fx-day">
-                            <span>{day}</span>
-                            <span className="fx-day-count">{ofDay.length}개</span>
-                            {picking && (
-                              <button type="button" className="fx-day-all" onClick={() => toggle(ofDay.map((e) => e.name))}>
-                                {ofDay.every((e) => picked.has(e.name)) ? '이 날 풀기' : '이 날 전부'}
-                              </button>
-                            )}
-                          </div>
-                        )}
+                        {(i === 0 || dayOf(flatFiles[i - 1]) !== day) && groupHead(day, ofDay.map((e) => e.name))}
                         {tile(entry)}
                       </Fragment>
                     );
                   })
                 )}
               </div>
+              {trashLink}
             </div>
           ) : (
             <div className="fx-grid">

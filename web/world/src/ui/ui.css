@@ -2653,6 +2653,7 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-day-count { font-weight: 500; }
 .fx-day-all { padding: 2px 9px; border: 1px dashed var(--line); border-radius: var(--r-pill, 999px); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .fx-day-all:hover { background: var(--card); }
+.fx-day-all:disabled { opacity: 0.5; cursor: default; }
 .fx-pick-start { margin-left: 8px; background: transparent; color: var(--ink); font: inherit; font-size: var(--t-xs); cursor: pointer; }
 .fx-pickbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 16px 8px; padding: 8px 12px; border: 2px dashed var(--ink); border-radius: var(--r-card, 12px); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-size: var(--t-sm); }
 .fx-pickbar .fx-action { background: var(--panel); color: var(--ink); font: inherit; font-size: var(--t-sm); cursor: pointer; }
@@ -2677,14 +2678,16 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-stage img, .fx-stage video { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
 .fx-none { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--dim); font-size: var(--t-sm); text-align: center; }
 .fx-text { margin: 0; font-family: var(--font-code); font-size: var(--t-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* 파일 화면 머리 한 줄: 탭(개수) · 찾기 · 세션 고르기 · 폴더로 보기 · 여러 개 고르기 */
+/* 파일 화면 머리 한 줄: 탭(개수) · 찾기 · 세션 고르기 · 여러 개 고르기 */
 .fx-list { display: contents; }
 .fx-top { padding-bottom: 10px; }
 .fx-tab-count { margin-left: 6px; font-size: var(--t-xs); font-weight: 600; opacity: 0.65; font-variant-numeric: tabular-nums; }
 .fx-top .fx-search { margin-left: 0; }
 .fx-top .fx-action { padding: 6px 11px; }
 .fx-top .fx-pick-start { margin-left: 0; }
-.fx-browse.on { background: var(--ink); color: var(--panel); border-color: transparent; }
+/* 지운 것 폴더는 목록 맨 아래에 조용히 둔다 */
+.fx-trash-link { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 6px 10px; border: 0; border-radius: var(--r-pill, 999px); background: transparent; color: var(--dim); font: inherit; font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
+.fx-trash-link:hover { background: var(--card); color: var(--ink); }
 .fx-select { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 0 4px 0 11px; border: 1px solid var(--line); border-radius: var(--r-pill, 999px); background: var(--panel); color: var(--dim); font-size: var(--t-xs); font-weight: 600; }
 .fx-select > span { flex: none; white-space: nowrap; }
 .fx .fx-select select { min-width: 0; max-width: 100%; height: auto; padding: 6px 2px; border: 0; border-radius: 6px; box-shadow: none; background-color: transparent; color: var(--ink); font: inherit; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
