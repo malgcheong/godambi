@@ -1,6 +1,7 @@
-// 파일 화면: 고담비가 쌓아 둔 폴더(작업물·받은 파일·기억·매뉴얼)를 웹하드처럼 둘러본다.
-// 폴더를 타고 들어가고, 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 보고 내려받는다.
-// 「작업물」 맨 위에는 달 폴더와 함께 최근 리포트가 날짜별로 나오고, 리포트를 열면 쓴 세션·요청·상태가 같이 보인다.
+// 파일 화면: 고담비가 쌓아 둔 작업물(리포트)과 받은 파일을 본다. 기억·매뉴얼은 노트 화면에 있다.
+// 「작업물」 맨 위에는 최근 리포트가 날짜별로, 「받은 파일」 맨 위에는 받은 그림·파일이 날짜별로 나온다.
+// 달 폴더·지운 것 폴더는 「폴더로 보기」 를 켜야 보인다. 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 본다.
+// 넓은 화면에서는 목록을 왼쪽에 둔 채 고른 파일을 오른쪽에 보이고, ↑↓ 로 넘겨 본다.
 
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -113,6 +114,22 @@ function dragProps(report: ReportInfo) {
   };
 }
 
+// 받은 파일 이름에서 저장할 때 붙인 시각(`163157_`)을 뗀다. 붙여 넣은 그림은 원래 이름이 모두 같아서 그렇다고 쓴다.
+export function inboxName(file: string): string {
+  const base = file.split('/').pop() ?? file;
+  const name = base.replace(/^\d{6}_/, '');
+  return /^(?:\d+_)?(?:image|clipboard)\.png$/i.test(name) ? '붙여 넣은 그림' : name;
+}
+
+// 받은 파일을 저장한 시각(이름 앞의 `HHMMSS_`). 파일을 옮겨 와 고친 시각이 바뀌어도 맞다.
+function inboxTime(file: string): string | null {
+  const m = /^(\d{2})(\d{2})\d{2}_/.exec(file.split('/').pop() ?? '');
+  return m ? `${m[1]}:${m[2]}` : null;
+}
+
+// 목록 옆에 미리보기를 같이 띄우는 폭(파일 화면 칸의 너비).
+const SPLIT_MIN = 980;
+
 const LAST_ROOT = 'godambi-files-root';
 // 지운 것을 모아 두는 폴더(뿌리 바로 아래). 이 안에서는 고르거나 지우지 않는다.
 const TRASH = '_지운것';
@@ -121,7 +138,8 @@ const TRASHABLE = ['reports', 'inbox'];
 
 function savedRoot(): string {
   try {
-    return window.localStorage.getItem(LAST_ROOT) ?? 'reports';
+    const saved = window.localStorage.getItem(LAST_ROOT) ?? 'reports';
+    return TRASHABLE.includes(saved) ? saved : 'reports';
   } catch {
     return 'reports';
   }
@@ -156,6 +174,19 @@ export function Files() {
   const [asking, setAsking] = useState(false);
   const [toc, setToc] = useState<{ text: string; level: number; index: number }[]>([]);
   const body = useRef<HTMLDivElement>(null);
+  // 맨 위에서 달 폴더·지운 것 폴더·경로 줄을 보일지(「폴더로 보기」).
+  const [browse, setBrowse] = useState(false);
+  // 넓으면 목록 옆에 고른 파일을 같이 보인다.
+  const frame = useRef<HTMLDivElement>(null);
+  const [split, setSplit] = useState(false);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => setSplit(el.clientWidth >= SPLIT_MIN));
+    watch.observe(el);
+    setSplit(el.clientWidth >= SPLIT_MIN);
+    return () => watch.disconnect();
+  }, []);
 
   // 폴더 목록은 들어올 때와 리포트 목록이 바뀔 때(지웠을 때) 새로 받는다.
   useEffect(() => {
@@ -234,11 +265,11 @@ export function Files() {
       }),
     [reports, who, words],
   );
-  // 거름 칩: 많이 쓴 작성자부터 여섯.
+  // 세션 고르기 목록: 리포트를 많이 쓴 세션부터.
   const authors = useMemo(() => {
     const count = new Map<string, number>();
     for (const r of reports) if (r.author) count.set(r.author, (count.get(r.author) ?? 0) + 1);
-    return Array.from(count).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name]) => name);
+    return Array.from(count).sort((a, b) => b[1] - a[1]);
   }, [reports]);
   const total = useMemo(() => (here ?? []).reduce((sum, e) => sum + e.size, 0), [here]);
   // 지금 화면에서 고를 수 있는 것: 뿌리 기준 경로 → 크기.
@@ -267,6 +298,13 @@ export function Files() {
   };
   const rootInfo = roots.find((r) => r.key === root);
   const crumbs = path ? path.split('/') : [];
+  // 탭: 작업물·받은 파일만(기억·매뉴얼은 노트 화면에서 본다).
+  const tabs = roots.filter((r) => TRASHABLE.includes(r.key));
+  const tabCount = (key: string): number | null => (key === 'reports' ? (reportsLoaded ? reports.length : null) : (roots.find((r) => r.key === key)?.count ?? null));
+  const atTop = path === '';
+  // 받은 파일을 붙인 세션 이름: 그 세션이 아직 있으면 지금 이름으로.
+  const fromOf = (entry: FileEntry | null): string | null => (entry ? ((entry.from_id ? members.find((m) => m.id === entry.from_id)?.name : undefined) ?? entry.from ?? null) : null);
+  const inInbox = root === 'inbox';
 
   const go = (nextRoot: string, nextPath: string): void => {
     setRoot(nextRoot);
@@ -291,7 +329,7 @@ export function Files() {
   const name = file ? file.split('/').pop() ?? file : '';
   // 리포트 폴더의 첫 화면을 보는 중이면 폴더 이름이 제목이다.
   const viaFolder = file !== null && current === null && file.endsWith('/index.html');
-  const title = report?.title ?? (viaFolder && file ? file.split('/').slice(-2, -1)[0] : name);
+  const title = report?.title ?? (viaFolder && file ? file.split('/').slice(-2, -1)[0] : root === 'inbox' ? inboxName(name) : name);
   const text = doc && doc.root === root && doc.path === file ? doc.text : null;
   const fullPath = rootInfo && file ? `${rootInfo.dir}/${file}` : '';
   const source = report ? taskOfReport(tasks, report, members) : null;
@@ -323,9 +361,10 @@ export function Files() {
       <button
         key={entry.name}
         type="button"
-        className={`fx-tile ${entry.dir ? 'fx-dir' : ''} ${picking && picked.has(entryPath) ? 'picked' : ''}`}
-        title={entry.name}
+        className={`fx-tile ${entry.dir ? 'fx-dir' : ''} ${picking && picked.has(entryPath) ? 'picked' : ''} ${!picking && file !== null && (entryPath === file || (entry.report && `${entryPath}/index.html` === file)) ? 'current' : ''}`}
+        title={inInbox && !entry.dir ? `${entry.name.split('/').pop()}${fromOf(entry) ? ` · ${fromOf(entry)}에 붙임` : ''}` : entry.name}
         aria-pressed={picking ? picked.has(entryPath) : undefined}
+        data-current={!picking && file !== null && (entryPath === file || (entry.report && `${entryPath}/index.html` === file)) ? 'true' : undefined}
         onClick={() => (picking ? toggle([entryPath]) : open(entry))}
         {...(rep && !picking ? dragProps(rep) : {})}
       >
@@ -346,11 +385,11 @@ export function Files() {
             <span className="fx-ext">{extOf(entry.name) || '파일'}</span>
           )}
         </span>
-        <span className="fx-name">{rep?.title ?? (flat ? entry.name.split('/').pop() : entry.name)}</span>
+        <span className="fx-name">{rep?.title ?? (inInbox && !entry.dir ? inboxName(entry.name) : entry.name)}</span>
         <span className="fx-meta">
-          <span className="fx-by">{rep ? (rep.author ?? '리포트') : entry.dir ? (entry.report ? '리포트' : `${entry.items ?? 0}개`) : sizeLabel(entry.size)}</span>
+          <span className="fx-by">{rep ? (rep.author ?? '리포트') : entry.dir ? (entry.report ? '리포트' : `${entry.items ?? 0}개`) : (fromOf(entry) ?? sizeLabel(entry.size))}</span>
           {rep?.status && <span className={`pill ${toneOf(rep.status)}`} title={rep.status}>{shortStatus(rep.status)}</span>}
-          <span>{flat ? dayLabel(entry.modified_ms).slice(11, 16) : dayLabel(entry.modified_ms).slice(5, 10)}</span>
+          <span className="fx-when">{flat ? (inboxTime(entry.name) ?? dayLabel(entry.modified_ms).slice(11, 16)) : dayLabel(entry.modified_ms).slice(5, 10)}</span>
         </span>
       </button>
     );
@@ -361,22 +400,75 @@ export function Files() {
   const flatFiles = flat ? shown.filter((e) => !e.dir).sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)) : [];
   const dayOf = (entry: FileEntry): string => (entry.name.includes('/') ? entry.name.split('/')[0] : '날짜 없음');
 
-  return (
-    <div className={`sheet-body fx ${file ? 'fx-reading' : ''}`}>
-      {!file ? (
+  // 지금 목록에 보이는 차례대로의 파일(↑↓ 로 넘겨 볼 때 쓴다).
+  const order = feed
+    ? recent.map((r) => r.file)
+    : (flat ? flatFiles : shown).flatMap((e) => (!e.dir ? [join(path, e.name)] : e.report ? [`${join(path, e.name)}/index.html`] : []));
+  const at = file ? order.indexOf(file) : -1;
+  const step = (by: number): void => {
+    const next = order[at + by];
+    if (at >= 0 && next !== undefined) setFile(next);
+  };
+  // 옆 미리보기에서 ↑↓ 로 이전·다음 파일.
+  useEffect(() => {
+    if (!file || !split) return;
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select') || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      step(event.key === 'ArrowDown' ? 1 : -1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, split, order.join('\n')]);
+  // 고른 파일이 목록에서 보이게.
+  useEffect(() => {
+    if (file && split) frame.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [file, split]);
+
+  const listPane = (
         <>
           <div className="fx-top">
-            <div className="fx-roots" role="group" aria-label="폴더 고르기">
-              {roots.map((r) => (
-                <button key={r.key} type="button" className={`filter-chip ${r.key === root ? 'on' : ''}`} title={r.dir} onClick={() => go(r.key, '')}>
+            <div className="fx-roots" role="tablist" aria-label="작업물과 받은 파일">
+              {tabs.map((r) => (
+                <button key={r.key} type="button" role="tab" aria-selected={r.key === root} className={`filter-chip ${r.key === root ? 'on' : ''}`} title={r.dir} onClick={() => go(r.key, '')}>
                   {r.name}
+                  {tabCount(r.key) !== null && <span className="fx-tab-count">{tabCount(r.key)}</span>}
                 </button>
               ))}
             </div>
             <div className="fx-search">
-              <TextInput label="찾기" isLabelHidden size="sm" value={query} placeholder={feed ? '제목, 작성자, 요청으로 찾기' : '이 폴더에서 이름으로 찾기'} hasClear onChange={setQuery} width="100%" />
+              <TextInput label="찾기" isLabelHidden size="sm" value={query} placeholder={feed ? '제목, 세션, 요청으로 찾기' : '이름으로 찾기'} hasClear onChange={setQuery} width="100%" />
             </div>
+            {feed && authors.length > 1 && (
+              <label className={`fx-select ${who ? 'on' : ''}`}>
+                <span>세션</span>
+                <select value={who ?? ''} onChange={(event) => setWho(event.target.value || null)} aria-label="쓴 세션으로 거르기">
+                  <option value="">전부</option>
+                  {authors.map(([author, n]) => (
+                    <option key={author} value={author}>
+                      {author} ({n})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {atTop && (
+              <button type="button" className={`fx-action fx-browse ${browse ? 'on' : ''}`} aria-pressed={browse} title="달 폴더와 지운 것 폴더를 보여요" onClick={() => setBrowse(!browse)}>
+                <Icon name="folder" size={14} />
+                <span>폴더로 보기</span>
+              </button>
+            )}
+            {canTrash && !picking && pickable.size > 0 && (
+              <button type="button" className="fx-action fx-pick-start" disabled={!connected} title="여러 개를 골라 한 번에 지워요" aria-label="여러 개 고르기" onClick={() => setPicking(true)}>
+                <Icon name="check" size={14} />
+                <span>여러 개 고르기</span>
+              </button>
+            )}
           </div>
+          {(!atTop || browse) && (
           <div className="fx-crumbs" aria-label="지금 폴더">
             <button type="button" className="fx-crumb" disabled={crumbs.length === 0} onClick={() => go(root, '')}>
               {rootInfo?.name ?? root}
@@ -394,18 +486,13 @@ export function Files() {
                 탐색기에서 열기
               </button>
             )}
-            {here && (
+            {here && !feed && (
               <span className="fx-count">
-                {feed ? `리포트 ${reports.length}건` : `${flat ? flatFiles.length : here.length}개${total > 0 ? ` · ${sizeLabel(total)}` : ''}`}
+                {`${flat ? flatFiles.length : here.length}개${total > 0 ? ` · ${sizeLabel(total)}` : ''}`}
               </span>
             )}
-            {canTrash && !picking && pickable.size > 0 && (
-              <button type="button" className="fx-action fx-pick-start" disabled={!connected} onClick={() => setPicking(true)}>
-                <Icon name="check" size={14} />
-                <span>여러 개 고르기</span>
-              </button>
-            )}
           </div>
+          )}
           {picking && (
             <div className="fx-pickbar" role="group" aria-label="고른 것">
               <b className="fx-picked-count">
@@ -447,25 +534,13 @@ export function Files() {
           )}
           {feed ? (
             <div className="fx-scroll">
-              {shown.length > 0 && (
+              {browse && shown.length > 0 && (
                 <div className="fx-shelf" aria-label="폴더">
                   {shown.map((entry) => (
                     <button key={entry.name} type="button" className="fx-folder" title={entry.name} onClick={() => open(entry)}>
                       <Icon name={entry.dir ? 'folder' : 'book'} size={16} />
-                      <span className="fx-folder-name">{entry.name}</span>
+                      <span className="fx-folder-name">{entry.name === TRASH ? '지운 것' : entry.name}</span>
                       {entry.dir && <span className="fx-folder-count">{entry.items ?? 0}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {authors.length > 1 && (
-                <div className="fx-who" role="group" aria-label="쓴 세션으로 거르기">
-                  <button type="button" className={`filter-chip ${who === null ? 'on' : ''}`} onClick={() => setWho(null)}>
-                    전부
-                  </button>
-                  {authors.map((author) => (
-                    <button key={author} type="button" className={`filter-chip ${who === author ? 'on' : ''}`} onClick={() => setWho(who === author ? null : author)}>
-                      {author}
                     </button>
                   ))}
                 </div>
@@ -481,7 +556,8 @@ export function Files() {
                       {(i === 0 || groupOf(recent[i - 1].modified_ms) !== groupOf(r.modified_ms)) && <div className="report-group fx-wide">{groupOf(r.modified_ms)}</div>}
                       <button
                         type="button"
-                        className={`report-row ${picking && picked.has(trashTarget(r.file)) ? 'picked' : ''}`}
+                        className={`report-row ${picking && picked.has(trashTarget(r.file)) ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''}`}
+                        data-current={!picking && file === r.file ? 'true' : undefined}
                         title={picking ? r.title : '끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요'}
                         aria-pressed={picking ? picked.has(trashTarget(r.file)) : undefined}
                         onClick={() => (picking ? toggle([trashTarget(r.file)]) : setFile(r.file))}
@@ -502,7 +578,7 @@ export function Files() {
             </div>
           ) : flat ? (
             <div className="fx-scroll">
-              {flatDirs.length > 0 && (
+              {browse && flatDirs.length > 0 && (
                 <div className="fx-shelf" aria-label="폴더">
                   {flatDirs.map((entry) => (
                     <button key={entry.name} type="button" className="fx-folder" title={entry.name} onClick={() => open(entry)}>
@@ -562,12 +638,13 @@ export function Files() {
             </div>
           )}
         </>
-      ) : (
+  );
+  const viewPane = !file ? null : (
         <article className="fx-view">
           <div className={`report-head ${info ? 'info-open' : ''}`}>
-            <button type="button" className="report-back" aria-label="폴더로" title="폴더로" onClick={() => setFile(null)}>
+            <button type="button" className="report-back" aria-label="목록으로" title="목록으로(Esc)" onClick={() => setFile(null)}>
               <Icon name="back" size={16} />
-              <span className="report-back-label">폴더로</span>
+              <span className="report-back-label">{split ? '닫기' : '목록으로'}</span>
             </button>
             <div className="report-title-row">
               <h3 className="report-heading" title={title}>{title}</h3>
@@ -592,6 +669,16 @@ export function Files() {
                 </div>
               ) : (
                 <div className="fx-actions">
+                  {split && at >= 0 && order.length > 1 && (
+                    <>
+                      <button type="button" className="fx-action fx-step" title="이전 파일(↑)" aria-label="이전 파일" disabled={at === 0} onClick={() => step(-1)}>
+                        <span>이전</span>
+                      </button>
+                      <button type="button" className="fx-action fx-step" title="다음 파일(↓)" aria-label="다음 파일" disabled={at === order.length - 1} onClick={() => step(1)}>
+                        <span>다음</span>
+                      </button>
+                    </>
+                  )}
                   {writer && (
                     <button type="button" className="fx-action" title={`이 리포트를 쓴 「${writer.name}」 와 대화 열기`} aria-label={`${writer.name}과 대화`} onClick={() => openChatWith(writer.id)}>
                       <Icon name="chat" size={15} />
@@ -646,6 +733,7 @@ export function Files() {
               {report ? <span>{whenLabel(report)}</span> : current && <span>{dayLabel(current.modified_ms)}</span>}
               {report?.status && <span className={`pill ${toneOf(report.status)}`} title={report.status}>{shortStatus(report.status)}</span>}
               {!report && current && <span>{sizeLabel(current.size)}</span>}
+              {inInbox && current && <span>{fromOf(current) ? `${fromOf(current)}에 붙임` : '받은 곳 모름'}</span>}
               <button type="button" className="report-info-toggle" aria-expanded={info} onClick={() => setInfo(!info)}>
                 {info ? '정보 접기' : '정보'}
                 <Icon name="chevron" size={14} />
@@ -700,7 +788,11 @@ export function Files() {
             </div>
           )}
         </article>
-      )}
+  );
+  return (
+    <div ref={frame} className={`sheet-body fx ${file ? (split ? 'fx-split' : 'fx-reading') : ''}`}>
+      {(!file || split) && <div className="fx-list">{listPane}</div>}
+      {viewPane}
     </div>
   );
 }

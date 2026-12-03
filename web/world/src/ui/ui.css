@@ -2677,6 +2677,42 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-stage img, .fx-stage video { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
 .fx-none { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--dim); font-size: var(--t-sm); text-align: center; }
 .fx-text { margin: 0; font-family: var(--font-code); font-size: var(--t-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 파일 화면 머리 한 줄: 탭(개수) · 찾기 · 세션 고르기 · 폴더로 보기 · 여러 개 고르기 */
+.fx-list { display: contents; }
+.fx-top { padding-bottom: 10px; }
+.fx-tab-count { margin-left: 6px; font-size: var(--t-xs); font-weight: 600; opacity: 0.65; font-variant-numeric: tabular-nums; }
+.fx-top .fx-search { margin-left: 0; }
+.fx-top .fx-action { padding: 6px 11px; }
+.fx-top .fx-pick-start { margin-left: 0; }
+.fx-browse.on { background: var(--ink); color: var(--panel); border-color: transparent; }
+.fx-select { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 0 4px 0 11px; border: 1px solid var(--line); border-radius: var(--r-pill, 999px); background: var(--panel); color: var(--dim); font-size: var(--t-xs); font-weight: 600; }
+.fx-select > span { flex: none; white-space: nowrap; }
+.fx .fx-select select { min-width: 0; max-width: 100%; height: auto; padding: 6px 2px; border: 0; border-radius: 6px; box-shadow: none; background-color: transparent; color: var(--ink); font: inherit; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
+.fx-select select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+.fx-select.on { border-color: var(--ink); color: var(--ink); }
+.fx-crumbs { padding-top: 0; }
+.fx-tile.current { border-color: var(--ink); }
+/* 넓은 화면: 목록은 왼쪽, 고른 파일은 오른쪽 */
+.fx.fx-split { flex-direction: row; }
+.fx-split > .fx-list { flex: none; width: 340px; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+.fx-split > .fx-view { border: 0; }
+.fx-split .fx-top { padding: 10px 12px 8px; gap: 6px 8px; }
+.fx-split .fx-search { flex-basis: 100%; max-width: none; order: 5; }
+.fx-split .fx-top .fx-action > span { display: none; }
+.fx-split .fx-top .fx-action { padding: 6px 8px; }
+.fx-split .fx-select { max-width: 150px; }
+.fx-split .fx-crumbs { padding-inline: 12px; }
+.fx-split .fx-scroll, .fx-split .fx-grid { padding-inline: 12px; }
+.fx-split .fx-feed { grid-template-columns: 1fr; gap: 6px; }
+.fx-split .fx-flat, .fx-split .fx-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.fx-split .fx-pickbar { margin-inline: 12px; }
+.fx-split .fx-flat .fx-by + .fx-when { display: none; }
+.fx-split .report-head > .report-back { display: inline-flex; }
+.ui.phone .fx-top { gap: 8px; padding: 10px 12px 8px; }
+.ui.phone .fx-top .fx-search { order: 5; }
+.ui.phone .fx-top .fx-action > span { display: none; }
+.ui.phone .fx-select { flex: 1 1 120px; max-width: none; }
+.ui.phone .fx-select select { flex: 1; }
 .ui.phone .fx-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 .ui.phone .fx-search { max-width: none; margin-left: 0; flex-basis: 100%; }
 .ui.phone .fx-action { padding: 7px; }

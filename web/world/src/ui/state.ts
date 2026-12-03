@@ -326,6 +326,8 @@ export interface FileRoot {
   key: string;
   name: string;
   dir: string;
+  /** 안에 든 파일 수(받은 파일만). */
+  count?: number | null;
 }
 
 export interface FileEntry {
@@ -336,6 +338,9 @@ export interface FileEntry {
   items: number | null;
   report?: boolean;
   cover?: string | null;
+  /** 받은 파일을 붙인 세션의 그때 이름과 id(기록이 없으면 없다). */
+  from?: string | null;
+  from_id?: string | null;
 }
 
 export interface ManualDoc {
