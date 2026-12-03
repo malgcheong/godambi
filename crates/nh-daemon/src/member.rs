@@ -951,6 +951,13 @@ impl Actor {
     }
 
     async fn on_message(&mut self, raw: serde_json::Value) {
+        // 이어받을 대화가 없으면 CLI 는 세션을 알리지 않고 실패한 결과 하나만 내고 끝난다.
+        // 여기서 턴을 닫으면 다음 턴도 같은 세션을 찾다 또 실패하므로, 턴을 그대로 두어
+        // 곧 오는 종료 사건(`on_exit`)이 새 세션으로 같은 일을 다시 보내게 한다.
+        if self.resume_unconfirmed && is_failed_result(&raw) {
+            tracing::warn!(member = %self.member.id, "이어받을 세션을 열지 못했어요. 프로세스가 끝나면 새 세션으로 다시 보내요");
+            return;
+        }
         if self.in_internal_turn() {
             return self.on_internal_message(raw).await;
         }
@@ -1317,6 +1324,12 @@ async fn git_facts(cwd: &std::path::Path) -> String {
     summarize_git_status(&String::from_utf8_lossy(&output.stdout))
 }
 
+/// CLI 가 낸 실패한 `result` 메시지인지. 세션 시작 신호 없이 이것부터 오면 이어받기가 실패한 것이다.
+fn is_failed_result(raw: &serde_json::Value) -> bool {
+    raw["type"].as_str() == Some("result")
+        && (raw["is_error"].as_bool().unwrap_or(false) || raw["subtype"].as_str() != Some("success"))
+}
+
 /// `git status --porcelain=v1 --branch` 의 출력을 한 줄로 줄인다.
 fn summarize_git_status(porcelain: &str) -> String {
     let mut lines = porcelain.lines();
@@ -1383,6 +1396,19 @@ fn model_change_notice(old_engine: nh_proto::Engine, old_model: Option<&str>, ne
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 이어받기_실패는_실패한_결과로_알아본다() {
+        // 없는 세션을 --resume 했을 때 Claude Code 2.1 이 실제로 낸 메시지(줄임).
+        let lost = serde_json::json!({
+            "type": "result", "subtype": "error_during_execution", "is_error": true, "num_turns": 0,
+            "session_id": "d66472dd", "errors": ["No conversation found with session ID: d66472dd"]
+        });
+        assert!(is_failed_result(&lost));
+        assert!(!is_failed_result(&serde_json::json!({"type": "result", "subtype": "success", "is_error": false})));
+        assert!(!is_failed_result(&serde_json::json!({"type": "system", "subtype": "init"})));
+        assert!(!is_failed_result(&serde_json::json!({"type": "assistant"})));
+    }
 
     #[test]
     fn 모델_변경_안내는_세션_교체를_구분한다() {
