@@ -322,6 +322,8 @@ export interface ReportInfo {
   summary?: string | null;
   /** 「정할 것」 칸의 첫 줄(정할 것이 없으면 없다). */
   decide?: string | null;
+  /** 표지 그림(리포트 폴더 기준 경로). 옛 데몬은 보내지 않는다. */
+  cover?: string | null;
   /** 열어 봤는가. 옛 데몬은 보내지 않는다(그때는 읽은 것으로 친다). */
   read?: boolean;
   /** 정할 것을 「정했어요」 로 닫았는가. */

@@ -339,6 +339,9 @@ pub struct ReportInfo {
     /// 「정할 것」 칸의 첫 줄. 정할 것이 없으면(칸이 없거나 「없음」) 없다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decide: Option<String>,
+    /// 표지로 쓸 그림(리포트 폴더 기준 경로). 폴더로 된 리포트에 그림이 있을 때만 있다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
     /// 사용자가 열어 봤는가. 쓴 뒤에 다시 고쳐지면 안 읽은 것으로 돌아간다.
     #[serde(default)]
     pub read: bool,

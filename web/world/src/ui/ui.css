@@ -2690,6 +2690,12 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent-ink, var(--ink)); vertical-align: 0.08em; }
 .fx-dot.hollow { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
 .filter-chip.on .fx-dot { background: currentColor; }
+/* 작업물 카드의 표지 사진: 카드 위쪽을 채운다. 옆 미리보기가 떠서 목록이 좁을 때는 왼쪽에 작게. */
+.fx-feed { align-items: start; }
+.report-cover { display: block; margin: -4px -6px 4px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: calc(var(--r-card, 12px) - 4px); background: color-mix(in srgb, var(--ink) 6%, var(--panel)); }
+.report-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+.fx-split .report-row.has-cover { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.fx-split .report-row.has-cover .report-cover { grid-row: 1 / span 2; margin: -2px 0 -2px -4px; aspect-ratio: 4 / 3; }
 .report-row.unread .report-title { font-weight: 800; }
 .report-row:not(.unread) .report-title { font-weight: 500; }
 .fx-only { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

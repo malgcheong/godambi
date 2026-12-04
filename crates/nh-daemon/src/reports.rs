@@ -155,6 +155,15 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
         let field = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).filter(|v| !v.is_empty());
         let heading = if kind == Kind::Html { None } else { first_heading(&head) };
         let (summary, decide) = glance(&path, kind, modified_ms, meta.len());
+        // 폴더로 된 리포트는 그 안의 그림 하나를 표지로 삼는다.
+        let cover = if name.eq_ignore_ascii_case("index.html") && depth >= 1 {
+            path.parent().and_then(cover_of).map(|pic| match file.rsplit_once('/') {
+                Some((folder, _)) => format!("{folder}/{pic}"),
+                None => pic,
+            })
+        } else {
+            None
+        };
         out.push(ReportInfo {
             title: field("제목").or(heading).or_else(|| named.as_ref().map(|n| n.2.clone())).unwrap_or(stem),
             author: field("작성").or_else(|| named.as_ref().map(|n| n.1.clone())),
@@ -165,10 +174,38 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
             file,
             summary,
             decide,
+            cover,
             read: false,
             decided: false,
         });
     }
+}
+
+/// 리포트 폴더의 표지 그림 이름. 고친 뒤 모습(`after…`)·표지(`cover…`·`poster…`)를 먼저 고르고,
+/// 없으면 이름순 첫 그림이다. 고치기 전 사진(`before…`)은 다른 그림이 없을 때만 쓴다.
+fn cover_of(folder: &Path) -> Option<String> {
+    let mut pics: Vec<String> = std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| {
+            let ext = Path::new(n).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+            !n.starts_with('.') && matches!(ext.as_deref(), Some("png" | "jpg" | "jpeg" | "webp" | "gif"))
+        })
+        .collect();
+    pics.sort();
+    let rank = |n: &String| {
+        let low = n.to_lowercase();
+        if low.starts_with("cover") || low.starts_with("after") || low.starts_with("poster") {
+            0
+        } else if low.starts_with("before") {
+            2
+        } else {
+            1
+        }
+    };
+    pics.into_iter().min_by_key(rank)
 }
 
 /// 목록에서 한눈에 볼 것(결론 앞부분, 정할 것 첫 줄)을 읽을 때 보는 앞부분의 크기.
@@ -638,6 +675,9 @@ mod tests {
         .unwrap();
         std::fs::write(month.join("서비스-구조도").join("index.html"), "<html><body>그림</body></html>").unwrap();
         std::fs::write(month.join("서비스-구조도").join("extra.html"), "<html></html>").unwrap();
+        for pic in ["a.png", "before.png", "after-1.png"] {
+            std::fs::write(month.join("서비스-구조도").join(pic), "x").unwrap();
+        }
         std::fs::write(month.join("서비스-구조도").join("근거").join("a.html"), "<html></html>").unwrap();
         std::fs::write(month.join("20261119-1658_Claude_머리말-없음.md"), "본문만\n").unwrap();
         let reports = list(&dir);
@@ -647,6 +687,8 @@ mod tests {
         assert_eq!(html.request.as_deref(), Some("두 모델 비교"));
         assert_eq!(html.author.as_deref(), Some("s1"));
         assert_eq!(by("2026-11/서비스-구조도/index.html").title, "서비스-구조도");
+        assert_eq!(by("2026-11/서비스-구조도/index.html").cover.as_deref(), Some("2026-11/서비스-구조도/after-1.png"), "고친 뒤 사진이 표지다");
+        assert_eq!(html.cover, None, "파일 하나짜리 리포트는 표지가 없다");
         let md = by("2026-11/20261119-1658_Claude_머리말-없음.md");
         assert_eq!((md.author.as_deref(), md.date.as_deref()), (Some("Claude"), Some("2026-11-19 16:58")));
         assert_eq!(reports.len(), 3, "폴더 안의 다른 HTML 은 리포트가 아니다: {reports:?}");

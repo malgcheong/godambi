@@ -454,7 +454,7 @@ export function Files() {
       </div>
     );
   };
-  // 작업물 카드: 제목과 날짜·시간.
+  // 작업물 카드: (표지 사진) 제목과 날짜·시간. 사진이 없는 리포트는 글만 보인다.
   const reportCard = (r: ReportInfo) => {
     const target = trashTarget(r.file);
     const on = picking && picked.has(target);
@@ -462,13 +462,18 @@ export function Files() {
       <button
         key={r.file}
         type="button"
-        className={`report-row ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
+        className={`report-row ${r.cover ? 'has-cover' : ''} ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
         data-current={!picking && file === r.file ? 'true' : undefined}
         title={picking ? r.title : '끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요'}
         aria-pressed={picking ? on : undefined}
         onClick={() => (picking ? toggle([target]) : setFile(r.file))}
         {...(picking ? {} : dragProps(r))}
       >
+        {r.cover && (
+          <span className="report-cover">
+            <img src={fileUrl('reports', r.cover)} alt="" loading="lazy" decoding="async" draggable={false} />
+          </span>
+        )}
         <span className="report-title">
           {isUnread(r) && <span className="fx-dot" role="img" aria-label="안 읽음" />}
           {r.title}
