@@ -35,6 +35,36 @@ pub enum Effect {
     TurnFinished { outcome: TurnOutcome, cost_usd: Option<f64>, duration_ms: Option<u64>, tokens_in: u64, tokens_out: u64 },
 }
 
+/// 한도 경고를 사람 말로. 예: 「주간 사용량이 한도에 가까워요 (87% 씀 · 2일 3시간 뒤 초기화)」
+fn rate_limit_notice(status: &str, limit_type: &str, used: Option<f64>, resets_in_secs: Option<i64>) -> String {
+    let window = match limit_type {
+        "five_hour" => "5시간 사용량",
+        "seven_day" => "주간 사용량",
+        _ => "사용량",
+    };
+    let head = match status {
+        "allowed_warning" => format!("{window}이 한도에 가까워요"),
+        "rejected" => format!("{window}이 한도에 걸렸어요"),
+        other => format!("{window} 한도 상태: {other}"),
+    };
+    let mut details = Vec::new();
+    if let Some(used) = used {
+        details.push(format!("{}% 씀", (used * 100.0).round() as i64));
+    }
+    if let Some(minutes) = resets_in_secs.map(|s| s / 60).filter(|m| *m > 0) {
+        let (days, hours, mins) = (minutes / 1440, minutes % 1440 / 60, minutes % 60);
+        let text = if days > 0 {
+            format!("{days}일 {hours}시간")
+        } else if hours > 0 {
+            format!("{hours}시간 {mins}분")
+        } else {
+            format!("{mins}분")
+        };
+        details.push(format!("{text} 뒤 초기화"));
+    }
+    if details.is_empty() { head } else { format!("{head} ({})", details.join(" · ")) }
+}
+
 #[derive(Debug)]
 pub struct Translator {
     status: MemberStatus,
@@ -43,7 +73,8 @@ pub struct Translator {
     total_cost: f64,
     /// 감독자가 중단을 요청했는지. 다음 `result` 를 "중단됨" 으로 읽는다.
     interrupt_requested: bool,
-    rate_limit_status: Option<String>,
+    /// 이미 알린 한도 경고(창·상태·풀리는 때). 같은 것은 세션에서 한 번만 알린다.
+    rate_limit_warned: std::collections::HashSet<String>,
     /// 돌고 있는 백그라운드 작업 수(CLI 의 `background_tasks_changed` 가 알려 준다).
     background: u32,
 }
@@ -55,7 +86,7 @@ impl Translator {
             context: context.unwrap_or(ContextUsage { used_tokens: 0, window_tokens: 0 }),
             total_cost: 0.0,
             interrupt_requested: false,
-            rate_limit_status: None,
+            rate_limit_warned: Default::default(),
             background: 0,
         }
     }
@@ -281,14 +312,26 @@ impl Translator {
             seven_day_resets_at: windows["seven_day"]["resetsAt"].as_i64(),
             updated_at: None,
         }));
-        let changed = self.rate_limit_status.as_deref() != Some(status.as_str());
-        if changed && status != "allowed" && !status.is_empty() {
-            out.push(Effect::AddItem(ChatItemKind::Notice {
-                level: NoticeLevel::Warning,
-                text: format!("사용량 한도 상태가 바뀌었어요: {status}"),
-            }));
+        // 신호는 창(5시간·7일)마다 따로 온다. 「바뀌었는지」로 보면 한 창이 경고인 동안
+        // 다른 창의 허용 신호가 올 때마다 다시 알리게 된다. 창·상태·풀리는 때가 같으면 한 번만 알린다.
+        if status == "allowed" || status.is_empty() {
+            return;
         }
-        self.rate_limit_status = Some(status);
+        let limit_type = str_at(info, "rateLimitType");
+        let resets_at = info["resetsAt"].as_i64().or_else(|| windows[limit_type]["resetsAt"].as_i64());
+        let key = format!("{limit_type}:{status}:{}", resets_at.unwrap_or(0));
+        if !self.rate_limit_warned.insert(key) {
+            return;
+        }
+        let used = windows[limit_type]["utilization"].as_f64().or_else(|| info["utilization"].as_f64());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        out.push(Effect::AddItem(ChatItemKind::Notice {
+            level: NoticeLevel::Warning,
+            text: rate_limit_notice(&status, limit_type, used, resets_at.map(|at| at - now)),
+        }));
     }
 
     fn on_result(&mut self, raw: &Value, out: &mut Vec<Effect>) {
@@ -679,6 +722,34 @@ mod tests {
         let second = t.handle(&event);
         assert_eq!(first.iter().filter(|e| matches!(e, Effect::AddItem(_))).count(), 1);
         assert_eq!(second.iter().filter(|e| matches!(e, Effect::AddItem(_))).count(), 0);
+    }
+
+    #[test]
+    fn 다른_창의_허용_신호가_끼어도_경고를_다시_알리지_않는다() {
+        let mut t = Translator::new(None);
+        let warn = json!({"type":"rate_limit_event","rate_limit_info":{
+            "status":"allowed_warning","resetsAt":1795316400,"rateLimitType":"seven_day",
+            "unifiedWindows":{"seven_day":{"utilization":0.87,"resetsAt":1795316400,"status":"allowed_warning"}}}});
+        let ok = json!({"type":"rate_limit_event","rate_limit_info":{
+            "status":"allowed","resetsAt":1795081800,"rateLimitType":"five_hour"}});
+        let notices = |effects: Vec<Effect>| effects.into_iter().filter(|e| matches!(e, Effect::AddItem(_))).count();
+        assert_eq!(notices(t.handle(&warn)), 1);
+        assert_eq!(notices(t.handle(&ok)), 0);
+        assert_eq!(notices(t.handle(&warn)), 0);
+        // 창이 새로 시작된 뒤 다시 가까워지면 알린다.
+        let mut next = warn.clone();
+        next["rate_limit_info"]["resetsAt"] = json!(1795921200);
+        assert_eq!(notices(t.handle(&next)), 1);
+    }
+
+    #[test]
+    fn 한도_경고는_사람_말과_퍼센트로_쓴다() {
+        assert_eq!(
+            rate_limit_notice("allowed_warning", "seven_day", Some(0.87), Some(2 * 86400 + 3 * 3600)),
+            "주간 사용량이 한도에 가까워요 (87% 씀 · 2일 3시간 뒤 초기화)"
+        );
+        assert_eq!(rate_limit_notice("rejected", "five_hour", None, Some(125 * 60)), "5시간 사용량이 한도에 걸렸어요 (2시간 5분 뒤 초기화)");
+        assert_eq!(rate_limit_notice("allowed_warning", "", None, None), "사용량이 한도에 가까워요");
     }
 
     #[test]
