@@ -5,7 +5,6 @@
 // 리포트 카드에는 제목과 날짜·시간만 보이고, 안 읽은 것에는 채운 점이 붙는다. 머리 줄 단추로 달력으로 바꿔 본다.
 // 넓은 화면에서는 목록을 왼쪽에 둔 채 고른 파일을 오른쪽에 보이고, ↑↓ 로 넘겨 본다.
 
-import { TextInput } from '@astryxdesign/core/TextInput';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { bridge } from '../bridge';
 import { BASE } from './Attachments';
@@ -174,9 +173,6 @@ export function Files() {
   const [path, setPath] = useState('');
   // 고른 파일(뿌리 기준 경로). 없으면 폴더를 보는 중이다.
   const [file, setFile] = useState<string | null>(wanted?.file ?? null);
-  const [query, setQuery] = useState('');
-  // 최근 리포트를 쓴 세션으로 거르기(null 이면 전부).
-  const [who, setWho] = useState<string | null>(null);
   // 안 읽은 것만 보기(null 이면 전부).
   const [only, setOnly] = useState<'unread' | null>(null);
   const [copied, setCopied] = useState(false);
@@ -221,7 +217,6 @@ export function Files() {
     if (connected) bridge.send({ type: 'list_reports' });
   }, [connected]);
   useEffect(() => {
-    setQuery('');
     setPicking(false);
     setPicked(new Set());
     setAsking(false);
@@ -271,27 +266,14 @@ export function Files() {
   };
 
   const here = listing && listing.root === root && listing.path === path ? listing.entries : null;
-  const words = useMemo(() => query.toLowerCase().split(/\s+/).filter(Boolean), [query]);
-  const shown = useMemo(
-    () =>
-      (here ?? []).filter((e) => {
-        const report = reportAt(join(path, e.name), e);
-        const hay = `${e.name} ${report ? `${report.title} ${report.author ?? ''}` : ''}`.toLowerCase();
-        return words.every((w) => hay.includes(w));
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [here, words, reportOf, path, inReports],
-  );
+  const shown = here ?? [];
   const recent = useMemo(
     () =>
       reports.filter((r) => {
-        if (who && r.author !== who) return false;
         // 지금 보고 있는 것은 읽자마자 목록에서 사라지지 않게 남긴다.
-        if (only === 'unread' && !isUnread(r) && r.file !== file) return false;
-        const hay = `${r.title} ${r.author ?? ''} ${r.request ?? ''} ${r.summary ?? ''} ${r.file}`.toLowerCase();
-        return words.every((w) => hay.includes(w));
+        return !(only === 'unread' && !isUnread(r) && r.file !== file);
       }),
-    [reports, who, words, only, file],
+    [reports, only, file],
   );
   // 새것부터. 날짜·시간은 리포트 머리말의 것을 먼저 쓴다.
   const sorted = useMemo(() => recent.map((r) => ({ r, stamp: stampOf(r) })).sort((a, b) => b.stamp.localeCompare(a.stamp)), [recent]);
@@ -312,11 +294,6 @@ export function Files() {
     if (only === 'unread' && unread.length === 0 && !file) setOnly(null);
   }, [only, unread.length, file]);
   // 세션 고르기 목록: 리포트를 많이 쓴 세션부터.
-  const authors = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const r of reports) if (r.author) count.set(r.author, (count.get(r.author) ?? 0) + 1);
-    return Array.from(count).sort((a, b) => b[1] - a[1]);
-  }, [reports]);
   const total = useMemo(() => (here ?? []).reduce((sum, e) => sum + e.size, 0), [here]);
   // 지금 화면에서 고를 수 있는 것: 뿌리 기준 경로 → 크기.
   const pickable = useMemo(() => {
@@ -562,22 +539,6 @@ export function Files() {
               </button>
             )}
             {inInbox && <b className="fx-here">받은 파일</b>}
-            <div className="fx-search">
-              <TextInput label="찾기" isLabelHidden size="sm" value={query} placeholder={feed ? '제목, 세션, 요청으로 찾기' : '이름으로 찾기'} hasClear onChange={setQuery} width="100%" />
-            </div>
-            {feed && authors.length > 1 && (
-              <label className={`fx-select ${who ? 'on' : ''}`}>
-                <span>세션</span>
-                <select value={who ?? ''} onChange={(event) => setWho(event.target.value || null)} aria-label="쓴 세션으로 거르기">
-                  <option value="">전부</option>
-                  {authors.map(([author, n]) => (
-                    <option key={author} value={author}>
-                      {author} ({n})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             {feed && (unread.length > 0 || only) && (
               <div className="fx-only" role="group" aria-label="골라 보기">
                 {(unread.length > 0 || only === 'unread') && (
@@ -675,7 +636,7 @@ export function Files() {
               {!reportsLoaded ? (
                 <div className="lane-empty fx-wide">불러오는 중</div>
               ) : recent.length === 0 ? (
-                <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 리포트가 없어요. 세션에게 「리포트로 정리해 줘」라고 시켜 보세요.' : only === 'unread' ? '안 읽은 리포트가 없어요.' : '찾는 리포트가 없어요.'}</div>
+                <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 리포트가 없어요. 세션에게 「리포트로 정리해 줘」라고 시켜 보세요.' : '안 읽은 리포트가 없어요.'}</div>
               ) : shape === 'month' ? (
                 <>
                   <div className="fx-cal-head">
@@ -764,7 +725,7 @@ export function Files() {
                 {here === null ? (
                   <div className="lane-empty fx-wide">불러오는 중</div>
                 ) : flatFiles.length === 0 ? (
-                  <div className="lane-empty fx-wide">{here.length === 0 ? '아직 받은 파일이 없어요. 채팅에 파일을 끌어 놓으면 여기 모여요.' : '찾는 이름이 없어요.'}</div>
+                  <div className="lane-empty fx-wide">{'아직 받은 파일이 없어요. 채팅에 파일을 끌어 놓으면 여기 모여요.'}</div>
                 ) : (
                   flatFiles.map((entry, i) => {
                     const day = dayOf(entry);
@@ -793,7 +754,7 @@ export function Files() {
               {here === null ? (
                 <div className="lane-empty fx-wide">불러오는 중</div>
               ) : shown.length === 0 ? (
-                <div className="lane-empty fx-wide">{here.length === 0 ? '빈 폴더예요.' : '찾는 이름이 없어요.'}</div>
+                <div className="lane-empty fx-wide">{'빈 폴더예요.'}</div>
               ) : (
                 shown.map(tile)
               )}
