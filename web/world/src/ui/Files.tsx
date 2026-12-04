@@ -2,7 +2,7 @@
 // 「작업물」 맨 위에는 최근 리포트가 날짜별로, 「받은 파일」 맨 위에는 받은 그림·파일이 날짜별로 나온다.
 // 묶음 머리의 「전부 고르기」 로 그 날(묶음) 것을 한 번에 고른다. 지운 것 폴더는 목록 맨 아래에서 연다.
 // 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 본다.
-// 리포트 카드에는 제목과 날짜·시간만 보이고, 안 읽은 것에는 채운 점이 붙는다.
+// 리포트 카드에는 제목과 날짜·시간만 보이고, 안 읽은 것에는 채운 점이 붙는다. 머리 줄 단추로 달력으로 바꿔 본다.
 // 넓은 화면에서는 목록을 왼쪽에 둔 채 고른 파일을 오른쪽에 보이고, ↑↓ 로 넘겨 본다.
 
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -72,6 +72,17 @@ function whenLabel(report: ReportInfo): string {
   return report.date ?? dayLabel(report.modified_ms);
 }
 
+// 최근 리포트 묶음: 오늘 / 어제 / 이번 주 / 그 전(달별).
+function groupOf(ms: number): string {
+  const day = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(new Date(ms))) / 86_400_000);
+  if (days <= 0) return '오늘';
+  if (days === 1) return '어제';
+  if (days < 7) return '이번 주';
+  const d = new Date(ms);
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+}
+
 // 리포트의 날짜·시간 글(`YYYY-MM-DD HH:MM`, 시간은 없을 수 있다). 머리말 날짜가 그 꼴이 아니면 고친 시각으로.
 function stampOf(report: ReportInfo): string {
   const stamp = whenLabel(report);
@@ -84,22 +95,25 @@ function dayKey(d: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
-// 그 날이 든 주의 일요일(+days 일).
-function weekDay(day: string, days = 0): string {
-  const d = dateOf(day);
-  d.setDate(d.getDate() - d.getDay() + days);
-  return dayKey(d);
-}
 const monthDay = (day: string): string => `${dateOf(day).getMonth() + 1}월 ${dateOf(day).getDate()}일`;
+// 그 달(`YYYY-MM`)의 달력 칸: 일요일부터 한 주씩, 그 달 밖은 null.
+function monthCells(month: string): (string | null)[] {
+  const first = dateOf(`${month}-01`);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const cells: (string | null)[] = Array.from({ length: first.getDay() }, () => null);
+  for (let d = 1; d <= last; d++) cells.push(`${month}-${String(d).padStart(2, '0')}`);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
 
-// 작업물 목록 모양: 날짜순(타임라인) / 주 단위 칸. 보는 사람 브라우저에만 기억한다.
-type Shape = 'days' | 'week';
+// 작업물 목록 모양: 카드 / 달력. 보는 사람 브라우저에만 기억한다.
+type Shape = 'cards' | 'month';
 const SHAPE_KEY = 'nh.files.shape';
 function savedShape(): Shape {
   try {
-    return localStorage.getItem(SHAPE_KEY) === 'week' ? 'week' : 'days';
+    return localStorage.getItem(SHAPE_KEY) === 'month' ? 'month' : 'cards';
   } catch {
-    return 'days';
+    return 'cards';
   }
 }
 
@@ -179,11 +193,12 @@ export function Files() {
   // 넓으면 목록 옆에 고른 파일을 같이 보인다.
   const frame = useRef<HTMLDivElement>(null);
   const [split, setSplit] = useState(false);
-  // 좁으면 주 단위 칸을 요일 줄로 쌓는다.
+  // 좁으면 달력 칸에 제목 대신 개수만 보인다.
   const [narrow, setNarrow] = useState(false);
   const [shape, setShape] = useState<Shape>(savedShape);
-  // 주 단위 칸에서 보는 주(그 주 일요일). null 이면 가장 최근 주.
-  const [week, setWeek] = useState<string | null>(null);
+  // 달력에서 보는 달(`YYYY-MM`)과 고른 날. null 이면 가장 최근 달, 그 달에서 작업물이 있는 가장 최근 날.
+  const [month, setMonth] = useState<string | null>(null);
+  const [dayPick, setDayPick] = useState<string | null>(null);
   useEffect(() => {
     const el = frame.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -280,14 +295,17 @@ export function Files() {
   );
   // 새것부터. 날짜·시간은 리포트 머리말의 것을 먼저 쓴다.
   const sorted = useMemo(() => recent.map((r) => ({ r, stamp: stampOf(r) })).sort((a, b) => b.stamp.localeCompare(a.stamp)), [recent]);
-  // 리포트가 있는 주와 이번 주(새것부터).
-  const weeks = useMemo(() => {
-    const all = new Set(sorted.map((x) => weekDay(x.stamp.slice(0, 10))));
-    all.add(weekDay(dayKey(new Date())));
+  // 리포트가 있는 달과 이번 달(새것부터).
+  const months = useMemo(() => {
+    const all = new Set(sorted.map((x) => x.stamp.slice(0, 7)));
+    all.add(dayKey(new Date()).slice(0, 7));
     return Array.from(all).sort().reverse();
   }, [sorted]);
-  const weekAt = week && weeks.includes(week) ? week : weeks[0];
-  const visible = useMemo(() => (shape === 'week' ? sorted.filter((x) => weekDay(x.stamp.slice(0, 10)) === weekAt) : sorted), [shape, sorted, weekAt]);
+  const monthAt = month && months.includes(month) ? month : months[0];
+  const inMonth = useMemo(() => sorted.filter((x) => x.stamp.slice(0, 7) === monthAt), [sorted, monthAt]);
+  const dayAt = dayPick && dayPick.slice(0, 7) === monthAt ? dayPick : (inMonth[0]?.stamp.slice(0, 10) ?? null);
+  // 지금 목록에 보이는 것: 카드는 전부, 달력은 고른 날 것.
+  const visible = useMemo(() => (shape === 'month' ? inMonth.filter((x) => x.stamp.slice(0, 10) === dayAt).map((x) => x.r) : recent), [shape, inMonth, dayAt, recent]);
   const unread = useMemo(() => reports.filter(isUnread), [reports]);
   // 거를 것이 없어지면 거르기를 푼다(빈 목록에 갇히지 않게).
   useEffect(() => {
@@ -303,7 +321,7 @@ export function Files() {
   // 지금 화면에서 고를 수 있는 것: 뿌리 기준 경로 → 크기.
   const pickable = useMemo(() => {
     const out = new Map<string, number>();
-    if (feed) for (const { r } of visible) out.set(trashTarget(r.file), r.size);
+    if (feed) for (const r of visible) out.set(trashTarget(r.file), r.size);
     else for (const e of shown) if (!(flat && e.dir)) out.set(join(path, e.name), e.size);
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -459,8 +477,8 @@ export function Files() {
       </div>
     );
   };
-  // 작업물 한 줄(타임라인의 줄, 주 단위 칸의 카드): 시간 · 제목.
-  const reportRow = ({ r, stamp }: { r: ReportInfo; stamp: string }) => {
+  // 작업물 카드: 제목과 날짜·시간.
+  const reportCard = (r: ReportInfo) => {
     const target = trashTarget(r.file);
     const on = picking && picked.has(target);
     return (
@@ -474,24 +492,20 @@ export function Files() {
         onClick={() => (picking ? toggle([target]) : setFile(r.file))}
         {...(picking ? {} : dragProps(r))}
       >
-        <span className="report-time">{stamp.slice(11, 16)}</span>
         <span className="report-title">
           {isUnread(r) && <span className="fx-dot" role="img" aria-label="안 읽음" />}
           {r.title}
         </span>
-        {picking && <span className="fx-pick">{on && <Icon name="check" size={13} />}</span>}
+        <span className="report-meta">
+          {picking && <span className="fx-pick">{on && <Icon name="check" size={13} />}</span>}
+          <span>{whenLabel(r)}</span>
+        </span>
       </button>
     );
   };
-  // 날짜별 묶음(새것부터).
-  const days: { day: string; items: typeof visible }[] = [];
-  for (const x of visible) {
-    const day = x.stamp.slice(0, 10);
-    if (days.length > 0 && days[days.length - 1].day === day) days[days.length - 1].items.push(x);
-    else days.push({ day, items: [x] });
-  }
   const today = dayKey(new Date());
-  const weekIndex = weeks.indexOf(weekAt);
+  const monthIndex = months.indexOf(monthAt);
+  const compact = narrow || (split && !!file);
   const pickShape = (next: Shape): void => {
     setShape(next);
     try {
@@ -512,7 +526,7 @@ export function Files() {
 
   // 지금 목록에 보이는 차례대로의 파일(↑↓ 로 넘겨 볼 때 쓴다).
   const order = feed
-    ? visible.map((x) => x.r.file)
+    ? visible.map((r) => r.file)
     : (flat ? flatFiles : shown).flatMap((e) => (!e.dir ? [join(path, e.name)] : e.report ? [`${join(path, e.name)}/index.html`] : []));
   const at = file ? order.indexOf(file) : -1;
   const step = (by: number): void => {
@@ -583,11 +597,11 @@ export function Files() {
               <button
                 type="button"
                 className="fx-action fx-shape"
-                title={shape === 'week' ? '날짜순으로 보기' : '주 단위로 보기'}
-                aria-label={shape === 'week' ? '날짜순으로 보기' : '주 단위로 보기'}
-                onClick={() => pickShape(shape === 'week' ? 'days' : 'week')}
+                title={shape === 'month' ? '카드로 보기' : '달력으로 보기'}
+                aria-label={shape === 'month' ? '카드로 보기' : '달력으로 보기'}
+                onClick={() => pickShape(shape === 'month' ? 'cards' : 'month')}
               >
-                <Icon name={shape === 'week' ? 'rows' : 'columns'} size={14} />
+                <Icon name={shape === 'month' ? 'grid' : 'calendar'} size={14} />
               </button>
             )}
             {canTrash && !picking && pickable.size > 0 && (
@@ -662,56 +676,75 @@ export function Files() {
                 <div className="lane-empty fx-wide">불러오는 중</div>
               ) : recent.length === 0 ? (
                 <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 리포트가 없어요. 세션에게 「리포트로 정리해 줘」라고 시켜 보세요.' : only === 'unread' ? '안 읽은 리포트가 없어요.' : '찾는 리포트가 없어요.'}</div>
-              ) : shape === 'week' ? (
+              ) : shape === 'month' ? (
                 <>
-                  <div className="fx-wk-head">
-                    <button type="button" className="fx-action fx-flip" aria-label="앞 주" title="앞 주" disabled={weekIndex >= weeks.length - 1} onClick={() => setWeek(weeks[weekIndex + 1])}>
+                  <div className="fx-cal-head">
+                    <button type="button" className="fx-action fx-flip" aria-label="앞 달" title="앞 달" disabled={monthIndex >= months.length - 1} onClick={() => (setMonth(months[monthIndex + 1]), setDayPick(null))}>
                       <Icon name="chevron" size={13} />
                     </button>
                     <b>
-                      {monthDay(weekAt)} – {monthDay(weekDay(weekAt, 6))}
+                      {dateOf(`${monthAt}-01`).getFullYear()}년 {dateOf(`${monthAt}-01`).getMonth() + 1}월
                     </b>
-                    <button type="button" className="fx-action" aria-label="다음 주" title="다음 주" disabled={weekIndex <= 0} onClick={() => setWeek(weeks[weekIndex - 1])}>
+                    <button type="button" className="fx-action" aria-label="다음 달" title="다음 달" disabled={monthIndex <= 0} onClick={() => (setMonth(months[monthIndex - 1]), setDayPick(null))}>
                       <Icon name="chevron" size={13} />
                     </button>
                   </div>
-                  <div className={`fx-wk ${narrow || (split && file) ? 'stack' : ''}`}>
-                    {WEEKDAYS.map((name, i) => {
-                      const day = weekDay(weekAt, i);
-                      const items = visible.filter((x) => x.stamp.slice(0, 10) === day);
+                  <div className={`fx-cal ${compact ? 'compact' : ''}`}>
+                    {WEEKDAYS.map((name) => (
+                      <div key={name} className="fx-cal-wd">
+                        {name}
+                      </div>
+                    ))}
+                    {monthCells(monthAt).map((day, i) => {
+                      if (!day) return <div key={`x${i}`} className="fx-cal-cell fx-cal-out" />;
+                      const items = inMonth.filter((x) => x.stamp.slice(0, 10) === day);
                       return (
-                        <div key={day} className={`fx-wk-col ${day === today ? 'fx-now' : ''} ${items.length === 0 ? 'fx-none-day' : ''}`}>
-                          <div className="fx-wk-day">
-                            {name} {dateOf(day).getDate()}
-                          </div>
-                          <div className="fx-wk-items">{items.map(reportRow)}</div>
-                        </div>
+                        <button
+                          key={day}
+                          type="button"
+                          className={`fx-cal-cell ${day === dayAt ? 'on' : ''} ${day === today ? 'fx-now' : ''} ${items.length === 0 ? 'fx-none-day' : ''}`}
+                          disabled={items.length === 0}
+                          aria-pressed={day === dayAt}
+                          aria-label={`${monthDay(day)} ${items.length}개`}
+                          onClick={() => setDayPick(day)}
+                        >
+                          <span className="fx-cal-num">
+                            <b>{dateOf(day).getDate()}</b>
+                            {items.some((x) => isUnread(x.r)) && <span className="fx-dot" role="img" aria-label="안 읽은 것 있음" />}
+                            {items.length > 0 && <i>{items.length}</i>}
+                          </span>
+                          {!compact &&
+                            items.slice(0, 2).map((x) => (
+                              <span key={x.r.file} className="fx-cal-line">
+                                {x.r.title}
+                              </span>
+                            ))}
+                        </button>
                       );
                     })}
                   </div>
+                  {dayAt && (
+                    <div className="fx-feed">
+                      {groupHead(
+                        `${monthDay(dayAt)} ${WEEKDAYS[dateOf(dayAt).getDay()]}요일`,
+                        visible.map((r) => trashTarget(r.file)),
+                      )}
+                      {visible.map(reportCard)}
+                    </div>
+                  )}
                 </>
               ) : (
-                <div className="fx-tl">
-                  {days.map(({ day, items }) => {
-                    const targets = items.map((x) => trashTarget(x.r.file));
-                    const allOn = targets.every((t) => picked.has(t));
-                    return (
-                      <section key={day} className={`fx-tl-day ${day === today ? 'fx-now' : ''}`}>
-                        <div className="fx-tl-when">
-                          <b>{dateOf(day).getDate()}</b>
-                          <span>
-                            {dateOf(day).getMonth() + 1}월 {WEEKDAYS[dateOf(day).getDay()]}
-                          </span>
-                          {canTrash && picking && (
-                            <button type="button" className="fx-day-all" disabled={!connected} aria-label={`${monthDay(day)} ${allOn ? '전부 풀기' : '전부 고르기'}`} onClick={() => toggle(targets)}>
-                              {allOn ? '풀기' : '전부'}
-                            </button>
-                          )}
-                        </div>
-                        <div className="fx-tl-items">{items.map(reportRow)}</div>
-                      </section>
-                    );
-                  })}
+                <div className="fx-feed">
+                  {recent.map((r, i) => (
+                    <Fragment key={r.file}>
+                      {(i === 0 || groupOf(recent[i - 1].modified_ms) !== groupOf(r.modified_ms)) &&
+                        groupHead(
+                          groupOf(r.modified_ms),
+                          recent.filter((x) => groupOf(x.modified_ms) === groupOf(r.modified_ms)).map((x) => trashTarget(x.file)),
+                        )}
+                      {reportCard(r)}
+                    </Fragment>
+                  ))}
                 </div>
               )}
               <div className="fx-foot">
