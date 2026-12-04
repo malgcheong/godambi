@@ -202,9 +202,11 @@ export function Files() {
     setInfo(false);
   }, [file]);
   const kind = file ? kindOf(file) : null;
+  // 열어 둔 리포트가 다시 고쳐지면 본문도 새로 받는다(옛 글을 보고 있지 않게).
+  const openRev = file && root === 'reports' ? (reports.find((r) => r.file === file)?.modified_ms ?? 0) : 0;
   useEffect(() => {
     if (file && connected && (kind === 'markdown' || kind === 'text')) bridge.send({ type: 'get_file', root, path: file });
-  }, [file, kind, root, connected]);
+  }, [file, kind, root, connected, openRev]);
   // 파일을 보는 중에 Esc 를 누르면 폴더로.
   useEffect(() => {
     if (!file) return;
@@ -324,11 +326,13 @@ export function Files() {
 
   const current = file ? ((here ?? []).find((e) => join(path, e.name) === file) ?? null) : null;
   const report = file && inReports ? (reportOf.get(file) ?? null) : null;
-  // 리포트를 열면 읽은 것으로 적는다(파일마다 한 번. 「안 읽음으로」 돌려놓은 것을 다시 읽음으로 바꾸지 않게).
+  // 리포트를 열면 읽은 것으로 적는다(고쳐진 판마다 한 번. 「안 읽음으로」 돌려놓은 것을 다시 읽음으로 바꾸지 않게).
+  // 열어 둔 채 리포트가 고쳐지면 새 본문을 보게 되므로 다시 읽은 것으로 적는다.
   const markedRead = useRef<string | null>(null);
   useEffect(() => {
-    if (!report || !connected || markedRead.current === report.file) return;
-    markedRead.current = report.file;
+    const seen = report ? `${report.file}:${report.modified_ms}` : null;
+    if (!report || !connected || markedRead.current === seen) return;
+    markedRead.current = seen;
     if (isUnread(report)) bridge.send({ type: 'mark_reports', files: [report.file], read: true });
   }, [report, connected]);
   useEffect(() => {
@@ -805,7 +809,7 @@ export function Files() {
             <div className="report-path" title={fullPath}>{`${rootInfo?.name ?? root}/${file}`}</div>
           </div>
           {kind === 'html' ? (
-            <iframe key={file} className="report-frame" title={title} src={fileUrl(root, file)} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" />
+            <iframe key={`${file}:${openRev}`} className="report-frame" title={title} src={openRev ? `${fileUrl(root, file)}?v=${openRev}` : fileUrl(root, file)} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" />
           ) : kind === 'image' ? (
             <div className="fx-stage">
               <img src={fileUrl(root, file)} alt={name} />
