@@ -272,7 +272,9 @@ body { font-family: var(--font-body); }
 /* 일하는 동안 보내 줄 선 말: 흐리게, 아래에 기다린다는 말. */
 .row.mine.queued { content-visibility: visible; flex-direction: column; align-items: flex-end; gap: 4px; }
 .row.mine.queued .bubble-mine { opacity: 0.55; }
-.queued-note { font-size: var(--t-xs); color: var(--dim); }
+.queued-note { display: flex; align-items: center; gap: 8px; font-size: var(--t-xs); color: var(--dim); }
+.queued-cancel { padding: 2px 9px; border: 1px dashed var(--line); border-radius: var(--r-pill, 999px); background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.queued-cancel:hover { background: var(--card); }
 .bubble-mine {
   max-width: 84%;
   padding: 9px 14px;

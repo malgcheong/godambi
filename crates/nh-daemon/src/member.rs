@@ -180,6 +180,8 @@ pub enum Cmd {
     /// 사용자가 보낸 말. `new_task` 가 거짓이면 바로 전에 시킨 업무에 이어 붙인다.
     Send { text: String, new_task: bool },
     Interrupt,
+    /// 줄 선 말 하나를 시작하기 전에 거둔다.
+    CancelQueued { text: String },
     Resolve { request_id: String, decision: PermissionDecision },
     History { conn_id: u64, limit: u32 },
     /// `None` 은 기본 모델.
@@ -289,6 +291,14 @@ impl Job {
     fn plain(prompt: String) -> Self {
         Self { prompt, task: None, internal: false, follow: None, shown: Vec::new() }
     }
+}
+
+/// 줄에서 사용자가 보낸 말 `text` 로 기다리는 일을 빼낸다. 같은 말이 여럿이면 가장 나중 것.
+fn take_queued(queue: &mut VecDeque<Job>, text: &str) -> Option<Job> {
+    let at = queue.iter().rposition(|job| {
+        !job.internal && job.shown.iter().any(|item| matches!(item, ChatItemKind::UserText { text: t } if t == text))
+    })?;
+    queue.remove(at)
 }
 
 /// 세션을 갈아 끼우기 전에 옛 세션에 보내는 글.
@@ -579,6 +589,26 @@ impl Actor {
                         tracing::warn!(member = %self.member.id, "중단 요청 실패: {e:#}");
                     }
                 }
+            }
+            Cmd::CancelQueued { text } => {
+                // 이미 시작한 말이면 줄에 없다. 그때는 그대로 둔다.
+                let Some(job) = take_queued(&mut self.queue, &text) else { return };
+                if let Some(at) = self.member.queued.iter().rposition(|q| *q == text) {
+                    self.member.queued.remove(at);
+                }
+                // 시작도 안 한 일이라 업무 기록도 거둔다(끝난 것으로 닫은 뒤 지운 것으로 표시).
+                if let Some(task_id) = job.task {
+                    let store = &self.shared.store;
+                    match store.finish_task(task_id, "failed", "시작하기 전에 취소했어요.").and_then(|_| store.delete_task(task_id)) {
+                        Ok(ids) => self.publish(ServerMsg::TasksRemoved { ids }),
+                        Err(e) => tracing::warn!(member = %self.member.id, task_id, "취소한 업무 기록 실패: {e:#}"),
+                    }
+                }
+                // 인계서를 쓰는 중에 기다리던 말이 다 없어졌으면 다시 한가해 보이게 한다.
+                if self.in_internal_turn() && self.queue.is_empty() && self.member.status == MemberStatus::Thinking {
+                    self.set_status(MemberStatus::Idle);
+                }
+                self.sync_member();
             }
             Cmd::Resolve { request_id, decision } => self.resolve(request_id, decision).await,
             Cmd::SetModel(model) => {
@@ -1398,6 +1428,20 @@ fn model_change_notice(old_engine: nh_proto::Engine, old_model: Option<&str>, ne
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 줄_선_말은_같은_글의_마지막_것만_거둔다() {
+        let said = |text: &str| Job { shown: vec![ChatItemKind::UserText { text: text.into() }], ..Job::plain(text.into()) };
+        let mut queue: VecDeque<Job> = VecDeque::from([said("가"), said("나"), said("가")]);
+        queue.push_back(Job { internal: true, ..said("나") });
+        assert!(take_queued(&mut queue, "없는 말").is_none());
+        assert_eq!(take_queued(&mut queue, "가").unwrap().prompt, "가");
+        let left: Vec<&str> = queue.iter().map(|j| j.prompt.as_str()).collect();
+        assert_eq!(left, ["가", "나", "나"]);
+        // 안 보이는 일(인계서)은 거두지 않는다.
+        assert!(!take_queued(&mut queue, "나").unwrap().internal);
+        assert!(take_queued(&mut queue, "나").is_none());
+    }
 
     #[test]
     fn 이어받기_실패는_실패한_결과로_알아본다() {

@@ -967,6 +967,8 @@ pub enum ClientMsg {
     },
     /// 진행 중인 턴을 끊는다.
     Interrupt { member_id: MemberId },
+    /// 일하는 동안 보내 줄을 선 말([`Member::queued`]) 하나를 시작하기 전에 거둔다. 이미 시작했으면 아무 일도 없다.
+    CancelQueued { member_id: MemberId, text: String },
     /// 구성원의 모델을 바꾼다. `None` 이면 Claude Code 의 기본 모델로 돌린다.
     /// 다음 턴부터 적용되고 대화는 그대로 이어진다. 결과는 [`ServerMsg::MemberUpdated`] 로 온다.
     SetModel { member_id: MemberId, model: Option<String> },

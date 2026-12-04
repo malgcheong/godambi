@@ -328,7 +328,7 @@ function StreamTail({ memberId, onGrow }: { memberId: string; onGrow: () => void
 }
 
 // 일하는 동안 보낸 말. 대화 기록에는 그 말을 시작할 때 들어가 그 답 바로 위에 놓인다. 그때까지는 맨 아래에 따로 보인다.
-function QueuedTail({ texts, onGrow }: { texts: string[]; onGrow: () => void }) {
+function QueuedTail({ texts, onGrow, onCancel }: { texts: string[]; onGrow: () => void; onCancel?: (text: string) => void }) {
   useLayoutEffect(onGrow, [texts.length, onGrow]);
   if (texts.length === 0) return null;
   return (
@@ -336,7 +336,14 @@ function QueuedTail({ texts, onGrow }: { texts: string[]; onGrow: () => void }) 
       {texts.map((text, i) => (
         <div className="row mine queued" key={`${i}:${text}`}>
           <SentMessage text={text} renderText={withLinks} />
-          <span className="queued-note">{i === 0 ? '지금 일이 끝나면 이어서 해요' : `${i + 1}번째로 기다려요`}</span>
+          <span className="queued-note">
+            {i === 0 ? '지금 일이 끝나면 이어서 해요' : `${i + 1}번째로 기다려요`}
+            {onCancel && (
+              <button type="button" className="queued-cancel" title="시작하기 전에 거둬요" onClick={() => onCancel(text)}>
+                취소
+              </button>
+            )}
+          </span>
         </div>
       ))}
     </>
@@ -657,7 +664,7 @@ export function ChatPanel({
           })()
         )}
         <StreamTail memberId={member.id} onGrow={follow} />
-        <QueuedTail texts={member.queued ?? []} onGrow={follow} />
+        <QueuedTail texts={member.queued ?? []} onGrow={follow} onCancel={(text) => bridge.send({ type: 'cancel_queued', member_id: member.id, text })} />
         </div>
       </div>
       {away && (
