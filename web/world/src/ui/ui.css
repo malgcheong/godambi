@@ -2691,7 +2691,7 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-select select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
 .fx-select.on { border-color: var(--ink); color: var(--ink); }
 .fx-crumbs { padding-top: 0; }
-/* 리포트 한눈에 보기: 결론 앞부분, 안 읽은 것의 채운 점, 정할 것 도장 */
+/* 리포트 한눈에 보기: 안 읽은 것의 채운 점 */
 .fx-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent-ink, var(--ink)); vertical-align: 0.08em; }
 .fx-dot.hollow { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
 .filter-chip.on .fx-dot { background: currentColor; }
@@ -2702,14 +2702,7 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-only .filter-chip.on { color: var(--panel); }
 .fx-only .fx-day-all { font-size: var(--t-xs); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.report-decide { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; padding: 8px 12px; border: 1px dashed var(--ink); border-radius: var(--r-card, 10px); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--ink); font-size: var(--t-sm); line-height: 1.5; }
-.report-decide .report-label { color: var(--ink); }
-.report-decide-text { flex: 1 1 200px; min-width: 0; font-weight: 600; }
-.report-decide .fx-day-all { font-size: var(--t-xs); background: var(--panel); border-style: solid; border-color: var(--ink); }
-.report-decide.done { border-color: var(--line); background: transparent; color: var(--dim); }
-.report-decide.done .report-label, .report-decide.done .report-decide-text { color: var(--dim); font-weight: 500; }
 .ui.phone .fx-action > .fx-dot { display: inline-block; width: 10px; height: 10px; margin: 3px; }
-.ui.phone .report-head > .report-decide { grid-column: 1 / -1; margin-inline: 8px 0; }
 .fx-tile.current { border-color: var(--ink); }
 /* 넓은 화면: 목록은 왼쪽, 고른 파일은 오른쪽 */
 .fx.fx-split { flex-direction: row; }
