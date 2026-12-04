@@ -2061,6 +2061,9 @@ body.resizing-panel, body.resizing-panel * { cursor: ew-resize !important; user-
 /* 위쪽 줄의 서버 고르기: 보이는 것은 이름 칸이고, 그 위에 투명한 고르기 상자를 덮어 휴대폰에서도 기본 목록이 뜬다. */
 .server-switch { position: relative; align-items: center; gap: 6px; cursor: pointer; }
 .server-switch-name { font-weight: 700; color: var(--ink); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 휴대폰: 탭·PC 고르기·종이 한 줄에 들어가게 이름을 짧게 자른다. */
+.ui.phone .server-switch-name { max-width: 5em; }
+.ui.phone .server-switch { gap: 4px; padding-inline: 8px; }
 .server-switch select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .onb-action.ghost { background: none; color: inherit; border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 

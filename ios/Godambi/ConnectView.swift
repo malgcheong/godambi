@@ -1,10 +1,13 @@
 // 처음 화면: 맥과 잇거나(QR·주소), 맥 없이 둘러본다.
+// 이미 붙어 있는 채로 PC 를 더할 때도 이 화면을 위에 띄운다(canClose: 닫기 단추가 생긴다).
 
 import AVFoundation
 import SwiftUI
 
 struct ConnectView: View {
   @EnvironmentObject private var model: AppModel
+  /// 다른 화면 위에 띄운 것인가(닫으면 하던 화면으로 돌아간다).
+  var canClose = false
   @State private var scanning = false
   @State private var typing = false
   @State private var address = ""
@@ -69,6 +72,19 @@ struct ConnectView: View {
         }
         .padding(.horizontal, 28)
         .padding(.bottom, 24)
+      }
+    }
+    .overlay(alignment: .topTrailing) {
+      if canClose {
+        Button {
+          model.adding = false
+        } label: {
+          Image(systemName: "xmark").font(.headline.weight(.bold)).foregroundStyle(ink).padding(12)
+            .background(.white.opacity(0.6), in: Circle())
+        }
+        .accessibilityLabel("닫기")
+        .padding(.trailing, 20)
+        .padding(.top, 8)
       }
     }
     .sheet(isPresented: $scanning) {

@@ -113,17 +113,33 @@ enum PermissionAnswer {
       msg["message"] = "사용자가 거절했습니다"
     }
     var failure: String?
-    if let server = AppModel.savedServer() {
-      do {
-        // 이미 답이 났거나 데몬이 따로 답하지 않아도, 보내기만 됐으면 된 것으로 본다.
-        _ = try await DaemonSocket.exchange(
-          server: server, message: msg, timeout: 4, acceptTimeout: true,
-          until: { $0["type"] as? String == "permission_resolved" && $0["request_id"] as? String == requestId })
-      } catch {
-        failure = error.localizedDescription
-      }
-    } else {
+    // 알림에는 어느 맥이 보냈는지 실려 있지 않다. 기억한 맥 모두에 보낸다(요청 번호를 모르는 맥은 그냥 넘긴다).
+    let servers = AppModel.savedServers()
+    if servers.isEmpty {
       failure = "이 앱이 이어진 맥이 없어요"
+    } else {
+      let text = try? JSONSerialization.data(withJSONObject: msg)
+      let problems = await withTaskGroup(of: String?.self) { group -> [String] in
+        for server in servers {
+          group.addTask {
+            guard let text, let again = try? JSONSerialization.jsonObject(with: text) as? [String: Any] else { return "보낼 말을 만들지 못했어요" }
+            do {
+              // 이미 답이 났거나 데몬이 따로 답하지 않아도, 보내기만 됐으면 된 것으로 본다.
+              _ = try await DaemonSocket.exchange(
+                server: server, message: again, timeout: 4, acceptTimeout: true,
+                until: { $0["type"] as? String == "permission_resolved" && $0["request_id"] as? String == requestId })
+              return nil
+            } catch {
+              return error.localizedDescription
+            }
+          }
+        }
+        var out: [String] = []
+        for await problem in group { if let problem { out.append(problem) } }
+        return out
+      }
+      // 한 대에라도 보냈으면 된 것으로 본다.
+      if problems.count == servers.count { failure = problems.first }
     }
     guard let failure else { return }
     NSLog("고담비 승인 답 실패: %@", failure)
@@ -147,7 +163,7 @@ final class PushRegistrar {
 
   // v2: App Attest 로 받은 표. 옛(v1, 확인 없이 받은) 표는 쓰지 않고 새로 받아 맥에 다시 등록한다.
   private static func ticketKey(_ token: String) -> String { "push.ticket.v2.\(PushConfig.apnsEnv).\(token)" }
-  private static let registeredKey = "push.registered.v2"
+  private static let registeredKey = "push.registered.v3"
 
   /// 맥과 이었을 때 부른다. 알림 허락을 받고 토큰을 청한다(토큰은 AppDelegate 로 온다).
   func start(server: URL) async {
@@ -161,8 +177,10 @@ final class PushRegistrar {
 
   func gotToken(_ token: String) async {
     guard let server, let relay = PushConfig.relay, !busy else { return }
+    // 맥마다 따로 적어 둔다(여러 맥을 오가도 한 번씩만 등록한다).
     let mark = "\(server.absoluteString)|\(PushConfig.apnsEnv)|\(token)"
-    if UserDefaults.standard.string(forKey: Self.registeredKey) == mark { return }
+    var marks = UserDefaults.standard.stringArray(forKey: Self.registeredKey) ?? []
+    if marks.contains(mark) { return }
     busy = true
     defer { busy = false }
     do {
@@ -171,7 +189,9 @@ final class PushRegistrar {
       _ = try await DaemonSocket.exchange(server: server, message: msg, timeout: 10, acceptTimeout: false) {
         $0["type"] as? String == "push_registered"
       }
-      UserDefaults.standard.set(mark, forKey: Self.registeredKey)
+      marks.removeAll { $0.hasPrefix("\(server.absoluteString)|") }
+      marks.append(mark)
+      UserDefaults.standard.set(marks, forKey: Self.registeredKey)
     } catch {
       NSLog("고담비 알림 등록 실패: %@", error.localizedDescription)
     }

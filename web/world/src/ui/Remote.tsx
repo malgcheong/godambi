@@ -44,8 +44,26 @@ export function remoteStage(info: RemoteInfo | null): { stage: 0 | 1 | 2 | 3 | 4
   return { stage: 4, tone: 'ok', label: '켜짐' };
 }
 
-// 아이폰 앱 안의 화면인가(앱이 화면 파일을 godambi://app 으로 내준다). 앱 안에서는 서버 목록·옮겨 가기·짝짓기 QR 을 감춘다.
+// 아이폰 앱 안의 화면인가(앱이 화면 파일을 godambi://app 으로 내준다). 앱 안에서는 설정의 서버 목록·짝짓기 QR 을 감추고,
+// 위쪽 줄의 서버 고르기는 앱이 기억한 맥 목록으로 그린다(AppServerSwitch).
 export const IN_APP = location.protocol === 'godambi:';
+
+// 앱이 페이지가 뜰 때 넘기는 것(ios/Godambi/WorldScreen.swift appInfo): 둘러보기인지, 지금 붙은 맥, 기억한 맥 목록.
+interface AppInfo {
+  demo: boolean;
+  current?: string;
+  servers: Server[];
+}
+type AppWindow = {
+  __godambiApp?: AppInfo | null;
+  webkit?: { messageHandlers?: { godambi?: { postMessage: (msg: unknown) => void } } };
+};
+const APP: AppInfo | null = IN_APP ? ((window as unknown as AppWindow).__godambiApp ?? null) : null;
+
+// 앱에 시킨다: switch(옮기기)·add(PC 더하기)·forget(빼기)·exit_demo(둘러보기 끝내기).
+function tellApp(type: 'switch' | 'add' | 'forget' | 'exit_demo', url?: string): void {
+  (window as unknown as AppWindow).webkit?.messageHandlers?.godambi?.postMessage(url ? { type, url } : { type });
+}
 
 // 아이폰 앱 짝짓기 링크. 기본 카메라로 찍어도 고담비 앱이 열린다(ios/Godambi/Pairing.swift).
 export function pairLink(url: string): string {
@@ -495,6 +513,7 @@ export function ServerSwitch() {
   }, [connected, remote, list.length]);
   const current = list.find((s) => isCurrent(s, remote) && s.url === location.origin);
   const others = list.filter((s) => !isCurrent(s, remote));
+  if (APP) return <AppServerSwitch app={APP} />;
   if (IN_APP || others.length === 0) return null;
   return (
     <label className="usage server-switch" title="다른 컴퓨터의 고담비로 옮겨 가요">
@@ -515,6 +534,54 @@ export function ServerSwitch() {
             {s.name}
           </option>
         ))}
+      </select>
+    </label>
+  );
+}
+
+// 아이폰 앱 안의 PC 고르기: 지금 붙은 맥 이름을 누르면 기억한 맥으로 옮기고, PC 를 더하거나 빼고, 새로 고친다.
+// 맥이 한 대뿐이어도 늘 보인다(새로 고침과 PC 더하기가 여기에만 있다).
+function AppServerSwitch({ app }: { app: AppInfo }) {
+  const here = app.servers.find((s) => s.url === app.current);
+  const others = app.servers.filter((s) => s.url !== app.current);
+  const pick = (value: string): void => {
+    if (value === 'add') tellApp('add');
+    else if (value === 'reload') location.reload();
+    else if (value === 'exit') tellApp('exit_demo');
+    else if (value === 'forget') {
+      if (app.current && window.confirm(`${here?.name ?? '이 PC'}를 목록에서 뺄까요? 다시 쓰려면 QR 을 새로 찍어야 해요.`)) tellApp('forget', app.current);
+    } else if (value.startsWith('go:')) tellApp('switch', value.slice(3));
+  };
+  return (
+    <label className="usage server-switch" title="다른 PC 의 고담비로 옮겨 가요">
+      <span className="server-switch-name">{app.demo ? '둘러보기' : (here?.name ?? 'PC')}</span>
+      <span aria-hidden="true">▾</span>
+      <select
+        aria-label="PC 고르기"
+        value=""
+        onChange={(e) => {
+          const value = e.target.value;
+          e.target.value = '';
+          pick(value);
+        }}
+      >
+        <option value="" disabled>
+          {app.demo ? '둘러보기 · PC 없이 보는 예시' : `지금: ${here?.name ?? 'PC'}`}
+        </option>
+        {others.length > 0 && (
+          <optgroup label={app.demo ? '내 PC 로 가기' : '옮겨 갈 PC'}>
+            {others.map((s) => (
+              <option key={s.url} value={`go:${s.url}`}>
+                {s.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup label="관리">
+          <option value="add">＋ PC 추가</option>
+          <option value="reload">새로 고침</option>
+          {app.demo ? <option value="exit">둘러보기 끝내기</option> : <option value="forget">이 PC 빼기</option>}
+        </optgroup>
       </select>
     </label>
   );
