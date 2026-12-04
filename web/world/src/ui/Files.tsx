@@ -119,20 +119,11 @@ function inboxTime(file: string): string | null {
 // 목록 옆에 미리보기를 같이 띄우는 폭(파일 화면 칸의 너비).
 const SPLIT_MIN = 980;
 
-const LAST_ROOT = 'godambi-files-root';
 // 지운 것을 모아 두는 폴더(뿌리 바로 아래). 이 안에서는 고르거나 지우지 않는다.
 const TRASH = '_지운것';
 // 화면에서 지울 수 있는 뿌리.
 const TRASHABLE = ['reports', 'inbox'];
 
-function savedRoot(): string {
-  try {
-    const saved = window.localStorage.getItem(LAST_ROOT) ?? 'reports';
-    return TRASHABLE.includes(saved) ? saved : 'reports';
-  } catch {
-    return 'reports';
-  }
-}
 
 export function Files() {
   const connected = useStore((s) => s.connected);
@@ -145,7 +136,7 @@ export function Files() {
   const wanted = useStore((s) => s.openReport);
   const tasks = useStore((s) => s.tasks);
   const members = useStore((s) => s.members);
-  const [root, setRoot] = useState(() => (wanted ? 'reports' : savedRoot()));
+  const [root, setRoot] = useState('reports');
   const [path, setPath] = useState('');
   // 고른 파일(뿌리 기준 경로). 없으면 폴더를 보는 중이다.
   const [file, setFile] = useState<string | null>(wanted?.file ?? null);
@@ -298,9 +289,8 @@ export function Files() {
   };
   const rootInfo = roots.find((r) => r.key === root);
   const crumbs = path ? path.split('/') : [];
-  // 탭: 작업물·받은 파일만(기억·매뉴얼은 노트 화면에서 본다).
-  const tabs = roots.filter((r) => TRASHABLE.includes(r.key));
-  const tabCount = (key: string): number | null => (key === 'reports' ? (reportsLoaded ? reports.length : null) : (roots.find((r) => r.key === key)?.count ?? null));
+  // 받은 파일은 탭 대신 작업물 목록 맨 아래의 작은 링크로 들어간다.
+  const inboxCount = roots.find((r) => r.key === 'inbox')?.count ?? null;
   const atTop = path === '';
   // 받은 파일을 붙인 세션 이름: 그 세션이 아직 있으면 지금 이름으로.
   const fromOf = (entry: FileEntry | null): string | null => (entry ? ((entry.from_id ? members.find((m) => m.id === entry.from_id)?.name : undefined) ?? entry.from ?? null) : null);
@@ -310,11 +300,6 @@ export function Files() {
     setRoot(nextRoot);
     setPath(nextPath);
     setFile(null);
-    try {
-      window.localStorage.setItem(LAST_ROOT, nextRoot);
-    } catch {
-      // 저장이 막혀 있으면 다음에 작업물부터 연다.
-    }
   };
   const open = (entry: FileEntry): void => {
     const target = join(path, entry.name);
@@ -407,8 +392,11 @@ export function Files() {
   };
   // 받은 파일을 펼친 격자: 지운 것 폴더는 따로, 파일은 날짜 폴더별로 묶는다.
   // 경로가 `<날짜>/<시각>_<이름>` 이라 이름 역순이 새 것부터다(파일을 옮겨 와 고친 시각이 바뀌어도 맞다).
-  const flatFiles = flat ? shown.filter((e) => !e.dir).sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)) : [];
-  const dayOf = (entry: FileEntry): string => (entry.name.includes('/') ? entry.name.split('/')[0] : '날짜 없음');
+  // 사진(대부분 화면 캡처)이 아닌 파일은 다시 찾을 일이 있어 맨 위에 따로 모은다.
+  const isPhoto = (entry: FileEntry): boolean => kindOf(entry.name) === 'image';
+  const newestFirst = flat ? shown.filter((e) => !e.dir).sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)) : [];
+  const flatFiles = [...newestFirst.filter((e) => !isPhoto(e)), ...newestFirst.filter(isPhoto)];
+  const dayOf = (entry: FileEntry): string => (!isPhoto(entry) ? '사진이 아닌 파일' : entry.name.includes('/') ? entry.name.split('/')[0] : '날짜 없음');
 
   // 날짜(묶음) 머리: 이름 · 개수 · 그 묶음을 한 번에 고르는 단추. 누르면 고르기가 켜진다.
   const groupHead = (label: string, targets: string[]) => {
@@ -417,7 +405,7 @@ export function Files() {
       <div className="report-group fx-wide fx-day">
         <span>{label}</span>
         <span className="fx-day-count">{targets.length}개</span>
-        {canTrash && (
+        {canTrash && picking && (
           <button
             type="button"
             className="fx-day-all"
@@ -475,21 +463,13 @@ export function Files() {
   const listPane = (
         <>
           <div className="fx-top">
-            <div className="fx-roots" role="tablist" aria-label="작업물과 받은 파일">
-              {tabs.map((r) => (
-                <button key={r.key} type="button" role="tab" aria-selected={r.key === root} className={`filter-chip ${r.key === root ? 'on' : ''}`} title={r.dir} onClick={() => go(r.key, '')}>
-                  {r.name}
-                  {tabCount(r.key) !== null && <span className="fx-tab-count">{tabCount(r.key)}</span>}
-                  {r.key === 'reports' && unread.length > 0 && (
-                    <span className="fx-tab-new" title={`안 읽은 리포트 ${unread.length}개`}>
-                      <span className="fx-dot" aria-hidden="true" />
-                      {unread.length}
-                      <span className="sr-only">개 안 읽음</span>
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+            {inInbox && (
+              <button type="button" className="fx-action fx-home" title="작업물로 돌아가기" onClick={() => go('reports', '')}>
+                <Icon name="back" size={14} />
+                <span>작업물</span>
+              </button>
+            )}
+            {inInbox && <b className="fx-here">받은 파일</b>}
             <div className="fx-search">
               <TextInput label="찾기" isLabelHidden size="sm" value={query} placeholder={feed ? '제목, 세션, 요청으로 찾기' : '이름으로 찾기'} hasClear onChange={setQuery} width="100%" />
             </div>
@@ -631,7 +611,16 @@ export function Files() {
                   ))
                 )}
               </div>
-              {trashLink}
+              <div className="fx-foot">
+                {!picking && roots.some((r) => r.key === 'inbox') && (
+                  <button type="button" className="fx-trash-link" title="채팅에 붙여 보낸 사진과 파일" onClick={() => go('inbox', '')}>
+                    <Icon name="clip" size={14} />
+                    <span>받은 파일</span>
+                    {inboxCount !== null && <span className="fx-folder-count">{inboxCount}</span>}
+                  </button>
+                )}
+                {trashLink}
+              </div>
             </div>
           ) : flat ? (
             <div className="fx-scroll">
@@ -706,16 +695,6 @@ export function Files() {
                 </div>
               ) : (
                 <div className="fx-actions">
-                  {split && at >= 0 && order.length > 1 && (
-                    <>
-                      <button type="button" className="fx-action fx-step" title="이전 파일(↑)" aria-label="이전 파일" disabled={at === 0} onClick={() => step(-1)}>
-                        <span>이전</span>
-                      </button>
-                      <button type="button" className="fx-action fx-step" title="다음 파일(↓)" aria-label="다음 파일" disabled={at === order.length - 1} onClick={() => step(1)}>
-                        <span>다음</span>
-                      </button>
-                    </>
-                  )}
                   {report && report.read !== undefined && (
                     <button
                       type="button"
@@ -735,7 +714,7 @@ export function Files() {
                       <span>대화</span>
                     </button>
                   )}
-                  {viaFolder && (
+                  {viaFolder && !onDaemonPc && (
                     <button type="button" className="fx-action" title="폴더 안 보기" aria-label="폴더 안 보기" onClick={() => go(root, file.split('/').slice(0, -1).join('/'))}>
                       <Icon name="folder" size={15} />
                       <span>폴더 안 보기</span>
