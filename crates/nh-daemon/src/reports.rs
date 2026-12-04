@@ -62,6 +62,15 @@ description: 리포트·보고서·정리 문서를 써 달라고 했을 때 쓰
 - 사용자가 \"리포트\", \"보고서\", \"정리해서 남겨\" 처럼 파일로 남는 결과를 원할 때\n\
 - 조사·비교·검수처럼 결과가 길어서 대화 답 하나로 끝내기 어려울 때\n\
 \n\
+## 절차\n\
+\n\
+1. 형식 고르기: 글이 중심이면 `.md`, 표·그림·도표·비교가 많으면 `.html` 로 쓴다.\n\
+2. 자리 잡기: 아래 「어디에」 대로 달 폴더와 파일 이름을 정한다. 그림·자료 파일이 여럿인 `.html` 은 `<YYYYMMDD-HHMM>_<제목>/index.html` 폴더로 만든다.\n\
+3. 머리말 쓰기: 제목, 작성, 날짜, 요청(받은 요청 한 줄), 상태(완료·일부·막힘)를 적는다. `.html` 은 `<title>` 과 `<meta name=\"nh-author\">`, `<meta name=\"nh-request\">`, `<meta name=\"nh-status\">`, `<meta name=\"nh-summary\">`(결론 한두 문장), 정할 것이 있으면 `<meta name=\"nh-decide\">`(정할 것 한 줄)로 적는다.\n\
+4. 본문 쓰기: 아래 「양식」 의 순서대로 결론부터 쓴다. 확인한 것에는 근거를 붙이고 추정은 따로 적는다.\n\
+5. 다시 읽기: 비밀값이 없는지, 결론이 세 줄 안인지, 정할 것에 추천이 하나 있는지 본다. `.html` 은 좁은 폭에서도 열리는지 본다.\n\
+6. 알리기: 대화 답에는 결론 세 줄과 파일 경로만 적는다.\n\
+\n\
 ## 어디에\n\
 \n\
 - 폴더: `{dir}/<연-월>/` (예: `{dir}/2026-11/`). 없으면 만든다.\n\
@@ -73,6 +82,7 @@ description: 리포트·보고서·정리 문서를 써 달라고 했을 때 쓰
 \n\
 머리말과 일곱 칸을 이 순서 그대로 쓴다. 쓸 것이 없는 칸은 \"없음\" 이라고 적는다.\n\
 `상태` 는 `완료`, `일부`, `막힘` 가운데 하나다. `요청` 은 받은 요청을 한 줄로 그대로 옮긴다.\n\
+「결론」 의 앞부분과 「정할 것」 의 첫 줄은 파일 화면 목록에 그대로 보인다. 정할 것이 없으면 \"없음\" 이라고 적는다.\n\
 \n\
 ```markdown\n{TEMPLATE}```\n\
 \n\
@@ -94,6 +104,11 @@ pub fn ensure(dir: &Path) -> std::io::Result<()> {
 pub fn list(dir: &Path) -> Vec<ReportInfo> {
     let mut found = Vec::new();
     collect(dir, dir, 0, &mut found);
+    let seen = load_seen(dir);
+    for report in &mut found {
+        report.read = seen.is_read(&report.file, report.modified_ms);
+        report.decided = seen.is_decided(&report.file, report.modified_ms);
+    }
     found.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| b.file.cmp(&a.file)));
     found.truncate(MAX_REPORTS);
     found
@@ -140,6 +155,7 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
         let fields = if kind == Kind::Html { html_fields(&head) } else { front_matter(&head) };
         let field = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).filter(|v| !v.is_empty());
         let heading = if kind == Kind::Html { None } else { first_heading(&head) };
+        let (summary, decide) = glance(&path, kind, modified_ms, meta.len());
         out.push(ReportInfo {
             title: field("제목").or(heading).or_else(|| named.as_ref().map(|n| n.2.clone())).unwrap_or(stem),
             author: field("작성").or_else(|| named.as_ref().map(|n| n.1.clone())),
@@ -149,8 +165,288 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
             modified_ms,
             size: meta.len(),
             file,
+            summary,
+            decide,
+            read: false,
+            decided: false,
         });
     }
+}
+
+/// 목록에서 한눈에 볼 것(결론 앞부분, 정할 것 첫 줄)을 읽을 때 보는 앞부분의 크기.
+const GLANCE_BYTES: usize = 256 * 1024;
+/// 결론은 이만큼만 싣는다(화면은 두 줄로 자른다).
+const SUMMARY_CHARS: usize = 200;
+const DECIDE_CHARS: usize = 140;
+
+type Glance = (Option<String>, Option<String>);
+
+/// 리포트의 (결론 앞부분, 정할 것 첫 줄). 파일이 그대로면(고친 시각·크기) 전에 읽은 것을 쓴다.
+fn glance(path: &Path, kind: Kind, modified_ms: i64, size: u64) -> Glance {
+    static CACHE: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, (i64, u64, Glance)>>> = std::sync::Mutex::new(None);
+    if let Ok(guard) = CACHE.lock()
+        && let Some((m, s, found)) = guard.as_ref().and_then(|cache| cache.get(path))
+        && (*m, *s) == (modified_ms, size)
+    {
+        return found.clone();
+    }
+    let text = read_head(path, GLANCE_BYTES);
+    let found = if kind == Kind::Html { html_glance(&text) } else { markdown_glance(&text) };
+    if let Ok(mut guard) = CACHE.lock() {
+        guard.get_or_insert_with(Default::default).insert(path.to_path_buf(), (modified_ms, size, found.clone()));
+    }
+    found
+}
+
+fn is_summary_heading(heading: &str) -> bool {
+    heading.contains("결론")
+}
+
+fn is_decide_heading(heading: &str) -> bool {
+    ["정할 것", "정할것", "결정할 것", "정해야 할 것"].iter().any(|word| heading.contains(word))
+}
+
+/// 줄 여럿을 (결론 앞부분, 정할 것 첫 줄) 꼴로 줄인다.
+fn summary_of(lines: &[String]) -> Option<String> {
+    let mut out = String::new();
+    for line in lines {
+        if out.chars().count() >= SUMMARY_CHARS {
+            break;
+        }
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(line);
+    }
+    Some(clip(&out, SUMMARY_CHARS)).filter(|s| !s.is_empty())
+}
+
+fn decide_of(lines: &[String]) -> Option<String> {
+    let first = lines.first()?;
+    // 「없음」「없습니다」「해당 없음」 은 정할 것이 없다는 말이다.
+    let bare = first.trim_start_matches("해당").trim_start();
+    if bare.starts_with("없음") || bare.starts_with("없습니다") || bare.starts_with("없다") || bare.starts_with("없어요") {
+        return None;
+    }
+    Some(clip(first, DECIDE_CHARS)).filter(|s| !s.is_empty())
+}
+
+fn clip(text: &str, max: usize) -> String {
+    let text = text.trim();
+    if text.chars().count() <= max {
+        return text.to_owned();
+    }
+    let mut out: String = text.chars().take(max.saturating_sub(1)).collect();
+    out.push('…');
+    out
+}
+
+/// 마크다운 한 줄에서 목록 표시·강조 표시를 떼고 글만 남긴다. 표·가로줄·빈 줄은 `None`.
+fn clean_line(line: &str) -> Option<String> {
+    let mut text = line.trim().trim_start_matches('>').trim_start();
+    if text.is_empty() || text.starts_with('|') || text.starts_with("```") || text.chars().all(|c| "-=*_ ".contains(c)) {
+        return None;
+    }
+    for marker in ["- [ ] ", "- [x] ", "- ", "* ", "+ "] {
+        if let Some(rest) = text.strip_prefix(marker) {
+            text = rest;
+            break;
+        }
+    }
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    if digits > 0 && digits <= 2 && let Some(rest) = text[digits..].strip_prefix(". ").or_else(|| text[digits..].strip_prefix(") ")) {
+        text = rest;
+    }
+    let cleaned = text.replace("**", "").replace("__", "").replace('`', "");
+    let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(cleaned).filter(|s| !s.is_empty())
+}
+
+/// 마크다운에서 제목이 `want` 인 칸의 글줄들(다음 제목 전까지).
+fn markdown_section(text: &str, want: fn(&str) -> bool) -> Vec<String> {
+    let mut lines = text.lines();
+    let mut fenced = false;
+    // 코드 칸 안의 `# …` 은 제목이 아니다.
+    let heading = |line: &str, fenced: &mut bool| -> Option<String> {
+        if line.trim_start().starts_with("```") {
+            *fenced = !*fenced;
+            return None;
+        }
+        if *fenced || !line.starts_with('#') {
+            return None;
+        }
+        Some(line.trim_start_matches('#').trim().to_owned())
+    };
+    for line in lines.by_ref() {
+        if heading(line, &mut fenced).is_some_and(|h| want(&h)) {
+            break;
+        }
+    }
+    let mut out = Vec::new();
+    for line in lines {
+        if heading(line, &mut fenced).is_some() {
+            break;
+        }
+        if !fenced && let Some(clean) = clean_line(line) {
+            out.push(clean);
+        }
+    }
+    out
+}
+
+fn markdown_glance(text: &str) -> Glance {
+    (summary_of(&markdown_section(text, is_summary_heading)), decide_of(&markdown_section(text, is_decide_heading)))
+}
+
+/// HTML 조각에서 꼬리표를 떼고 글줄로 나눈다(문단·목록·줄바꿈마다 한 줄).
+fn html_lines(fragment: &str) -> Vec<String> {
+    let mut text = String::with_capacity(fragment.len());
+    let mut rest = fragment;
+    while let Some(open) = rest.find('<') {
+        text.push_str(&rest[..open]);
+        let Some(close) = rest[open..].find('>') else {
+            rest = "";
+            break;
+        };
+        let tag = rest[open + 1..open + close].trim_start_matches('/').to_ascii_lowercase();
+        let name: String = tag.chars().take_while(char::is_ascii_alphanumeric).collect();
+        rest = &rest[open + close + 1..];
+        match name.as_str() {
+            // 안의 글이 본문이 아닌 것은 닫는 꼬리표까지 건너뛴다.
+            "script" | "style" | "svg" | "thead" => {
+                let end = format!("</{name}");
+                rest = rest.to_ascii_lowercase().find(&end).map_or("", |at| &rest[at..]);
+            }
+            "p" | "li" | "br" | "div" | "tr" | "ul" | "ol" | "section" | "blockquote" | "dt" | "dd" | "table" => text.push('\n'),
+            // 표 머리 칸이 든 줄은 내용이 아니라 칸 이름이다. 표시해 두었다가 줄째 버린다.
+            "th" => text.push(TABLE_HEAD),
+            "td" => text.push(' '),
+            _ => {}
+        }
+    }
+    text.push_str(rest);
+    decode_entities(&text).lines().filter(|line| !line.contains(TABLE_HEAD)).filter_map(clean_line).collect()
+}
+
+/// [`html_lines`] 가 표 머리 칸(`<th>`)이 든 줄에 남기는 표시.
+const TABLE_HEAD: char = '\u{1}';
+
+/// HTML 에서 제목(`<h1>`~`<h4>`)이 `want` 인 칸의 글줄들(다음 제목 전까지).
+fn html_section(html: &str, lower: &str, want: fn(&str) -> bool) -> Vec<String> {
+    let next_heading = |from: usize| -> Option<usize> {
+        let mut at = from;
+        while let Some(found) = lower[at..].find("<h") {
+            let start = at + found;
+            if matches!(lower.as_bytes().get(start + 2), Some(b'1'..=b'4')) {
+                return Some(start);
+            }
+            at = start + 2;
+        }
+        None
+    };
+    let mut at = 0;
+    while let Some(start) = next_heading(at) {
+        let level = &lower[start + 2..start + 3];
+        let Some(open_end) = lower[start..].find('>').map(|i| start + i + 1) else { break };
+        let Some(close) = lower[open_end..].find(&format!("</h{level}")).map(|i| open_end + i) else { break };
+        let Some(after) = lower[close..].find('>').map(|i| close + i + 1) else { break };
+        if want(&html_lines(&html[open_end..close]).join(" ")) {
+            let end = next_heading(after).unwrap_or(html.len());
+            return html_lines(&html[after..end]);
+        }
+        at = after;
+    }
+    Vec::new()
+}
+
+/// HTML 리포트: `<meta name="nh-summary|nh-decide">` 가 있으면 그것을, 없으면 본문의 「결론」「정할 것」 칸을 읽는다.
+fn html_glance(html: &str) -> Glance {
+    let lower = html.to_ascii_lowercase();
+    let meta = |keys: [&str; 2]| keys.iter().find_map(|key| meta_content(html, &lower, key));
+    let summary = meta(["nh-summary", "nh-결론"]).map(|s| clip(&s, SUMMARY_CHARS)).or_else(|| summary_of(&html_section(html, &lower, is_summary_heading)));
+    let decide = match meta(["nh-decide", "nh-정할것"]) {
+        Some(line) => decide_of(&[line]),
+        None => decide_of(&html_section(html, &lower, is_decide_heading)),
+    };
+    (summary, decide)
+}
+
+/// 읽음·정함 표시를 적어 두는 파일(리포트 폴더 바로 아래). 숨은 파일이라 목록에는 나오지 않는다.
+const SEEN_FILE: &str = ".seen.json";
+
+/// 사용자가 어느 리포트를 읽었고 어느 정할 것을 닫았는가.
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+struct Seen {
+    /// 이 표시를 쓰기 시작한 때. 그 전에 쓴 리포트는 읽은 것·정한 것으로 친다(처음 켰을 때 전부 「안 읽음」 이 되지 않게).
+    since_ms: i64,
+    /// 리포트 → 읽은 때. 0 이면 「안 읽음으로」 돌려놓은 것이다.
+    #[serde(default)]
+    read: std::collections::BTreeMap<String, i64>,
+    /// 리포트 → 정할 것을 닫았는가.
+    #[serde(default)]
+    decided: std::collections::BTreeMap<String, bool>,
+}
+
+impl Seen {
+    fn is_read(&self, file: &str, modified_ms: i64) -> bool {
+        self.read.get(file).map_or(modified_ms <= self.since_ms, |at| *at >= modified_ms)
+    }
+
+    fn is_decided(&self, file: &str, modified_ms: i64) -> bool {
+        self.decided.get(file).copied().unwrap_or(modified_ms <= self.since_ms)
+    }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+fn save_seen(dir: &Path, seen: &Seen) -> std::io::Result<()> {
+    let tmp = dir.join(format!("{SEEN_FILE}.tmp"));
+    std::fs::write(&tmp, serde_json::to_vec(seen).unwrap_or_default())?;
+    std::fs::rename(tmp, dir.join(SEEN_FILE))
+}
+
+/// 표시 파일을 읽는다. 없으면 지금을 시작으로 새로 만든다.
+fn load_seen(dir: &Path) -> Seen {
+    if let Some(seen) = std::fs::read(dir.join(SEEN_FILE)).ok().and_then(|bytes| serde_json::from_slice::<Seen>(&bytes).ok()) {
+        return seen;
+    }
+    let seen = Seen { since_ms: now_ms(), ..Seen::default() };
+    if let Err(e) = save_seen(dir, &seen) {
+        tracing::warn!(dir = %dir.display(), "리포트 읽음 표시를 적지 못했어요: {e}");
+    }
+    seen
+}
+
+/// 한 번에 표시할 수 있는 리포트 수.
+const MAX_MARK: usize = 1000;
+
+/// 리포트들에 읽음(`read`)·정함(`decided`) 표시를 적는다. `None` 은 그대로 둔다. 없는 파일은 건너뛴다.
+pub fn mark(dir: &Path, files: &[String], read: Option<bool>, decided: Option<bool>) -> Result<()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    if files.is_empty() || files.len() > MAX_MARK {
+        bail!("한 번에 1~{MAX_MARK}개까지 표시할 수 있어요");
+    }
+    let _guard = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut seen = load_seen(dir);
+    let now = now_ms();
+    for file in files {
+        let path = resolve(dir, file)?;
+        if !path.is_file() {
+            continue;
+        }
+        if let Some(read) = read {
+            seen.read.insert(file.clone(), if read { now } else { 0 });
+        }
+        if let Some(decided) = decided {
+            seen.decided.insert(file.clone(), decided);
+        }
+    }
+    // 지워진 리포트의 표시는 버린다.
+    seen.read.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
+    seen.decided.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
+    save_seen(dir, &seen).context("리포트 표시를 적지 못했어요")
 }
 
 fn read_head(path: &Path, limit: usize) -> String {
@@ -220,6 +516,8 @@ fn html_fields(head: &str) -> Vec<(String, String)> {
         (["nh-request", "nh-요청"], "요청"),
         (["nh-status", "nh-상태"], "상태"),
         (["nh-date", "nh-날짜"], "날짜"),
+        (["nh-summary", "nh-결론"], "결론"),
+        (["nh-decide", "nh-정할것"], "정할 것"),
     ] {
         if let Some(value) = keys.iter().find_map(|key| meta_content(head, &lower, key)) {
             out.push((field.to_owned(), value));
@@ -412,10 +710,72 @@ mod tests {
     }
 
     #[test]
+    fn 결론과_정할_것을_목록에_싣는다() {
+        let dir = std::env::temp_dir().join(format!("nh-report-glance-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(dir.join("2026-12")).unwrap();
+        std::fs::write(
+            dir.join("2026-12").join("a.md"),
+            "---\n제목: 가\n상태: 완료\n---\n\n# 가\n\n## 결론\n\n- **B 가 더 낫다.** 응답이 `12%` 빠르다.\n- 그래서 B 를 권한다.\n\n## 범위\n없음\n\n## 청우가 정할 것\n\n1. B 로 바꿀까요? 추천: 바꾼다.\n2. 둘째\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("2026-12").join("b.md"), "# 나\n\n```markdown\n## 결론\n코드 칸 안\n```\n\n## 결론\n됐다.\n\n## 정할 것\n없음\n").unwrap();
+        std::fs::write(
+            dir.join("2026-12").join("c.html"),
+            "<html><head><title>다</title><style>h2{color:red}</style></head><body><h1>다</h1><h2 class=\"x\">1. 결론</h2><p>표로 보면 <b>A</b> 가 &amp; 낫다.</p><ul><li>둘째 줄</li></ul><h2>정할 것</h2><table><tr><th>질문</th><th>안</th><th>추천</th></tr><tr><td>A 로 갈까요?</td><td>간다</td></tr></table><h2>끝</h2></body></html>",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("2026-12").join("d.html"),
+            "<html><head><title>라</title><meta name=\"nh-summary\" content=\"머리에 적은 결론\"><meta name=\"nh-decide\" content=\"없음\"></head><body><h2>결론</h2><p>본문 결론</p></body></html>",
+        )
+        .unwrap();
+        let reports = list(&dir);
+        let by = |file: &str| reports.iter().find(|r| r.file == file).unwrap();
+        let a = by("2026-12/a.md");
+        assert_eq!(a.summary.as_deref(), Some("B 가 더 낫다. 응답이 12% 빠르다. 그래서 B 를 권한다."));
+        assert_eq!(a.decide.as_deref(), Some("B 로 바꿀까요? 추천: 바꾼다."));
+        let b = by("2026-12/b.md");
+        assert_eq!((b.summary.as_deref(), b.decide.as_deref()), (Some("됐다."), None));
+        let c = by("2026-12/c.html");
+        assert_eq!((c.summary.as_deref(), c.decide.as_deref()), (Some("표로 보면 A 가 & 낫다. 둘째 줄"), Some("A 로 갈까요? 간다")));
+        let d = by("2026-12/d.html");
+        assert_eq!((d.summary.as_deref(), d.decide.as_deref()), (Some("머리에 적은 결론"), None));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn 읽음과_정함을_적어_둔다() {
+        let dir = std::env::temp_dir().join(format!("nh-report-seen-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(dir.join("2026-12")).unwrap();
+        std::fs::write(dir.join("2026-12").join("old.md"), "# 옛것\n\n## 정할 것\n고를까요?\n").unwrap();
+        // 표시를 쓰기 시작하기 전의 리포트는 읽은 것·정한 것으로 친다.
+        let first = list(&dir);
+        assert!(first[0].read && first[0].decided, "{first:?}");
+        // 그 뒤에 쓴 것은 안 읽은 것이다(시작 시각을 과거로 돌려 흉내 낸다).
+        save_seen(&dir, &Seen { since_ms: 1, ..Seen::default() }).unwrap();
+        let fresh = list(&dir);
+        assert!(!fresh[0].read && !fresh[0].decided);
+        let file = vec!["2026-12/old.md".to_owned()];
+        mark(&dir, &file, Some(true), None).unwrap();
+        let read = list(&dir);
+        assert!(read[0].read && !read[0].decided);
+        mark(&dir, &file, Some(false), Some(true)).unwrap();
+        let back = list(&dir);
+        assert!(!back[0].read && back[0].decided);
+        assert!(mark(&dir, &["../x.md".to_owned()], Some(true), None).is_err());
+        assert!(mark(&dir, &[], Some(true), None).is_err());
+        // 없는 파일은 건너뛰고, 표시 파일은 목록에 나오지 않는다.
+        mark(&dir, &["2026-12/none.md".to_owned()], Some(true), None).unwrap();
+        assert_eq!(list(&dir).len(), 1);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn 매뉴얼에_폴더와_양식이_들어간다() {
         let text = manual(Path::new("D:\\workspace_idle\\reports"));
         assert!(text.contains("`D:/workspace_idle/reports/<연-월>/`"));
         assert!(text.contains("## 확인 못 한 것 · 추정"));
         assert!(text.starts_with("---\nname: 리포트 쓰기\n"));
+        assert!(text.contains("\n## 절차\n\n1. 형식 고르기"));
     }
 }

@@ -333,7 +333,9 @@ pub fn compose_prompt(
              결론(세 줄 이내) → 범위 → 확인한 것(근거) → 확인 못 한 것·추정 → 정할 것(추천 하나) → 다음 할 일 순서로 쓴다.\n\
              - 표·그림·도표·비교가 많으면 `.html` 로 보기 좋게 만든다. 한 파일이면 `<연-월>/<이름>.html`, 그림·자료 파일이 여럿이면 \
              `<연-월>/<YYYYMMDD-HHMM>_<제목>/index.html` 폴더로. `<title>` 에 제목, `<meta name=\"nh-author\" content=\"내 이름\">`, \
-             `<meta name=\"nh-request\" content=\"요청 한 줄\">`, `<meta name=\"nh-status\" content=\"완료\">` 를 넣는다. \
+             `<meta name=\"nh-request\" content=\"요청 한 줄\">`, `<meta name=\"nh-status\" content=\"완료\">`, \
+             `<meta name=\"nh-summary\" content=\"결론 한두 문장\">` 을 넣고, 사용자가 정할 것이 있으면 \
+             `<meta name=\"nh-decide\" content=\"정할 것 한 줄\">` 도 넣는다(목록에 그대로 보인다). \
              앱 안의 좁은 칸에서도 열리니 폭에 맞게 줄어들게 하고, 내용 순서는 .md 와 같다. 비밀값은 넣지 않는다.\n\
              - 대화 답에는 결론 세 줄과 파일 경로만 적는다.\n"
         ));

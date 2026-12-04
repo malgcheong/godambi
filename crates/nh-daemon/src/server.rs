@@ -253,6 +253,12 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             shared.send_to(conn_id, ServerMsg::Reports { dir, reports: reports::list(&shared.reports_dir) });
             Ok(())
         }
+        ClientMsg::MarkReports { files, read, decided } => {
+            reports::mark(&shared.reports_dir, &files, read, decided).map_err(explain)?;
+            let dir = shared.reports_dir.display().to_string();
+            shared.broadcast(ServerMsg::Reports { dir, reports: reports::list(&shared.reports_dir) });
+            Ok(())
+        }
         ClientMsg::GetReport { file } => {
             let text = reports::read(&shared.reports_dir, &file).map_err(explain)?;
             shared.send_to(conn_id, ServerMsg::Report { file, text });

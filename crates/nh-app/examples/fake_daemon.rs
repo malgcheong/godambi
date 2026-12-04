@@ -593,6 +593,7 @@ fn handle(conn: &Arc<Conn>, msg: ClientMsg) {
         | ClientMsg::ListTasks
         | ClientMsg::ListReports
         | ClientMsg::GetReport { .. }
+        | ClientMsg::MarkReports { .. }
         | ClientMsg::DeleteTask { .. }
         | ClientMsg::DetachTask { .. }
         | ClientMsg::ListDeletedTasks

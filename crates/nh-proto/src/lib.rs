@@ -335,6 +335,18 @@ pub struct ReportInfo {
     pub status: Option<String>,
     pub modified_ms: i64,
     pub size: u64,
+    /// 「결론」 칸의 앞부분(한두 줄). 목록에서 열지 않고 결과를 알아보는 데 쓴다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    /// 「정할 것」 칸의 첫 줄. 정할 것이 없으면(칸이 없거나 「없음」) 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decide: Option<String>,
+    /// 사용자가 열어 봤는가. 쓴 뒤에 다시 고쳐지면 안 읽은 것으로 돌아간다.
+    #[serde(default)]
+    pub read: bool,
+    /// 정할 것을 사용자가 「정했어요」 로 닫았는가.
+    #[serde(default)]
+    pub decided: bool,
 }
 
 /// 매뉴얼을 만들거나 고칠 때 화면이 보내는 내용.
@@ -1006,6 +1018,14 @@ pub enum ClientMsg {
     ListReports,
     /// 리포트 하나의 본문을 달라.
     GetReport { file: String },
+    /// 리포트에 읽음·정함 표시를 적는다. `None` 인 것은 그대로 둔다. 답은 새 [`ServerMsg::Reports`](모든 화면에).
+    MarkReports {
+        files: Vec<String>,
+        #[serde(default)]
+        read: Option<bool>,
+        #[serde(default)]
+        decided: Option<bool>,
+    },
     /// 뿌리 `root` 안 `path`(`/` 로 구분, 빈 글이면 뿌리) 폴더의 항목을 달라.
     /// `deep` 이면 아래 폴더의 파일까지 한꺼번에 준다(이름이 `path` 기준 경로가 된다).
     ListFiles {
