@@ -72,19 +72,6 @@ function whenLabel(report: ReportInfo): string {
   return report.date ?? dayLabel(report.modified_ms);
 }
 
-// 상태 도장에는 첫 낱말만 쓴다(「완료(…덧붙인 말)」 처럼 길게 적힌 것이 카드 밖으로 넘치지 않게).
-function shortStatus(status: string): string {
-  return status.split(/[\s(（:,·]/)[0] || status;
-}
-
-function toneOf(status: string | null): string {
-  const word = status ? shortStatus(status) : null;
-  if (word === '완료') return 'ok';
-  if (word === '막힘') return 'bad';
-  if (word === '일부') return 'warn';
-  return 'quiet';
-}
-
 // 최근 리포트 묶음: 오늘 / 어제 / 이번 주 / 그 전(달별).
 function groupOf(ms: number): string {
   const day = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -409,7 +396,6 @@ export function Files() {
         <span className="fx-name">{rep?.title ?? (inInbox && !entry.dir ? inboxName(entry.name) : entry.name)}</span>
         <span className="fx-meta">
           <span className="fx-by">{rep ? (rep.author ?? '리포트') : entry.dir ? (entry.report ? '리포트' : `${entry.items ?? 0}개`) : (fromOf(entry) ?? sizeLabel(entry.size))}</span>
-          {rep?.status && <span className={`pill ${toneOf(rep.status)}`} title={rep.status}>{shortStatus(rep.status)}</span>}
           <span className="fx-when">{flat ? (inboxTime(entry.name) ?? dayLabel(entry.modified_ms).slice(11, 16)) : dayLabel(entry.modified_ms).slice(5, 10)}</span>
         </span>
       </button>
@@ -637,7 +623,6 @@ export function Files() {
                           {picking && <span className="fx-pick">{picked.has(trashTarget(r.file)) && <Icon name="check" size={13} />}</span>}
                           <span>{r.author ?? '작성자 모름'}</span>
                           <span>{whenLabel(r)}</span>
-                          {r.status && <span className={`pill ${toneOf(r.status)}`} title={r.status}>{shortStatus(r.status)}</span>}
                           {isPending(r) && <span className="pill fx-decide" title={r.decide ?? ''}>정할 것</span>}
                         </span>
                       </button>
@@ -795,7 +780,6 @@ export function Files() {
             <div className="report-facts">
               {report?.author && <span className="report-author">{report.author}</span>}
               {report ? <span>{whenLabel(report)}</span> : current && <span>{dayLabel(current.modified_ms)}</span>}
-              {report?.status && <span className={`pill ${toneOf(report.status)}`} title={report.status}>{shortStatus(report.status)}</span>}
               {!report && current && <span>{sizeLabel(current.size)}</span>}
               {inInbox && current && <span>{fromOf(current) ? `${fromOf(current)}에 붙임` : '받은 곳 모름'}</span>}
               <button type="button" className="report-info-toggle" aria-expanded={info} onClick={() => setInfo(!info)}>

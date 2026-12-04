@@ -1,6 +1,6 @@
 //! 리포트: 구성원이 쓴 보고서 파일. `<리포트 폴더>/<연-월>/<날짜-시각>_<작성자>_<제목>.md` 또는 `.html`.
 //!
-//! 마크다운은 맨 위 머리말(`---` 사이)에 제목, 작성, 날짜, 요청, 상태를 적는다(양식은 `TEMPLATE`).
+//! 마크다운은 맨 위 머리말(`---` 사이)에 제목, 작성, 날짜, 요청을 적는다(양식은 `TEMPLATE`).
 //! HTML 은 `<title>` 과 `<meta name="nh-…">` 로 적는다. 그림·자료가 여럿이면 `<연-월>/<폴더>/index.html`.
 //! 머리말이 없으면 파일 이름(`날짜-시각_작성자_제목`)에서 읽는다.
 //! 화면은 목록을 받아 보여 주고, 고른 파일의 본문을 받아 그린다.
@@ -21,7 +21,6 @@ pub const TEMPLATE: &str = "---\n\
 작성: 김하늘\n\
 날짜: 2026-11-18 14:32\n\
 요청: 일반 대화 모델을 A로 바꿨는데 B와 품질 비교해 줘\n\
-상태: 완료\n\
 ---\n\
 \n\
 # 모델 A 대 B 응답 품질 비교\n\
@@ -66,7 +65,7 @@ description: 리포트·보고서·정리 문서를 써 달라고 했을 때 쓰
 \n\
 1. 형식 고르기: 글이 중심이면 `.md`, 표·그림·도표·비교가 많으면 `.html` 로 쓴다.\n\
 2. 자리 잡기: 아래 「어디에」 대로 달 폴더와 파일 이름을 정한다. 그림·자료 파일이 여럿인 `.html` 은 `<YYYYMMDD-HHMM>_<제목>/index.html` 폴더로 만든다.\n\
-3. 머리말 쓰기: 제목, 작성, 날짜, 요청(받은 요청 한 줄), 상태(완료·일부·막힘)를 적는다. `.html` 은 `<title>` 과 `<meta name=\"nh-author\">`, `<meta name=\"nh-request\">`, `<meta name=\"nh-status\">`, `<meta name=\"nh-summary\">`(결론 한두 문장), 정할 것이 있으면 `<meta name=\"nh-decide\">`(정할 것 한 줄)로 적는다.\n\
+3. 머리말 쓰기: 제목, 작성, 날짜, 요청(받은 요청 한 줄)을 적는다. `.html` 은 `<title>` 과 `<meta name=\"nh-author\">`, `<meta name=\"nh-request\">`, `<meta name=\"nh-summary\">`(결론 한두 문장), 정할 것이 있으면 `<meta name=\"nh-decide\">`(정할 것 한 줄)로 적는다.\n\
 4. 본문 쓰기: 아래 「양식」 의 순서대로 결론부터 쓴다. 확인한 것에는 근거를 붙이고 추정은 따로 적는다.\n\
 5. 다시 읽기: 비밀값이 없는지, 결론이 세 줄 안인지, 정할 것에 추천이 하나 있는지 본다. `.html` 은 좁은 폭에서도 열리는지 본다.\n\
 6. 알리기: 대화 답에는 결론 세 줄과 파일 경로만 적는다.\n\
@@ -81,7 +80,7 @@ description: 리포트·보고서·정리 문서를 써 달라고 했을 때 쓰
 ## 양식\n\
 \n\
 머리말과 일곱 칸을 이 순서 그대로 쓴다. 쓸 것이 없는 칸은 \"없음\" 이라고 적는다.\n\
-`상태` 는 `완료`, `일부`, `막힘` 가운데 하나다. `요청` 은 받은 요청을 한 줄로 그대로 옮긴다.\n\
+`요청` 은 받은 요청을 한 줄로 그대로 옮긴다.\n\
 「결론」 의 앞부분과 「정할 것」 의 첫 줄은 파일 화면 목록에 그대로 보인다. 정할 것이 없으면 \"없음\" 이라고 적는다.\n\
 \n\
 ```markdown\n{TEMPLATE}```\n\
@@ -161,7 +160,6 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
             author: field("작성").or_else(|| named.as_ref().map(|n| n.1.clone())),
             date: field("날짜").or_else(|| named.as_ref().map(|n| n.0.clone())),
             request: field("요청"),
-            status: field("상태"),
             modified_ms,
             size: meta.len(),
             file,
@@ -514,7 +512,6 @@ fn html_fields(head: &str) -> Vec<(String, String)> {
     for (keys, field) in [
         (["nh-author", "nh-작성"], "작성"),
         (["nh-request", "nh-요청"], "요청"),
-        (["nh-status", "nh-상태"], "상태"),
         (["nh-date", "nh-날짜"], "날짜"),
         (["nh-summary", "nh-결론"], "결론"),
         (["nh-decide", "nh-정할것"], "정할 것"),
@@ -648,7 +645,6 @@ mod tests {
         let html = by("2026-11/20261119-1700_s1_모델-비교.html");
         assert_eq!(html.title, "모델 비교 & 표");
         assert_eq!(html.request.as_deref(), Some("두 모델 비교"));
-        assert_eq!(html.status.as_deref(), Some("완료"));
         assert_eq!(html.author.as_deref(), Some("s1"));
         assert_eq!(by("2026-11/서비스-구조도/index.html").title, "서비스-구조도");
         let md = by("2026-11/20261119-1658_Claude_머리말-없음.md");
@@ -700,7 +696,7 @@ mod tests {
             ]
         );
         let first = found.iter().find(|r| r.author.is_some()).unwrap();
-        assert_eq!((first.status.as_deref(), first.date.as_deref()), (Some("완료"), Some("2026-11-18 14:32")));
+        assert_eq!(first.date.as_deref(), Some("2026-11-18 14:32"));
 
         assert!(read(&dir, "2026-11/20261118-1432_김하늘_비교.md").unwrap().contains("## 결론"));
         for bad in ["../x.md", "2026-11/../../x.md", "C:/x.md", "메모.txt", ""] {

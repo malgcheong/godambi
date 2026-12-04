@@ -316,7 +316,6 @@ export interface ReportInfo {
   author: string | null;
   date: string | null;
   request: string | null;
-  status: string | null;
   modified_ms: number;
   size: number;
   /** 「결론」 칸의 앞부분. */

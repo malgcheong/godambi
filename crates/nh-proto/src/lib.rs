@@ -331,8 +331,6 @@ pub struct ReportInfo {
     /// 머리말의 날짜(적힌 그대로).
     pub date: Option<String>,
     pub request: Option<String>,
-    /// `완료`, `일부`, `막힘`.
-    pub status: Option<String>,
     pub modified_ms: i64,
     pub size: u64,
     /// 「결론」 칸의 앞부분(한두 줄). 목록에서 열지 않고 결과를 알아보는 데 쓴다.
