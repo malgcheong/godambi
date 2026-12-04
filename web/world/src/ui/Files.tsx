@@ -622,12 +622,9 @@ export function Files() {
                           )}
                           {r.title}
                         </span>
-                        {r.summary && <span className="report-summary">{r.summary}</span>}
                         <span className="report-meta">
                           {picking && <span className="fx-pick">{picked.has(trashTarget(r.file)) && <Icon name="check" size={13} />}</span>}
-                          <span>{r.author ?? '작성자 모름'}</span>
                           <span>{whenLabel(r)}</span>
-                          {isPending(r) && <span className="pill fx-decide" title={r.decide ?? ''}>정할 것</span>}
                         </span>
                       </button>
                     </Fragment>
