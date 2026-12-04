@@ -462,7 +462,7 @@ export function Files() {
       <button
         key={r.file}
         type="button"
-        className={`report-row ${r.cover ? 'has-cover' : ''} ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
+        className={`report-row ${r.cover ? 'has-cover' : ''} ${r.file === leadFile ? 'lead' : ''} ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
         data-current={!picking && file === r.file ? 'true' : undefined}
         title={picking ? r.title : '끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요'}
         aria-pressed={picking ? on : undefined}
@@ -488,6 +488,8 @@ export function Files() {
   const today = dayKey(new Date());
   const monthIndex = months.indexOf(monthAt);
   const compact = narrow || (split && !!file);
+  // 카드 목록의 맨 앞(오늘 가장 최근 것)에 사진이 있으면 두 칸 크기로 키운다. 좁을 때는 키우지 않는다.
+  const leadFile = shape !== 'month' && !compact && recent[0]?.cover && groupOf(recent[0].modified_ms) === '오늘' ? recent[0].file : null;
   const pickShape = (next: Shape): void => {
     setShape(next);
     try {

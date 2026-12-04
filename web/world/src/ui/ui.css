@@ -2696,6 +2696,9 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .report-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
 .fx-split .report-row.has-cover { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 10px; align-items: center; }
 .fx-split .report-row.has-cover .report-cover { grid-row: 1 / span 2; margin: -2px 0 -2px -4px; aspect-ratio: 4 / 3; }
+/* 오늘 가장 최근 것은 두 칸 크기로 */
+.fx-feed .report-row.lead { grid-column: span 2; grid-row: span 2; }
+.fx-feed .report-row.lead .report-title { font-size: 17px; }
 .report-row.unread .report-title { font-weight: 800; }
 .report-row:not(.unread) .report-title { font-weight: 500; }
 .fx-only { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
