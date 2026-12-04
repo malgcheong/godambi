@@ -319,6 +319,24 @@ export interface ReportInfo {
   status: string | null;
   modified_ms: number;
   size: number;
+  /** 「결론」 칸의 앞부분. */
+  summary?: string | null;
+  /** 「정할 것」 칸의 첫 줄(정할 것이 없으면 없다). */
+  decide?: string | null;
+  /** 열어 봤는가. 옛 데몬은 보내지 않는다(그때는 읽은 것으로 친다). */
+  read?: boolean;
+  /** 정할 것을 「정했어요」 로 닫았는가. */
+  decided?: boolean;
+}
+
+// 아직 안 읽은 리포트인가.
+export function isUnread(report: ReportInfo): boolean {
+  return report.read === false;
+}
+
+// 사용자의 답을 기다리는 리포트인가.
+export function isPending(report: ReportInfo): boolean {
+  return Boolean(report.decide) && report.decided === false;
 }
 
 // 「파일」 화면이 둘러보는 뿌리 폴더와 그 안의 항목.

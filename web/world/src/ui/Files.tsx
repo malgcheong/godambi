@@ -2,6 +2,7 @@
 // 「작업물」 맨 위에는 최근 리포트가 날짜별로, 「받은 파일」 맨 위에는 받은 그림·파일이 날짜별로 나온다.
 // 묶음 머리의 「전부 고르기」 로 그 날(묶음) 것을 한 번에 고른다. 지운 것 폴더는 목록 맨 아래에서 연다.
 // 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 본다.
+// 리포트 카드에는 결론 앞부분이 같이 보이고, 안 읽은 것에는 채운 점, 정할 것이 남은 것에는 「정할 것」 도장이 붙는다.
 // 넓은 화면에서는 목록을 왼쪽에 둔 채 고른 파일을 오른쪽에 보이고, ↑↓ 로 넘겨 본다.
 
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -10,7 +11,7 @@ import { bridge } from '../bridge';
 import { BASE } from './Attachments';
 import { Icon } from './Icon';
 import { Markdown } from './Markdown';
-import { REPORT_DRAG_TYPE, openChatWith, reportPreText, setDragging, taskOfReport, useStore, type FileEntry, type ReportInfo } from './state';
+import { REPORT_DRAG_TYPE, isPending, isUnread, openChatWith, reportPreText, setDragging, taskOfReport, useStore, type FileEntry, type ReportInfo } from './state';
 
 type Kind = 'image' | 'video' | 'audio' | 'html' | 'markdown' | 'text' | 'pdf' | 'other';
 
@@ -164,6 +165,8 @@ export function Files() {
   const [query, setQuery] = useState('');
   // 최근 리포트를 쓴 세션으로 거르기(null 이면 전부).
   const [who, setWho] = useState<string | null>(null);
+  // 안 읽은 것만 / 정할 것이 남은 것만 보기(null 이면 전부).
+  const [only, setOnly] = useState<'unread' | 'pending' | null>(null);
   const [copied, setCopied] = useState(false);
   // 지우기 단추를 한 번 누르면 「옮길까요?」 로 바뀐다.
   const [confirming, setConfirming] = useState(false);
@@ -259,11 +262,20 @@ export function Files() {
     () =>
       reports.filter((r) => {
         if (who && r.author !== who) return false;
-        const hay = `${r.title} ${r.author ?? ''} ${r.request ?? ''} ${r.file}`.toLowerCase();
+        // 지금 보고 있는 것은 읽자마자 목록에서 사라지지 않게 남긴다.
+        if (only === 'unread' && !isUnread(r) && r.file !== file) return false;
+        if (only === 'pending' && !isPending(r) && r.file !== file) return false;
+        const hay = `${r.title} ${r.author ?? ''} ${r.request ?? ''} ${r.summary ?? ''} ${r.file}`.toLowerCase();
         return words.every((w) => hay.includes(w));
       }),
-    [reports, who, words],
+    [reports, who, words, only, file],
   );
+  const unread = useMemo(() => reports.filter(isUnread), [reports]);
+  const pendingCount = useMemo(() => reports.filter(isPending).length, [reports]);
+  // 거를 것이 없어지면 거르기를 푼다(빈 목록에 갇히지 않게).
+  useEffect(() => {
+    if ((only === 'unread' && unread.length === 0 && !file) || (only === 'pending' && pendingCount === 0 && !file)) setOnly(null);
+  }, [only, unread.length, pendingCount, file]);
   // 세션 고르기 목록: 리포트를 많이 쓴 세션부터.
   const authors = useMemo(() => {
     const count = new Map<string, number>();
@@ -325,6 +337,16 @@ export function Files() {
 
   const current = file ? ((here ?? []).find((e) => join(path, e.name) === file) ?? null) : null;
   const report = file && inReports ? (reportOf.get(file) ?? null) : null;
+  // 리포트를 열면 읽은 것으로 적는다(파일마다 한 번. 「안 읽음으로」 돌려놓은 것을 다시 읽음으로 바꾸지 않게).
+  const markedRead = useRef<string | null>(null);
+  useEffect(() => {
+    if (!report || !connected || markedRead.current === report.file) return;
+    markedRead.current = report.file;
+    if (isUnread(report)) bridge.send({ type: 'mark_reports', files: [report.file], read: true });
+  }, [report, connected]);
+  useEffect(() => {
+    if (!file) markedRead.current = null;
+  }, [file]);
   const name = file ? file.split('/').pop() ?? file : '';
   // 리포트 폴더의 첫 화면을 보는 중이면 폴더 이름이 제목이다.
   const viaFolder = file !== null && current === null && file.endsWith('/index.html');
@@ -468,6 +490,13 @@ export function Files() {
                 <button key={r.key} type="button" role="tab" aria-selected={r.key === root} className={`filter-chip ${r.key === root ? 'on' : ''}`} title={r.dir} onClick={() => go(r.key, '')}>
                   {r.name}
                   {tabCount(r.key) !== null && <span className="fx-tab-count">{tabCount(r.key)}</span>}
+                  {r.key === 'reports' && unread.length > 0 && (
+                    <span className="fx-tab-new" title={`안 읽은 리포트 ${unread.length}개`}>
+                      <span className="fx-dot" aria-hidden="true" />
+                      {unread.length}
+                      <span className="sr-only">개 안 읽음</span>
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -486,6 +515,26 @@ export function Files() {
                   ))}
                 </select>
               </label>
+            )}
+            {feed && (unread.length > 0 || pendingCount > 0 || only) && (
+              <div className="fx-only" role="group" aria-label="골라 보기">
+                {(unread.length > 0 || only === 'unread') && (
+                  <button type="button" className={`filter-chip ${only === 'unread' ? 'on' : ''}`} aria-pressed={only === 'unread'} onClick={() => setOnly(only === 'unread' ? null : 'unread')}>
+                    <span className="fx-dot" aria-hidden="true" />
+                    안 읽음 {unread.length}
+                  </button>
+                )}
+                {(pendingCount > 0 || only === 'pending') && (
+                  <button type="button" className={`filter-chip ${only === 'pending' ? 'on' : ''}`} aria-pressed={only === 'pending'} onClick={() => setOnly(only === 'pending' ? null : 'pending')}>
+                    정할 것 {pendingCount}
+                  </button>
+                )}
+                {only === 'unread' && unread.length > 0 && (
+                  <button type="button" className="fx-day-all" disabled={!connected} onClick={() => bridge.send({ type: 'mark_reports', files: unread.map((r) => r.file), read: true })}>
+                    전부 읽음
+                  </button>
+                )}
+              </div>
             )}
             {canTrash && !picking && pickable.size > 0 && (
               <button type="button" className="fx-action fx-pick-start" disabled={!connected} title="여러 개를 골라 한 번에 지워요" aria-label="여러 개 고르기" onClick={() => setPicking(true)}>
@@ -559,7 +608,7 @@ export function Files() {
                 {!reportsLoaded ? (
                   <div className="lane-empty fx-wide">불러오는 중</div>
                 ) : recent.length === 0 ? (
-                  <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 리포트가 없어요. 세션에게 「리포트로 정리해 줘」라고 시켜 보세요.' : '찾는 리포트가 없어요.'}</div>
+                  <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 리포트가 없어요. 세션에게 「리포트로 정리해 줘」라고 시켜 보세요.' : only === 'unread' ? '안 읽은 리포트가 없어요.' : only === 'pending' ? '정할 것이 남은 리포트가 없어요.' : '찾는 리포트가 없어요.'}</div>
                 ) : (
                   recent.map((r, i) => (
                     <Fragment key={r.file}>
@@ -570,19 +619,26 @@ export function Files() {
                         )}
                       <button
                         type="button"
-                        className={`report-row ${picking && picked.has(trashTarget(r.file)) ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''}`}
+                        className={`report-row ${picking && picked.has(trashTarget(r.file)) ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
                         data-current={!picking && file === r.file ? 'true' : undefined}
                         title={picking ? r.title : '끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요'}
                         aria-pressed={picking ? picked.has(trashTarget(r.file)) : undefined}
                         onClick={() => (picking ? toggle([trashTarget(r.file)]) : setFile(r.file))}
                         {...(picking ? {} : dragProps(r))}
                       >
-                        <span className="report-title">{r.title}</span>
+                        <span className="report-title">
+                          {isUnread(r) && (
+                            <span className="fx-dot" role="img" aria-label="안 읽음" />
+                          )}
+                          {r.title}
+                        </span>
+                        {r.summary && <span className="report-summary">{r.summary}</span>}
                         <span className="report-meta">
                           {picking && <span className="fx-pick">{picked.has(trashTarget(r.file)) && <Icon name="check" size={13} />}</span>}
                           <span>{r.author ?? '작성자 모름'}</span>
                           <span>{whenLabel(r)}</span>
                           {r.status && <span className={`pill ${toneOf(r.status)}`} title={r.status}>{shortStatus(r.status)}</span>}
+                          {isPending(r) && <span className="pill fx-decide" title={r.decide ?? ''}>정할 것</span>}
                         </span>
                       </button>
                     </Fragment>
@@ -674,6 +730,19 @@ export function Files() {
                       </button>
                     </>
                   )}
+                  {report && report.read !== undefined && (
+                    <button
+                      type="button"
+                      className="fx-action"
+                      title={isUnread(report) ? '읽은 것으로 표시' : '나중에 다시 보게 안 읽은 것으로 돌려놓기'}
+                      aria-label={isUnread(report) ? '읽음으로' : '안 읽음으로'}
+                      disabled={!connected}
+                      onClick={() => bridge.send({ type: 'mark_reports', files: [report.file], read: isUnread(report) })}
+                    >
+                      <span className={`fx-dot ${isUnread(report) ? '' : 'hollow'}`} aria-hidden="true" />
+                      <span>{isUnread(report) ? '읽음으로' : '안 읽음으로'}</span>
+                    </button>
+                  )}
                   {writer && (
                     <button type="button" className="fx-action" title={`이 리포트를 쓴 「${writer.name}」 와 대화 열기`} aria-label={`${writer.name}과 대화`} onClick={() => openChatWith(writer.id)}>
                       <Icon name="chat" size={15} />
@@ -734,6 +803,15 @@ export function Files() {
                 <Icon name="chevron" size={14} />
               </button>
             </div>
+            {report?.decide && report.decided !== undefined && (
+              <div className={`report-decide ${report.decided ? 'done' : ''}`}>
+                <span className="report-label">{report.decided ? '정한 것' : '정할 것'}</span>
+                <span className="report-decide-text">{report.decide}</span>
+                <button type="button" className="fx-day-all" disabled={!connected} onClick={() => bridge.send({ type: 'mark_reports', files: [report.file], decided: !report.decided })}>
+                  {report.decided ? '다시 남기기' : '정했어요'}
+                </button>
+              </div>
+            )}
             {report?.request && (
               <div className="report-request">
                 <span className="report-label">요청</span>
