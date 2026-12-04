@@ -2,7 +2,8 @@
 // 「작업물」 맨 위에는 최근 리포트가 날짜별로, 「받은 파일」 맨 위에는 받은 그림·파일이 날짜별로 나온다.
 // 묶음 머리의 「전부 고르기」 로 그 날(묶음) 것을 한 번에 고른다. 지운 것 폴더는 목록 맨 아래에서 연다.
 // 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 본다.
-// 리포트 카드에는 제목과 날짜·시간만 보이고, 안 읽은 것에는 채운 점이 붙는다. 머리 줄 단추로 달력으로 바꿔 본다.
+// 리포트 카드는 스크랩북처럼 보인다: 날짜 묶음은 테이프 붙인 종이 딱지, 카드는 사진 인화지에 노란 이름표(제목과 날짜·시간).
+// 안 읽은 것에는 채운 점이 붙는다. 머리 줄 단추로 달력으로 바꿔 본다.
 // 넓은 화면에서는 목록을 왼쪽에 둔 채 고른 파일을 오른쪽에 보이고, ↑↓ 로 넘겨 본다.
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -435,7 +436,7 @@ export function Files() {
     const allOn = picking && targets.every((t) => picked.has(t));
     return (
       <div className="report-group fx-wide fx-day">
-        <span>{label}</span>
+        <span className="fx-day-name">{label}</span>
         <span className="fx-day-count">{targets.length}개</span>
         {canTrash && picking && (
           <button
@@ -454,15 +455,16 @@ export function Files() {
       </div>
     );
   };
-  // 작업물 카드: (표지 사진) 제목과 날짜·시간. 사진이 없는 리포트는 글만 보인다.
-  const reportCard = (r: ReportInfo) => {
+  // 작업물 카드: (표지 사진) 제목과 날짜·시간을 적은 이름표. 사진이 없는 리포트는 줄 공책 종이에 글만 보인다.
+  // 묶음의 첫 장(first)은 살짝 기울이고 클립을 꽂는다.
+  const reportCard = (r: ReportInfo, first = false) => {
     const target = trashTarget(r.file);
     const on = picking && picked.has(target);
     return (
       <button
         key={r.file}
         type="button"
-        className={`report-row ${r.cover ? 'has-cover' : ''} ${r.file === leadFile ? 'lead' : ''} ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
+        className={`report-row ${r.cover ? 'has-cover' : ''} ${r.file === leadFile ? 'lead' : ''} ${first ? 'first' : ''} ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
         data-current={!picking && file === r.file ? 'true' : undefined}
         title={picking ? r.title : '끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요'}
         aria-pressed={picking ? on : undefined}
@@ -474,13 +476,15 @@ export function Files() {
             <img src={fileUrl('reports', r.cover)} alt="" loading="lazy" decoding="async" draggable={false} />
           </span>
         )}
-        <span className="report-title">
-          {isUnread(r) && <span className="fx-dot" role="img" aria-label="안 읽음" />}
-          {r.title}
-        </span>
-        <span className="report-meta">
-          {picking && <span className="fx-pick">{on && <Icon name="check" size={13} />}</span>}
-          <span>{whenLabel(r)}</span>
+        <span className="report-tag">
+          <span className="report-title">
+            {isUnread(r) && <span className="fx-dot" role="img" aria-label="안 읽음" />}
+            {r.title}
+          </span>
+          <span className="report-meta">
+            {picking && <span className="fx-pick">{on && <Icon name="check" size={13} />}</span>}
+            <span>{whenLabel(r)}</span>
+          </span>
         </span>
       </button>
     );
@@ -697,22 +701,25 @@ export function Files() {
                         `${monthDay(dayAt)} ${WEEKDAYS[dateOf(dayAt).getDay()]}요일`,
                         visible.map((r) => trashTarget(r.file)),
                       )}
-                      {visible.map(reportCard)}
+                      {visible.map((r, i) => reportCard(r, i === 0))}
                     </div>
                   )}
                 </>
               ) : (
                 <div className="fx-feed">
-                  {recent.map((r, i) => (
-                    <Fragment key={r.file}>
-                      {(i === 0 || groupOf(recent[i - 1].modified_ms) !== groupOf(r.modified_ms)) &&
-                        groupHead(
-                          groupOf(r.modified_ms),
-                          recent.filter((x) => groupOf(x.modified_ms) === groupOf(r.modified_ms)).map((x) => trashTarget(x.file)),
-                        )}
-                      {reportCard(r)}
-                    </Fragment>
-                  ))}
+                  {recent.map((r, i) => {
+                    const first = i === 0 || groupOf(recent[i - 1].modified_ms) !== groupOf(r.modified_ms);
+                    return (
+                      <Fragment key={r.file}>
+                        {first &&
+                          groupHead(
+                            groupOf(r.modified_ms),
+                            recent.filter((x) => groupOf(x.modified_ms) === groupOf(r.modified_ms)).map((x) => trashTarget(x.file)),
+                          )}
+                        {reportCard(r, first)}
+                      </Fragment>
+                    );
+                  })}
                 </div>
               )}
               <div className="fx-foot">

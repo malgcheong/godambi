@@ -2766,3 +2766,43 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-view .report-info-toggle[aria-expanded="true"] .icon { transform: rotate(-90deg); }
 .fx-here { font-size: var(--t-sm); }
 .fx-foot { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+
+/* ---- 작업물 스크랩북(2026-12-04) ----
+   바탕과 탭은 그대로 두고 목록만 스크랩북처럼: 날짜 묶음은 테이프 붙인 종이 딱지, 카드는 인화지 + 노란 이름표,
+   사진 없는 것은 줄 공책 종이, 묶음 첫 장만 살짝 기울이고 클립을 꽂는다. 옆 미리보기(.fx-split)의 좁은 목록에는 쓰지 않는다. */
+.fx { --paper: #ffffff; --label: #ffdf6b; --label-ink: #2b2530; --tape: #f4a6a0; --tape-2: #ffd75e; }
+body.night .fx { --paper: #33376b; --tape: #d9837d; --tape-2: #d8b445; }
+.report-tag { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.fx-scroll { overflow-x: hidden; }
+.fx:not(.fx-split) .fx-day { margin: 16px 4px 4px; gap: 12px; }
+.fx:not(.fx-split) .fx-day-name {
+  position: relative;
+  padding: 5px 16px 6px 26px;
+  border-radius: 2px;
+  background-color: var(--paper);
+  background-image: radial-gradient(circle at 11px 32%, var(--panel) 3px, transparent 3.6px), radial-gradient(circle at 11px 68%, var(--panel) 3px, transparent 3.6px);
+  color: var(--ink);
+  font-family: var(--font-name);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.3;
+  box-shadow: var(--lift-card);
+  transform: rotate(-2deg);
+}
+.fx:not(.fx-split) .fx-day-name::before { content: ''; position: absolute; top: -8px; left: 50%; width: 46px; height: 15px; margin-left: -16px; background: color-mix(in srgb, var(--tape) 86%, transparent); transform: rotate(4deg); }
+.fx:not(.fx-split) .fx-day:nth-child(even) .fx-day-name::before { background: color-mix(in srgb, var(--tape-2) 86%, transparent); transform: rotate(-5deg); }
+.fx:not(.fx-split) .fx-feed { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 18px 16px; padding: 2px 4px 10px; }
+.fx:not(.fx-split) .fx-feed .report-row { position: relative; padding: 8px 8px 10px; border-radius: 4px; background-color: var(--paper); box-shadow: var(--lift-card); transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease); }
+.fx:not(.fx-split) .fx-feed .report-row:hover { transform: translateY(-2px); box-shadow: var(--lift-small); }
+.fx:not(.fx-split) .fx-feed .report-row.picked { background-color: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
+.fx:not(.fx-split) .fx-feed .report-cover { margin: 0; border-radius: 2px; aspect-ratio: 16 / 10; }
+.fx:not(.fx-split) .fx-feed .has-cover .report-tag { position: relative; align-self: flex-start; max-width: calc(100% - 16px); margin: -36px 0 0 10px; padding: 6px 12px 7px; background: var(--label); color: var(--label-ink); box-shadow: 0 1px 2px rgba(60, 40, 10, 0.28); transform: rotate(-1.5deg); }
+.fx:not(.fx-split) .fx-feed .has-cover:nth-child(even) .report-tag { align-self: flex-end; margin: -36px 10px 0 0; transform: rotate(1.2deg); }
+.fx:not(.fx-split) .fx-feed .has-cover .report-meta { color: color-mix(in srgb, var(--label-ink) 64%, transparent); }
+.fx:not(.fx-split) .fx-feed .has-cover .fx-dot { background: var(--label-ink); }
+.fx:not(.fx-split) .fx-feed .report-row:not(.has-cover) { min-height: 92px; padding: 15px 16px 14px; background-position: 0 13px; background-image: repeating-linear-gradient(transparent 0 25px, color-mix(in srgb, var(--busy) 15%, transparent) 25px 26px); }
+.fx:not(.fx-split) .fx-feed .report-row.first { transform: rotate(-1.1deg); }
+.fx:not(.fx-split) .fx-feed .report-row.first:hover { transform: translateY(-2px); }
+.fx:not(.fx-split) .fx-feed .report-row.first::after { content: ''; position: absolute; top: -17px; right: 24px; width: 20px; height: 46px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 56'%3E%3Cpath d='M8 16V40a4 4 0 0 0 8 0V12a7 7 0 0 0-14 0V42a10 10 0 0 0 20 0V16' fill='none' stroke='%23e2606c' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / contain; transform: rotate(8deg); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fx:not(.fx-split) .fx-feed .report-row { transition: none; } }
