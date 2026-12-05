@@ -34,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   private var window: NSWindow!
   private var webView: WKWebView!
   private var homeURL: URL!
+  /// 이 컴퓨터의 데몬 화면. 다른 PC 로 옮겨 갔다가 돌아올 곳.
+  private var localURL: URL!
   private var loadRetries = 0
   private var notificationsAllowed = false
 
@@ -51,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
           return
         }
         self.homeURL = url
+        self.localURL = url
         self.webView.load(URLRequest(url: url))
         self.setUpNotifications()
       }
@@ -217,12 +220,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     return url.host == home.host && url.port == home.port
   }
 
+  /// 페이지가 스스로 옮겨 가는 것인가: 서버 목록을 # 뒤에 실은 웹 주소이고, 글 속 링크를 누른 것이 아닐 때만.
+  private func isServerMove(_ action: WKNavigationAction) -> Bool {
+    guard let url = action.request.url, url.scheme == "https" || url.scheme == "http" else { return false }
+    return action.navigationType != .linkActivated && (url.fragment ?? "").hasPrefix("servers=")
+  }
+
+  private func originURL(_ url: URL) -> URL? {
+    guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+    parts.path = "/"
+    parts.query = nil
+    parts.fragment = nil
+    return parts.url
+  }
+
   func webView(
     _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
     if navigationAction.shouldPerformDownload {
       decisionHandler(.download)
+      return
+    }
+    // 다른 PC 의 고담비로 옮겨 가기(web/world/src/servers.ts switchTo): 앱 안에서 그대로 옮기고, 거기를 새 집으로 삼는다.
+    if let url = navigationAction.request.url, navigationAction.targetFrame?.isMainFrame ?? true,
+      !isHome(url), isServerMove(navigationAction), let origin = originURL(url)
+    {
+      homeURL = origin
+      loadRetries = 0
+      decisionHandler(.allow)
       return
     }
     // 고담비 화면 밖으로 가는 링크는 기본 브라우저로 넘긴다.
@@ -281,6 +307,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
   func webView(
     _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
   ) {
+    // 옮겨 간 PC 가 답하지 않으면 이 컴퓨터로 돌아온다.
+    if let local = localURL, let home = homeURL, home != local {
+      homeURL = local
+      loadRetries = 0
+      webView.load(URLRequest(url: local))
+      alert("그 PC 의 고담비를 열지 못했어요", "\(home.host ?? home.absoluteString)\n\(error.localizedDescription)\n이 컴퓨터로 돌아왔어요.", critical: false)
+      return
+    }
     guard loadRetries < 20 else {
       alert("화면을 열지 못했어요", error.localizedDescription)
       return
@@ -387,6 +421,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     if let url = homeURL, webView.url == nil { webView.load(URLRequest(url: url)) } else { webView.reload() }
   }
 
+  @objc private func goLocal(_ sender: Any?) {
+    guard let local = localURL else { return }
+    homeURL = local
+    loadRetries = 0
+    webView.load(URLRequest(url: local))
+  }
+
   @objc private func zoomIn(_ sender: Any?) { webView.pageZoom = min(webView.pageZoom + 0.1, 3) }
   @objc private func zoomOut(_ sender: Any?) { webView.pageZoom = max(webView.pageZoom - 0.1, 0.5) }
   @objc private func zoomReset(_ sender: Any?) { webView.pageZoom = 1 }
@@ -427,6 +468,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     let view = NSMenu(title: "보기")
     view.addItem(withTitle: "새로 고침", action: #selector(reloadPage(_:)), keyEquivalent: "r").target = self
+    let local = view.addItem(withTitle: "이 컴퓨터로 돌아가기", action: #selector(goLocal(_:)), keyEquivalent: "l")
+    local.keyEquivalentModifierMask = [.command, .shift]
+    local.target = self
     view.addItem(.separator())
     view.addItem(withTitle: "실제 크기", action: #selector(zoomReset(_:)), keyEquivalent: "0").target = self
     view.addItem(withTitle: "확대", action: #selector(zoomIn(_:)), keyEquivalent: "+").target = self
@@ -456,9 +500,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     return item
   }
 
-  private func alert(_ title: String, _ message: String) {
+  private func alert(_ title: String, _ message: String, critical: Bool = true) {
     let panel = NSAlert()
-    panel.alertStyle = .critical
+    panel.alertStyle = critical ? .critical : .warning
     panel.messageText = title
     panel.informativeText = message
     NSApp.activate(ignoringOtherApps: true)
