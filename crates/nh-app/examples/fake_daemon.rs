@@ -720,6 +720,8 @@ fn rate_limit() -> RateLimitInfo {
             limit_type: Some("five_hour".into()),
             five_hour_resets_at: Some(now_ms() / 1000 + 2 * 3600 + 14 * 60),
             seven_day_resets_at: None,
+            fable: Some(0.81),
+            fable_resets_at: Some(now_ms() / 1000 + 3 * 86400),
             updated_at: None,
         }
 }

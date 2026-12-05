@@ -869,7 +869,7 @@ mod tests {
         let mut model = Model::new();
         hello(&mut model);
         model.apply(ServerMsg::RateLimit {
-            info: RateLimitInfo { status: "allowed".into(), five_hour: Some(0.5), seven_day: None, resets_at: None, limit_type: None, five_hour_resets_at: None, seven_day_resets_at: None, updated_at: None },
+            info: RateLimitInfo { status: "allowed".into(), five_hour: Some(0.5), seven_day: None, resets_at: None, limit_type: None, five_hour_resets_at: None, seven_day_resets_at: None, fable: None, fable_resets_at: None, updated_at: None },
         });
         assert_eq!(model.rate_limit.as_ref().unwrap().five_hour, Some(0.5));
         model.apply(ServerMsg::Error { message: "모르는 구성원".into() });

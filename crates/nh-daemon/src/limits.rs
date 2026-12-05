@@ -56,6 +56,8 @@ mod tests {
                 limit_type: None,
                 five_hour_resets_at: Some(1_795_081_800),
                 seven_day_resets_at: None,
+                fable: Some(0.93),
+                fable_resets_at: Some(1_795_316_400),
                 updated_at: Some(1_795_070_000),
             }),
             codex: None,

@@ -809,6 +809,12 @@ pub struct RateLimitInfo {
     pub five_hour_resets_at: Option<i64>,
     #[serde(default)]
     pub seven_day_resets_at: Option<i64>,
+    /// Fable 주간 한도 사용률(0.0 ~ 1.0). 주간 한도와 따로 세는 모델별 창이고,
+    /// CLI 는 `seven_day_overage_included` 라는 이름으로 Fable 로 대화할 때만 보낸다.
+    #[serde(default)]
+    pub fable: Option<f32>,
+    #[serde(default)]
+    pub fable_resets_at: Option<i64>,
     /// 데몬이 이 값을 받은 유닉스 시각(초). 대화할 때만 새로 오니, 얼마나 묵은 값인지 화면에 알린다.
     #[serde(default)]
     pub updated_at: Option<i64>,
@@ -827,6 +833,11 @@ impl RateLimitInfo {
             if self.seven_day.is_none() {
                 self.seven_day = prev.seven_day;
                 self.seven_day_resets_at = self.seven_day_resets_at.or(prev.seven_day_resets_at);
+            }
+            // 다른 모델로 대화하면 이 창이 빠져서 온다. 지우지 않고 앞의 값을 둔다.
+            if self.fable.is_none() {
+                self.fable = prev.fable;
+                self.fable_resets_at = self.fable_resets_at.or(prev.fable_resets_at);
             }
         }
         self

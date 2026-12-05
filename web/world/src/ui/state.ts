@@ -73,10 +73,13 @@ export interface RateLimit {
   five_hour: number | null;
   seven_day: number | null;
   resets_at: number | null;
-  // 상태를 정한 창(「five_hour」·「seven_day」). 옛 데몬은 보내지 않는다.
+  // 상태를 정한 창(「five_hour」·「seven_day」·Fable 은 「seven_day_overage_included」). 옛 데몬은 보내지 않는다.
   limit_type?: string | null;
   five_hour_resets_at?: number | null;
   seven_day_resets_at?: number | null;
+  // Fable 주간 한도(주간 한도와 따로 센다). Fable 로 대화할 때만 새로 온다. 옛 데몬은 보내지 않는다.
+  fable?: number | null;
+  fable_resets_at?: number | null;
   // 데몬이 이 값을 받은 유닉스 시각(초). 대화할 때만 새로 온다.
   updated_at?: number | null;
 }

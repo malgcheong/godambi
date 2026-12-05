@@ -1,7 +1,7 @@
 // 위쪽의 사용량 표: Claude·ChatGPT 구독 사용률을 한 칸에 줄 맞춰 보인다.
 //
-//          5시간   7일
-//   Claude   41%   70%   ← 경고 난 칸만 노랗게, 다 쓴 칸은 빨갛게
+//          5시간   7일   Fable 7일
+//   Claude   41%   70%   93%   ← 경고 난 칸만 노랗게, 다 쓴 칸은 빨갛게
 //   ChatGPT 100%   17%
 //
 // 쓰는 도구만 줄이 생긴다. 칸에 마우스를 올리면 어떤 상태인지·언제 초기화되는지 나온다. 누르면 사용량 화면이 열린다.
@@ -46,19 +46,23 @@ function claudeState(status: string): { tone: Tone; text: string } {
   return { tone: 'warn', text: `한도 상태: ${status}` };
 }
 
-const CLAUDE_WINDOWS: Array<{ key: 'five_hour' | 'seven_day'; label: string; long: string }> = [
-  { key: 'five_hour', label: '5시간', long: '5시간 한도' },
-  { key: 'seven_day', label: '7일', long: '주간 한도' },
+// type 은 Claude Code 가 그 창을 부르는 이름(limit_type 과 견준다). Fable 은 주간 한도와 따로 세는 모델별 창이다.
+const CLAUDE_WINDOWS: Array<{ key: 'five_hour' | 'seven_day' | 'fable'; type: string; label: string; long: string }> = [
+  { key: 'five_hour', type: 'five_hour', label: '5시간', long: '5시간 한도' },
+  { key: 'seven_day', type: 'seven_day', label: '7일', long: '주간 한도' },
+  { key: 'fable', type: 'seven_day_overage_included', label: 'Fable 7일', long: 'Fable 주간 한도' },
 ];
 
 function claudeRow(info: RateLimit): Row {
   const state = claudeState(info.status);
   const cells = new Map<string, Cell>();
   for (const w of CLAUDE_WINDOWS) {
-    const ratio = info[w.key];
-    const resetsAt = info[`${w.key}_resets_at` as const] ?? (info.limit_type === w.key ? info.resets_at : null);
+    const resetsAt = info[`${w.key}_resets_at` as const] ?? (info.limit_type === w.type ? info.resets_at : null);
+    // Fable 창은 Fable 로 대화할 때만 새로 온다. 초기화 시각이 지난 값은 다른 모델만 쓰는 동안 계속 남으니 모르는 것으로 친다.
+    const stale = w.key === 'fable' && !!resetsAt && resetsAt * 1000 <= Date.now();
+    const ratio = stale ? null : info[w.key];
     // 경고·막힘은 그 상태를 정한 창에만 붙인다. 어느 창인지 모르면 둘 다에 붙인다.
-    const owns = state.tone !== 'ok' && (!info.limit_type || info.limit_type === w.key);
+    const owns = state.tone !== 'ok' && (!info.limit_type || info.limit_type === w.type);
     const full = ratio !== null && ratio !== undefined && ratio >= 1;
     const tone: Tone = full ? 'bad' : owns ? state.tone : 'ok';
     const used = ratio === null || ratio === undefined ? null : Math.round(ratio * 100);

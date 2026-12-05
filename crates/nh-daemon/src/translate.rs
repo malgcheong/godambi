@@ -35,11 +35,15 @@ pub enum Effect {
     TurnFinished { outcome: TurnOutcome, cost_usd: Option<f64>, duration_ms: Option<u64>, tokens_in: u64, tokens_out: u64 },
 }
 
+/// CLI 가 Fable 주간 한도를 부르는 이름. Claude Code 화면에는 「Fable limit」 으로 나온다.
+const FABLE_WINDOW: &str = "seven_day_overage_included";
+
 /// 한도 경고를 사람 말로. 예: 「주간 사용량이 한도에 가까워요 (87% 씀 · 2일 3시간 뒤 초기화)」
 fn rate_limit_notice(status: &str, limit_type: &str, used: Option<f64>, resets_in_secs: Option<i64>) -> String {
     let window = match limit_type {
         "five_hour" => "5시간 사용량",
         "seven_day" => "주간 사용량",
+        FABLE_WINDOW => "Fable 주간 사용량",
         _ => "사용량",
     };
     let head = match status {
@@ -310,6 +314,8 @@ impl Translator {
             limit_type: info["rateLimitType"].as_str().map(str::to_owned),
             five_hour_resets_at: windows["five_hour"]["resetsAt"].as_i64(),
             seven_day_resets_at: windows["seven_day"]["resetsAt"].as_i64(),
+            fable: windows[FABLE_WINDOW]["utilization"].as_f64().map(|v| v as f32),
+            fable_resets_at: windows[FABLE_WINDOW]["resetsAt"].as_i64(),
             updated_at: None,
         }));
         // 신호는 창(5시간·7일)마다 따로 온다. 「바뀌었는지」로 보면 한 창이 경고인 동안
@@ -682,14 +688,55 @@ mod tests {
             limit_type: Some("five_hour".into()),
             five_hour_resets_at: Some(1795081800),
             seven_day_resets_at: None,
+            fable: Some(0.5),
+            fable_resets_at: Some(1795316400),
             updated_at: None,
         };
         let merged = info.filled_from(Some(&before));
+        // Fable 창이 빠진 신호(다른 모델로 대화)가 와도 앞의 값이 남는다.
+        assert_eq!(merged.fable, Some(0.5));
+        assert_eq!(merged.fable_resets_at, Some(1795316400));
         assert_eq!(merged.five_hour, Some(0.41));
         assert_eq!(merged.five_hour_resets_at, Some(1795081800));
         // 새로 받은 창은 새 값을 쓴다.
         assert_eq!(merged.seven_day, Some(0.7));
         assert_eq!(merged.status, "allowed_warning");
+    }
+
+    #[test]
+    fn fable_주간_한도를_따로_읽고_알린다() {
+        let mut t = Translator::new(None);
+        // 2026-12-05 실제 CLI 가 Fable 대화에서 보낸 신호.
+        let raw = serde_json::json!({
+            "type": "rate_limit_event",
+            "rate_limit_info": {
+                "status": "allowed_warning", "resetsAt": 1796446800, "rateLimitType": "seven_day_overage_included",
+                "utilization": 0.93, "surpassedThreshold": 0.75,
+                "unifiedWindows": {
+                    "seven_day": { "utilization": 0.7, "resetsAt": 1796446800, "status": "allowed" },
+                    "seven_day_overage_included": { "utilization": 0.93, "resetsAt": 1796446800, "status": "allowed_warning", "surpassedThreshold": 0.75 }
+                }
+            }
+        });
+        let effects = t.handle(&raw);
+        let info = effects
+            .iter()
+            .find_map(|e| match e {
+                Effect::RateLimit(info) => Some(info.clone()),
+                _ => None,
+            })
+            .expect("한도 정보");
+        assert_eq!(info.seven_day, Some(0.7));
+        assert_eq!(info.fable, Some(0.93));
+        assert_eq!(info.fable_resets_at, Some(1796446800));
+        let notice = effects
+            .iter()
+            .find_map(|e| match e {
+                Effect::AddItem(ChatItemKind::Notice { text, .. }) => Some(text.clone()),
+                _ => None,
+            })
+            .expect("경고 알림");
+        assert!(notice.starts_with("Fable 주간 사용량이 한도에 가까워요 (93% 씀"), "{notice}");
     }
 
     #[test]

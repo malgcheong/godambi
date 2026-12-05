@@ -147,5 +147,6 @@ fn render_usage(p: Palette, info: &RateLimitInfo) -> impl IntoElement {
         .border_color(p.border)
         .child(gauge_line(p, "5시간", 36.0, info.five_hour))
         .child(gauge_line(p, "7일", 36.0, info.seven_day))
+        .when(info.fable.is_some(), |this| this.child(gauge_line(p, "Fable", 36.0, info.fable)))
         .when_some(note, |this, (text, color)| this.child(div().truncate().text_xs().text_color(color).child(text)))
 }
