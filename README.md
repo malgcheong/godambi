@@ -84,6 +84,17 @@ cargo test -p nh-proto -p nh-daemon -p nh-cli     # CI 와 같은 시험
 
 커밋 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md) 를 봅니다.
 
+## ✍️ 코드 서명 정책 (Code signing policy)
+
+Windows 묶음은 SignPath Foundation 의 오픈소스 무료 서명을 받으려고 준비 중입니다.
+승인되면: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- 이 저장소의 GitHub Actions([release.yml](.github/workflows/release.yml))가 태그된 소스로 빌드한 실행 파일만 서명합니다.
+- 커밋·검토: [malgcheong](https://github.com/malgcheong) / 서명 승인(매번): [malgcheong](https://github.com/malgcheong)
+- 개인정보: 이 프로그램은 사용자나 설치·운영하는 사람이 요청하지 않는 한 어떤 정보도 다른 네트워크 시스템으로 보내지 않습니다.
+  데몬은 127.0.0.1 에만 열립니다. 직접 고른 에이전트 CLI(Claude Code, Codex)는 각 회사의 약관에 따라 그 회사와 통신하고,
+  아이폰 알림 중계기는 휴대폰을 짝지었을 때만 씁니다. → [개인정보 처리방침](https://godambi.dev/privacy)
+
 ## 📄 라이선스
 
 코드는 [MIT](LICENSE) 입니다. 「고담비」·「GoDambi」 이름, 로고·앱 아이콘, 캐릭터 모델은 MIT 에 들어가지 않습니다.

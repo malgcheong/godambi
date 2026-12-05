@@ -72,7 +72,8 @@ pub fn act(shared: &Arc<Shared>, engine: &str, action: EngineActionKind) -> Resu
             let Some(npm) = find_tool("npm") else {
                 bail!("npm 이 없어요. Node.js(https://nodejs.org)를 먼저 깔아 주세요.");
             };
-            (npm, vec!["install".into(), "-g".into(), tool.package.into()], "install")
+            // 이미 깔려 있으면 업데이트가 된다. 버전을 붙이지 않으면 npm 이 옛 버전을 그대로 둘 수 있다.
+            (npm, vec!["install".into(), "-g".into(), format!("{}@latest", tool.package)], "install")
         }
         EngineActionKind::Login => {
             let Some(path) = connect::tool_path(shared, tool) else { bail!("먼저 깔아 주세요") };

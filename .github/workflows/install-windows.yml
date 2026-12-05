@@ -1,0 +1,68 @@
+# Windows 한 줄 설치(install.ps1)를 GitHub 의 Windows 서버에서 실제로 돌려 본다.
+# README 에 적힌 그대로 main 의 install.ps1 을 받아 최신 릴리스를 깔고, 데몬이 뜨는지, 다시 깔기(업그레이드)가 되는지 본다.
+# Windows PowerShell 5.1(기본 탑재)과 PowerShell 7 둘 다 본다.
+#   gh workflow run install-windows.yml
+name: install-windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['install.ps1', 'run.ps1', '.github/workflows/install-windows.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - name: one-line install (no run)
+        env:
+          GODAMBI_NO_RUN: '1'
+        run: irm https://raw.githubusercontent.com/malgcheong/godambi/${{ github.sha }}/install.ps1 | iex
+
+      - name: check installed files
+        run: |
+          $home_ = Join-Path $env:LOCALAPPDATA 'Programs\godambi'
+          foreach ($f in 'godambi-daemon.exe', 'godambi-app.exe', 'dambi.exe', 'run.ps1', 'VERSION') {
+            if (-not (Test-Path (Join-Path $home_ $f))) { throw "missing $f" }
+          }
+          Write-Host "VERSION = $(Get-Content (Join-Path $home_ 'VERSION'))"
+          # Start menu shortcut name is Korean; build it from code points (step scripts must stay ASCII for PowerShell 5.1)
+          $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) ("$([char]0xACE0)$([char]0xB2F4)$([char]0xBE44).lnk")
+          if (-not (Test-Path $lnk)) { throw 'start menu shortcut missing' }
+          Get-ChildItem $home_ | Format-Table Name, Length
+
+      - name: run and check daemon
+        run: |
+          $home_ = Join-Path $env:LOCALAPPDATA 'Programs\godambi'
+          # same launcher as the start menu shortcut: Windows PowerShell 5.1
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $home_ 'run.ps1')
+          $ok = $false
+          foreach ($i in 1..30) {
+            try {
+              $r = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:47610/' -TimeoutSec 2
+              if ($r.StatusCode -eq 200) { $ok = $true; break }
+            } catch { Start-Sleep -Seconds 1 }
+          }
+          Get-Process godambi-daemon, godambi-app -ErrorAction SilentlyContinue | Format-Table Name, Id
+          $log = Join-Path $home_ 'dist\godambi-daemon.log'
+          if (Test-Path $log) { Get-Content $log -Tail 40 }
+          if (-not $ok) { throw 'daemon did not answer on 127.0.0.1:47610' }
+          Write-Host 'daemon serves the UI (200).'
+
+      - name: reinstall while running
+        env:
+          GODAMBI_NO_RUN: '1'
+        run: |
+          irm https://raw.githubusercontent.com/malgcheong/godambi/${{ github.sha }}/install.ps1 | iex
+          if (-not (Get-Process godambi-daemon -ErrorAction SilentlyContinue)) { throw 'daemon died during reinstall' }
+          Write-Host 'reinstall while running: ok'

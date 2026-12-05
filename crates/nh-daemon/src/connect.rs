@@ -72,7 +72,50 @@ pub async fn probe(shared: &Arc<Shared>) -> Vec<EngineInfo> {
         let path = tool_path(shared, tool);
         async move { probe_one(tool, path.as_deref()).await }
     });
-    futures_util::future::join_all(checks).await
+    let engines = futures_util::future::join_all(checks).await;
+    if let Some(codex) = engines.iter().find(|e| e.id == "codex") {
+        codex_state_seen(shared, codex.logged_in, codex.version.clone());
+    }
+    engines
+}
+
+/// 마지막으로 본 Codex 로그인 상태와 버전. 바뀌면 기억해 둔 모델 목록을 버린다.
+type CodexState = (Option<bool>, Option<String>);
+static CODEX_STATE: std::sync::Mutex<Option<CodexState>> = std::sync::Mutex::new(None);
+
+/// Codex 는 로그인 전에는 자기에게 든 기본 목록(옛 모델 포함)을, 로그인 뒤에는 계정이 쓸 수 있는 목록을 준다.
+/// 옛 버전 Codex 는 새 모델을 모르니 업데이트하면 목록도 바뀐다.
+/// 로그인 상태나 버전이 바뀌었는데 옛 목록을 계속 주면 계정이 못 쓰는 모델을 고르게 된다.
+/// 그래서 바뀌면 목록을 버리고, 이미 목록을 받아 간 화면이 있을 수 있으니 새로 받아 모두에게 보낸다.
+fn codex_state_seen(shared: &Arc<Shared>, logged_in: Option<bool>, version: Option<String>) {
+    let now = (logged_in, version);
+    let changed = {
+        let mut last = CODEX_STATE.lock().unwrap_or_else(|p| p.into_inner());
+        let changed = last.as_ref() != Some(&now);
+        *last = Some(now.clone());
+        changed
+    };
+    if !changed {
+        return;
+    }
+    let had_list = CODEX_MODELS.lock().unwrap_or_else(|p| p.into_inner()).take().is_some();
+    if !had_list {
+        return;
+    }
+    tracing::info!(logged_in = ?now.0, version = ?now.1, "Codex 로그인 상태나 버전이 바뀌어 모델 목록을 다시 받아요");
+    let shared = shared.clone();
+    tokio::spawn(async move {
+        let (models, default_model, problem) = match codex_models(true).await {
+            Ok((models, default)) => (models, default, None),
+            Err(e) => (Vec::new(), None, Some(format!("{e:#}"))),
+        };
+        shared.broadcast(nh_proto::ServerMsg::EngineModels {
+            engine: nh_proto::Engine::Codex,
+            models,
+            default_model,
+            problem,
+        });
+    });
 }
 
 async fn probe_one(tool: &Tool, path: Option<&Path>) -> EngineInfo {
@@ -83,6 +126,8 @@ async fn probe_one(tool: &Tool, path: Option<&Path>) -> EngineInfo {
         supported: tool.supported,
         path: path.map(|p| p.display().to_string()),
         version: None,
+        latest: None,
+        outdated: false,
         logged_in: None,
         login_method: None,
         install: tool.install.into(),
@@ -90,10 +135,16 @@ async fn probe_one(tool: &Tool, path: Option<&Path>) -> EngineInfo {
         problem: None,
     };
     let Some(path) = path else { return info };
-    match run(path, &["--version"]).await {
+    let (version, latest) = tokio::join!(run(path, &["--version"]), latest_version(tool.package));
+    match version {
         Ok((_, out)) => info.version = out.lines().next().map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()),
         Err(e) => info.problem = Some(e),
     }
+    info.outdated = match (info.version.as_deref().and_then(parse_version), latest.as_deref().and_then(parse_version)) {
+        (Some(have), Some(newest)) => have < newest,
+        _ => false,
+    };
+    info.latest = latest;
     let (logged_in, method) = match tool.id {
         "claude" => match run(path, &["auth", "status"]).await {
             Ok((_, out)) => read_claude_status(&out),
@@ -118,6 +169,25 @@ async fn probe_one(tool: &Tool, path: Option<&Path>) -> EngineInfo {
     info.logged_in = logged_in;
     info.login_method = method;
     info
+}
+
+/// npm 에 올라 있는 꾸러미의 최신 버전. npm 이 없거나 인터넷이 안 되면 `None`.
+async fn latest_version(package: &str) -> Option<String> {
+    let npm = find_tool("npm")?;
+    match run(&npm, &["view", package, "version"]).await {
+        Ok((true, out)) => out.lines().map(str::trim).find(|l| parse_version(l).is_some()).map(str::to_owned),
+        _ => None,
+    }
+}
+
+/// 「codex-cli 0.162.1」, 「2.1.3 (Claude Code)」 같은 글에서 처음 나오는 x.y.z 를 숫자로 꺼낸다.
+fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
+    text.split(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == 'v').find_map(|word| {
+        let core = word.split(['-', '+']).next()?;
+        let mut parts = core.split('.');
+        let v = (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+        parts.next().is_none().then_some(v)
+    })
 }
 
 /// `claude auth status` 는 JSON 을 낸다. 메일·조직 이름은 읽지 않는다.
@@ -241,6 +311,14 @@ pub(crate) fn find_tool(bin: &str) -> Option<std::path::PathBuf> {
         return Some(found);
     }
     let home = home_dir()?;
+    // Windows 에서 npm -g 가 까는 곳. 고담비보다 Node.js 를 나중에 깔면 데몬의 PATH 에 없다.
+    #[cfg(windows)]
+    if let Some(found) = std::env::var_os("APPDATA")
+        .map(|d| std::path::PathBuf::from(d).join("npm"))
+        .and_then(|dir| names.iter().map(|n| dir.join(n)).find(|p| p.is_file()))
+    {
+        return Some(found);
+    }
     let extra = [
         home.join(".local/bin"),
         home.join(".npm-global/bin"),
@@ -259,6 +337,16 @@ fn home_dir() -> Option<std::path::PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_versions() {
+        assert_eq!(parse_version("codex-cli 0.162.1"), Some((0, 162, 1)));
+        assert_eq!(parse_version("2.1.3 (Claude Code)"), Some((2, 1, 3)));
+        assert_eq!(parse_version("0.163.0-alpha.2"), Some((0, 163, 0)));
+        assert_eq!(parse_version("v1.2.3"), Some((1, 2, 3)));
+        assert_eq!(parse_version("Error: config"), None);
+        assert!(parse_version("codex-cli 0.98.0") < parse_version("0.162.1"));
+    }
 
     #[test]
     fn claude_상태에서_메일은_읽지_않는다() {

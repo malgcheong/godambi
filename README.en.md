@@ -66,6 +66,18 @@ cargo test -p nh-proto -p nh-daemon -p nh-cli     # same tests as CI
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for commit rules.
 
+## ✍️ Code signing policy
+
+Windows releases are being prepared for signing through the SignPath Foundation's free program for open source projects.
+Once approved: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Only binaries built by this repository's GitHub Actions ([release.yml](.github/workflows/release.yml)) from the tagged source are signed.
+- Committers and reviewers: [malgcheong](https://github.com/malgcheong)
+- Approvers (each signing request): [malgcheong](https://github.com/malgcheong)
+- Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+  The daemon listens on 127.0.0.1 only. The agent CLIs you choose to run (Claude Code, Codex) talk to their own providers under their own terms,
+  and the optional iPhone push relay is used only when you pair a phone. See the [privacy policy](https://godambi.dev/privacy).
+
 ## 📄 License
 
 The code is [MIT](LICENSE). The names "GoDambi" and "고담비", the logo and app icons, and the character models are not covered by MIT.
