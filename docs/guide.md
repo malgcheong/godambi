@@ -89,6 +89,9 @@ cargo build --release -p nh-daemon -p nh-cli
 ./target/release/godambi-daemon    # 127.0.0.1:47610. 옆의 dambi 과 위쪽의 web/world/dist 를 스스로 찾는다
 ```
 
+맥에서 개발자 인증서가 있으면 빌드 뒤에 `SIGN_ID="Developer ID Application: 이름 (팀ID)" packaging/macos/sign-daemon.sh` 를 돌린다.
+서명하지 않은 데몬은 빌드할 때마다 macOS 가 다른 프로그램으로 보아, 화면 기록·폴더 접근 허용이 풀린다.
+
 | 명령 | 하는 일 |
 |---|---|
 | `./run.sh` | 데몬이 없으면 띄우고(로그 `logs/godambi-daemon.log`) 화면을 연다. 이미 떠 있으면 화면만 연다 |
