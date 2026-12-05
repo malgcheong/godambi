@@ -183,6 +183,7 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
 
 /// 리포트 폴더의 표지 그림 이름. 고친 뒤 모습(`after…`)·표지(`cover…`·`poster…`)를 먼저 고르고,
 /// 없으면 이름순 첫 그림이다. 고치기 전 사진(`before…`)은 다른 그림이 없을 때만 쓴다.
+/// 같은 급에서는 이름에 `phone`·`narrow`·`mobile` 이 든 세로 사진을 뒤로 미룬다.
 fn cover_of(folder: &Path) -> Option<String> {
     let mut pics: Vec<String> = std::fs::read_dir(folder)
         .ok()?
@@ -197,13 +198,16 @@ fn cover_of(folder: &Path) -> Option<String> {
     pics.sort();
     let rank = |n: &String| {
         let low = n.to_lowercase();
-        if low.starts_with("cover") || low.starts_with("after") || low.starts_with("poster") {
+        let kind = if low.starts_with("cover") || low.starts_with("after") || low.starts_with("poster") {
             0
         } else if low.starts_with("before") {
             2
         } else {
             1
-        }
+        };
+        // 같은 급이면 휴대폰 폭으로 찍은 세로 사진보다 넓은 사진이 먼저다(카드 표지는 가로로 길다).
+        let narrow = ["phone", "narrow", "mobile"].iter().any(|w| low.contains(w));
+        (kind, narrow)
     };
     pics.into_iter().min_by_key(rank)
 }
@@ -689,6 +693,16 @@ mod tests {
         assert_eq!(by("2026-11/서비스-구조도/index.html").title, "서비스-구조도");
         assert_eq!(by("2026-11/서비스-구조도/index.html").cover.as_deref(), Some("2026-11/서비스-구조도/after-1.png"), "고친 뒤 사진이 표지다");
         assert_eq!(html.cover, None, "파일 하나짜리 리포트는 표지가 없다");
+        // 같은 급이면 휴대폰 폭 사진보다 넓은 사진이 표지다.
+        let shots = month.join("표지-고르기");
+        std::fs::create_dir_all(&shots).unwrap();
+        for pic in ["after-away-phone.jpg", "after-wide.jpg", "before-wide.jpg"] {
+            std::fs::write(shots.join(pic), "x").unwrap();
+        }
+        assert_eq!(cover_of(&shots).as_deref(), Some("after-wide.jpg"), "넓은 사진이 먼저다");
+        std::fs::remove_file(shots.join("after-wide.jpg")).unwrap();
+        assert_eq!(cover_of(&shots).as_deref(), Some("after-away-phone.jpg"), "넓은 것이 없으면 휴대폰 사진이라도 고친 뒤 것이 먼저다");
+        std::fs::remove_dir_all(&shots).unwrap();
         let md = by("2026-11/20261119-1658_Claude_머리말-없음.md");
         assert_eq!((md.author.as_deref(), md.date.as_deref()), (Some("Claude"), Some("2026-11-19 16:58")));
         assert_eq!(reports.len(), 3, "폴더 안의 다른 HTML 은 리포트가 아니다: {reports:?}");

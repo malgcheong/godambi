@@ -454,15 +454,20 @@ export function Files() {
       </div>
     );
   };
-  // 작업물 카드: (표지 사진) 제목과 날짜·시간. 사진이 없는 리포트는 글만 보인다.
+  // 작업물 카드: 표지(사진 또는 결론 앞부분을 적은 쪽지) · 제목 · 날짜·시간.
+  // 사진은 자르지 않고 통째로 보인다(위쪽만 자르면 빈 화면만 남는 캡처가 많다).
+  // 목록이 좁을 때(휴대폰, 옆 미리보기)는 사진 없는 리포트에 쪽지를 만들지 않아 글만 보인다.
   const reportCard = (r: ReportInfo) => {
     const target = trashTarget(r.file);
     const on = picking && picked.has(target);
+    const lead = r.file === leadFile;
+    const blurb = (r.summary ?? r.request ?? '').trim();
+    const paper = !r.cover && !compact;
     return (
       <button
         key={r.file}
         type="button"
-        className={`report-row ${r.cover ? 'has-cover' : ''} ${r.file === leadFile ? 'lead' : ''} ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
+        className={`report-row ${r.cover ? 'has-cover' : ''} ${lead ? 'lead' : ''} ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
         data-current={!picking && file === r.file ? 'true' : undefined}
         title={picking ? r.title : '끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요'}
         aria-pressed={picking ? on : undefined}
@@ -474,10 +479,16 @@ export function Files() {
             <img src={fileUrl('reports', r.cover)} alt="" loading="lazy" decoding="async" draggable={false} />
           </span>
         )}
+        {paper && (
+          <span className="report-cover paper" aria-hidden="true">
+            {blurb ? <span className="report-paper-text">{blurb}</span> : <span className="fx-ext">{extOf(r.file) || '글'}</span>}
+          </span>
+        )}
         <span className="report-title">
           {isUnread(r) && <span className="fx-dot" role="img" aria-label="안 읽음" />}
           {r.title}
         </span>
+        {lead && blurb && <span className="report-blurb">{blurb}</span>}
         <span className="report-meta">
           {picking && <span className="fx-pick">{on && <Icon name="check" size={13} />}</span>}
           <span>{whenLabel(r)}</span>
@@ -488,7 +499,7 @@ export function Files() {
   const today = dayKey(new Date());
   const monthIndex = months.indexOf(monthAt);
   const compact = narrow || (split && !!file);
-  // 카드 목록의 맨 앞(오늘 가장 최근 것)에 사진이 있으면 두 칸 크기로 키운다. 좁을 때는 키우지 않는다.
+  // 카드 목록의 맨 앞(오늘 가장 최근 것)에 사진이 있으면 한 줄을 다 쓰는 큰 카드로 보인다. 좁을 때는 키우지 않는다.
   const leadFile = shape !== 'month' && !compact && recent[0]?.cover && groupOf(recent[0].modified_ms) === '오늘' ? recent[0].file : null;
   const pickShape = (next: Shape): void => {
     setShape(next);

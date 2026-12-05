@@ -2715,15 +2715,26 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent-ink, var(--ink)); vertical-align: 0.08em; }
 .fx-dot.hollow { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
 .filter-chip.on .fx-dot { background: currentColor; }
-/* 작업물 카드의 표지 사진: 카드 위쪽을 채운다. 옆 미리보기가 떠서 목록이 좁을 때는 왼쪽에 작게. */
-.fx-feed { align-items: start; }
-.report-cover { display: block; margin: -4px -6px 4px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: calc(var(--r-card, 12px) - 4px); background: color-mix(in srgb, var(--ink) 6%, var(--panel)); }
-.report-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+/* 작업물 카드: 한 줄의 카드는 키가 같고, 날짜는 늘 카드 맨 아래에 붙는다. */
+.fx-feed { align-items: stretch; }
+.fx-feed .report-row { min-width: 0; }
+.fx-feed .report-row .report-meta { margin-top: auto; padding-top: 2px; }
+/* 표지: 사진을 자르지 않고 색 바탕 위에 통째로 올린다. 사진이 없으면 결론 앞부분을 적은 쪽지. */
+.report-cover { position: relative; display: block; flex: none; margin: -4px -6px 6px; aspect-ratio: 16 / 10; overflow: hidden; border-radius: calc(var(--r-card, 12px) - 4px); background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
+.report-cover img { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); object-fit: contain; filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--ink) 22%, transparent)); }
+.report-cover.paper { display: grid; place-items: center; padding: 16px 18px; background: color-mix(in srgb, var(--ink) 7%, var(--panel)); }
+.report-paper-text { align-self: start; justify-self: start; font-size: var(--t-sm); line-height: 1.6; color: color-mix(in srgb, var(--ink) 72%, transparent); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.report-blurb { font-size: var(--t-sm); line-height: 1.6; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .fx-split .report-row.has-cover { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 10px; align-items: center; }
 .fx-split .report-row.has-cover .report-cover { grid-row: 1 / span 2; margin: -2px 0 -2px -4px; aspect-ratio: 4 / 3; }
-/* 오늘 가장 최근 것은 두 칸 크기로 */
-.fx-feed .report-row.lead { grid-column: span 2; grid-row: span 2; }
-.fx-feed .report-row.lead .report-title { font-size: 17px; }
+.fx-split .report-cover img { inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); filter: none; }
+.fx-split .report-row .report-meta { margin-top: 0; padding-top: 0; }
+/* 오늘 가장 최근 것은 한 줄을 다 쓴다: 왼쪽에 사진, 오른쪽에 제목·결론·날짜. 빈칸이 생기지 않는다. */
+.fx-feed .report-row.lead { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, min(46%, 480px)) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 18px; row-gap: 8px; padding: 12px; }
+.fx-feed .report-row.lead .report-cover { grid-column: 1; grid-row: 1 / -1; margin: 0; }
+.fx-feed .report-row.lead > :not(.report-cover) { grid-column: 2; }
+.fx-feed .report-row.lead .report-title { margin-top: 6px; font-size: 20px; line-height: 1.35; -webkit-line-clamp: 3; }
+.fx-feed .report-row.lead .report-meta { align-self: end; margin-top: 0; padding-bottom: 4px; }
 .report-row.unread .report-title { font-weight: 800; }
 .report-row:not(.unread) .report-title { font-weight: 500; }
 .fx-only { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
