@@ -17,7 +17,7 @@ import { AvatarSettings, useAnimalReady } from './Decor';
 import { Icon } from './Icon';
 import { IN_APP, PhoneSection, RemoteSection, ServerListSection } from './Remote';
 import { previewStage, reducedMotion, setStageEnabled, stageEnabled } from './RouteStage';
-import { useStore, type EngineInfo, type EngineJob } from './state';
+import { useStore, type EngineInfo, type EngineJob, type UpdateInfo } from './state';
 
 type Tone = 'ok' | 'warn' | 'off';
 
@@ -331,6 +331,121 @@ function DiskAccessSettings() {
   );
 }
 
+// 고담비 새 판. 데몬이 릴리스에서 찾아 받아 두고, 일하는 세션이 없을 때 바꿔 끼운 뒤 다시 켠다(데몬 update.rs).
+// 소스에서 띄운 데몬처럼 스스로 올릴 수 없고 알릴 것도 없으면 구역을 보이지 않는다.
+function updateShown(update: UpdateInfo | null): update is UpdateInfo {
+  return update !== null && (update.state !== 'off' || !!update.message);
+}
+
+function updateLine(update: UpdateInfo): string {
+  const tag = update.latest ?? '';
+  switch (update.state) {
+    case 'off':
+      return update.message ?? '';
+    case 'checking':
+      return '새 판이 있는지 확인하는 중이에요.';
+    case 'available':
+      return `새 판(${tag})이 나왔어요.`;
+    case 'downloading':
+      return `새 판(${tag})을 받는 중이에요.`;
+    case 'ready':
+      return update.auto ? `새 판(${tag})을 받아 두었어요. 모두 쉬면 알아서 올려요.` : `새 판(${tag})을 받아 두었어요.`;
+    case 'waiting':
+      return `일하는 세션 ${update.busy ?? 0}개가 끝나면 새 판(${tag})으로 올려요.`;
+    case 'applying':
+      return '새 판으로 바꿔 끼우는 중이에요. 곧 다시 켜져요.';
+    case 'failed':
+      return `새 판(${tag})으로 올리지 못했어요.`;
+    default:
+      return update.checked_ms ? '최신 판이에요.' : '아직 새 판을 확인하지 않았어요.';
+  }
+}
+
+const sendUpdate = (action: 'check' | 'apply' | 'cancel'): void => bridge.send({ type: 'update_action', action });
+
+function UpdateSettings() {
+  const update = useStore((s) => s.update);
+  const connected = useStore((s) => s.connected);
+  if (!updateShown(update)) return null;
+  const { state } = update;
+  const canApply = state === 'available' || state === 'ready' || state === 'failed';
+  const canCheck = state === 'idle' || state === 'available' || state === 'ready' || state === 'failed';
+  return (
+    <div className="update-set">
+      <div className="update-now">
+        {update.current && <b>{update.current}</b>}
+        <span>{updateLine(update)}</span>
+      </div>
+      {state !== 'off' && update.message && <span className="dim update-why">{update.message}</span>}
+      {state !== 'off' && (
+        <>
+          <div className="update-acts">
+            {canApply && <Button label={state === 'failed' ? '다시 올리기' : '지금 올리기'} size="sm" isDisabled={!connected} onClick={() => sendUpdate('apply')} />}
+            {state === 'waiting' && <Button label="그만두기" size="sm" variant="secondary" isDisabled={!connected} onClick={() => sendUpdate('cancel')} />}
+            {canCheck && <Button label="지금 확인" size="sm" variant="secondary" isDisabled={!connected} onClick={() => sendUpdate('check')} />}
+          </div>
+          <Switch
+            size="sm"
+            label="모두 쉴 때 알아서 올리기"
+            value={update.auto}
+            isDisabled={!connected}
+            onChange={(value) => bridge.send({ type: 'set_auto_update', on: value })}
+          />
+          <span className="dim">
+            일하는 세션이 없고 10분 동안 아무것도 시키지 않았을 때만 바꿔 끼워요. 고담비가 잠깐 꺼졌다 켜지고, 세션과 대화는 그대로 남아요.
+            끄면 새 판이 나왔을 때 알려만 줘요.
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+const UPDATED_SEEN = 'godambi.updatedSeen';
+
+// 체육관 위쪽에 띄우는 새 판 알림 한 줄. 알아서 올리기가 켜져 있으면 받아 둔 것은 조용히 둔다.
+export function UpdateBanner() {
+  const update = useStore((s) => s.update);
+  const connected = useStore((s) => s.connected);
+  const [seen, setSeen] = useState(() => {
+    try {
+      return window.localStorage.getItem(UPDATED_SEEN);
+    } catch {
+      return null;
+    }
+  });
+  if (!update || !connected) return null;
+  const tag = update.latest ?? '';
+  const act = (label: string, action: 'apply' | 'cancel') => (
+    <button type="button" className="banner-act" onClick={() => sendUpdate(action)}>
+      {label}
+    </button>
+  );
+  if (update.state === 'waiting') return <div className="banner update">{updateLine(update)}{act('그만두기', 'cancel')}</div>;
+  if (update.state === 'applying') return <div className="banner update">{updateLine(update)}</div>;
+  if (!update.auto && update.state === 'available') return <div className="banner update">새 판({tag})이 나왔어요.{act('올리기', 'apply')}</div>;
+  if (!update.auto && update.state === 'ready') return <div className="banner update">새 판({tag})을 받아 두었어요.{act('지금 올리기', 'apply')}</div>;
+  if (update.updated_from && update.current && seen !== update.current) {
+    const close = (): void => {
+      try {
+        window.localStorage.setItem(UPDATED_SEEN, update.current ?? '');
+      } catch {
+        // 저장이 막혀 있으면 이번에만 닫는다.
+      }
+      setSeen(update.current);
+    };
+    return (
+      <div className="banner update">
+        고담비를 {update.current} 판으로 올렸어요.
+        <button type="button" className="banner-act" onClick={close}>
+          확인
+        </button>
+      </div>
+    );
+  }
+  return null;
+}
+
 // 「시키기」 연출 켜기·끄기(이 기기에만 저장)와 미리 보기.
 function StageSettings() {
   const [on, setOn] = useState(stageEnabled);
@@ -386,7 +501,8 @@ export function SettingsView() {
 
   // macOS 데몬만 디스크 권한 구역을 보인다(옛 데몬·다른 OS 는 값이 없다).
   const diskKnown = useStore((s) => typeof s.settings?.disk_access === 'boolean');
-  const sections: Array<[string, string]> = [['room', '방'], ['ai', 'AI 연결'], ['session', '새 세션'], ...(diskKnown ? [['disk', '디스크 권한'] as [string, string]] : []), ...(animalReady ? [['avatar', '캐릭터'] as [string, string]] : []), ['stage', '시키기 연출'], ['remote', '다른 기기']];
+  const updateOn = useStore((s) => updateShown(s.update));
+  const sections: Array<[string, string]> = [['room', '방'], ['ai', 'AI 연결'], ['session', '새 세션'], ...(diskKnown ? [['disk', '디스크 권한'] as [string, string]] : []), ...(animalReady ? [['avatar', '캐릭터'] as [string, string]] : []), ['stage', '시키기 연출'], ['remote', '다른 기기'], ...(updateOn ? [['update', '업데이트'] as [string, string]] : [])];
   const jump = (id: string): void => scroll.current?.querySelector(`#set-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   return (
@@ -459,6 +575,11 @@ export function SettingsView() {
               {!IN_APP && <ServerListSection />}
             </div>
           </Section>
+          {updateOn && (
+            <Section id="update" title="업데이트" note="새 판이 나오면 이 컴퓨터의 고담비를 스스로 올려요.">
+              <UpdateSettings />
+            </Section>
+          )}
         </div>
       </div>
     </div>

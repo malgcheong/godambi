@@ -19,6 +19,10 @@
 #     MacOS/godambi-daemon   데몬. 옆의 dambi 을 찾는다
 #     MacOS/dambi          CLI
 #     Resources/web/world/dist, Resources/AppIcon.icns
+#     Resources/VERSION    이름표 한 줄. 데몬이 이것으로 새 판이 나왔는지 안다
+#
+# 스스로 올리기: 깔린 앱은 릴리스에서 godambi-<이름표>-macos-<arch>.dmg 를 받아 바꿔 끼운다.
+# 그래서 여기서 만든 .dmg 를 그 이름 그대로 GitHub Release 에 올려야 한다(서명·공증한 것만 받아들인다).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -49,6 +53,8 @@ cp "$BIN/godambi" "$BIN/godambi-daemon" "$BIN/dambi" "$APP/Contents/MacOS/"
 xcrun swiftc -O -target "$ARCH-apple-macos12.0" -o "$APP/Contents/MacOS/godambi-app" "$ROOT/packaging/macos/GodambiApp.swift"
 # 심볼릭 링크·확장 속성은 서명을 깨므로 실제 파일만 복사한다.
 rsync -aL --exclude '.DS_Store' "$ROOT/web/world/dist/" "$APP/Contents/Resources/web/world/dist/"
+# 데몬이 지금 판을 알고 새 판이 나왔는지 견주는 데 쓴다(crates/nh-daemon/src/update.rs).
+printf '%s\n' "$LABEL" >"$APP/Contents/Resources/VERSION"
 xattr -cr "$APP"
 
 # --- 아이콘 -------------------------------------------------------------------

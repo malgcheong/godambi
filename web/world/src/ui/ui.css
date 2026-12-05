@@ -2327,6 +2327,17 @@ body.night .onboarding { --onb-btn: color-mix(in srgb, var(--panel) 86%, #fff); 
 .disk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--warn); }
 .disk-state.ok .disk-dot { background: var(--ok); }
 .disk-set .dim { font-size: var(--t-xs); }
+/* 업데이트: 지금 판 한 줄, 누를 것, 알아서 올리기 */
+.update-set { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 520px; }
+.update-now { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 13.5px; }
+.update-now b { font-variant-numeric: tabular-nums; }
+.update-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.update-acts:empty { display: none; }
+.update-set .dim { font-size: var(--t-xs); }
+.update-set .update-why { overflow-wrap: anywhere; }
+.banner.update { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.banner-act { font: inherit; font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); border: none; border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.banner-act:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
 
 /* 세션 얼굴 사진(Face.tsx): 세션 칩의 색 점 자리와 대화창 머리. 세션 색 테두리를 두른다. */
 .face { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: color-mix(in srgb, var(--accent, var(--ink)) 14%, var(--card)); box-shadow: 0 0 0 2px var(--accent, var(--line)); }

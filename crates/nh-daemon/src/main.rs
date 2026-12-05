@@ -36,6 +36,7 @@ mod skills;
 mod team;
 mod tidy;
 mod translate;
+mod update;
 mod web;
 
 use anyhow::{Context as _, Result, bail};
@@ -169,6 +170,7 @@ async fn main() -> Result<()> {
         tracing::warn!(path = %session_cwd.display(), "config.toml 의 session_cwd 폴더가 없어요. 새 세션이 일을 시작하지 못해요");
     }
 
+    update::init(&data_dir);
     // 데몬을 다시 켜도 사용량 칸이 비지 않게, 마지막으로 받은 한도 값을 읽어 둔다.
     let saved_limits = limits::load(&data_dir);
     let (bus, _) = broadcast::channel(BUS_CAPACITY);
@@ -232,6 +234,8 @@ async fn main() -> Result<()> {
     tokio::spawn(tidy::run(shared.clone(), cfg.worktree_idle_hours));
     // 승인 대기·끝남 등을 짝지은 아이폰에 알린다(push.rs). 중계기 주소가 없으면 바로 끝난다.
     tokio::spawn(push::run(shared.clone()));
+    // 새 판이 나오면 받아 두고, 모두 쉴 때 바꿔 끼운다(update.rs). 소스에서 띄운 데몬은 하지 않는다.
+    tokio::spawn(update::run(shared.clone()));
     tokio::select! {
         _ = server::serve(listener, shared) => {}
         _ = tokio::signal::ctrl_c() => tracing::info!("내려가요"),

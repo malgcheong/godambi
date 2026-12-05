@@ -14,6 +14,7 @@
 #     godambi-daemon, dambi, (godambi-app)  데몬이 옆의 dambi 을 찾고, 위쪽의 web/world/dist 를 찾는다
 #     web/world/dist/             3D 방 화면
 #     run.sh / run.ps1, README.md, assets/logo.svg, LICENSE
+#     VERSION                     이름표 한 줄. 데몬이 이것으로 새 판이 나왔는지 안다
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -47,6 +48,9 @@ done
 
 [ -f "$ROOT/web/world/dist/index.html" ] || { echo "없어요: web/world/dist (먼저 npm run build)" >&2; exit 1; }
 cp -R "$ROOT/web/world/dist" "$STAGE/web/world/dist"
+
+# 데몬이 지금 판을 알고 새 판이 나왔는지 견주는 데 쓴다(crates/nh-daemon/src/update.rs).
+printf '%s\n' "$LABEL" >"$STAGE/VERSION"
 
 cp "$ROOT/README.md" "$STAGE/"
 # README 맨 위의 로고가 깨지지 않게 그 파일만 같은 자리에 넣는다.

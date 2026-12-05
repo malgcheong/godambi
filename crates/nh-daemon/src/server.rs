@@ -77,6 +77,8 @@ async fn connection(
     // 구독을 먼저 걸고 목록을 찍는다. 그 사이의 변화는 중복으로 올 수 있지만 빠지지는 않는다.
     let mut bus = shared.bus.subscribe();
     sink.send(text(&shared.hello())).await?;
+    // 새 판 상태는 묻지 않아도 알려 준다(옛 데몬에 묻는 명령을 보내면 오류가 되니 화면은 묻지 않는다).
+    sink.send(text(&ServerMsg::Update { info: crate::update::info() })).await?;
 
     loop {
         tokio::select! {
@@ -157,6 +159,13 @@ fn to_member(shared: &Shared, member_id: &str, cmd: Cmd) -> Result<(), String> {
 async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), String> {
     let msg: ClientMsg = serde_json::from_str(body).map_err(|e| format!("알 수 없는 명령이에요: {e}"))?;
     let explain = |e: anyhow::Error| format!("{e:#}");
+    // 사용자가 무언가 시킨 직후에는 새 판으로 스스로 다시 켜지 않는다(update.rs).
+    if matches!(
+        msg,
+        ClientMsg::SendMessage { .. } | ClientMsg::Route { .. } | ClientMsg::ResolvePermission { .. } | ClientMsg::Assign { .. }
+    ) {
+        crate::update::touch();
+    }
     match msg {
         ClientMsg::GetHistory { member_id, limit } => {
             to_member(shared, &member_id, Cmd::History { conn_id, limit: limit.min(MAX_HISTORY) })
@@ -437,6 +446,15 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             *shared.session_model.lock().unwrap_or_else(|p| p.into_inner()) = (engine, model.clone());
             tracing::info!("새 세션 모델: {engine:?} {model:?}");
             shared.broadcast(ServerMsg::Settings { settings: shared.settings() });
+            Ok(())
+        }
+        ClientMsg::GetUpdate => {
+            shared.send_to(conn_id, ServerMsg::Update { info: crate::update::info() });
+            Ok(())
+        }
+        ClientMsg::UpdateAction { action } => crate::update::act(shared, action).map_err(explain),
+        ClientMsg::SetAutoUpdate { on } => {
+            crate::update::set_auto(shared, on);
             Ok(())
         }
         ClientMsg::ListSchedules => {

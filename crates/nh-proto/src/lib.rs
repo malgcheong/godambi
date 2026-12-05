@@ -512,6 +512,47 @@ pub struct RemotePeer {
     pub online: bool,
 }
 
+/// 고담비 자체의 새 판(업데이트) 상태. 바뀔 때마다 모든 화면에 통째로 다시 온다.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct UpdateInfo {
+    /// 지금 도는 판의 이름표(`v0.2.2`). 소스에서 빌드해 띄웠으면 없다.
+    pub current: Option<String>,
+    /// 깔린 방식: `"mac_app"`(고담비.app), `"bundle"`(install.sh·install.ps1 로 푼 묶음), `"none"`(스스로 올릴 수 없음).
+    pub install: String,
+    /// 릴리스에서 찾은 최신 판. 아직 확인하지 않았거나 못 찾았으면 없다.
+    pub latest: Option<String>,
+    /// `"off"`(여기서는 스스로 못 올림), `"idle"`(최신이거나 아직 확인 전), `"checking"`, `"available"`(새 판이 있음),
+    /// `"downloading"`, `"ready"`(받아 두었고 다시 켜면 바뀜), `"waiting"`(일하는 세션이 끝나기를 기다림),
+    /// `"applying"`(바꿔 끼우고 다시 켜는 중), `"failed"`.
+    pub state: String,
+    /// 받아 둔 새 판을 모두 쉴 때 알아서 바꿔 끼울지.
+    pub auto: bool,
+    /// 마지막으로 새 판을 확인한 시각(ms).
+    pub checked_ms: Option<i64>,
+    /// `waiting` 일 때: 아직 일하는 세션 수.
+    #[serde(default)]
+    pub busy: u32,
+    /// 방금 이 판으로 올라왔으면 그 전 판의 이름표(화면이 한 번 알려 준다).
+    #[serde(default)]
+    pub updated_from: Option<String>,
+    /// 실패했거나 스스로 못 올리는 까닭 한 줄.
+    pub message: Option<String>,
+    /// 새 판의 릴리스 글 주소.
+    pub notes_url: Option<String>,
+}
+
+/// 「업데이트」 에서 누르는 일.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateActionKind {
+    /// 지금 새 판이 있는지 확인한다.
+    Check,
+    /// 새 판을 받아(아직이면) 일하는 세션이 없을 때 바꿔 끼우고 다시 켠다.
+    Apply,
+    /// 기다리던 바꿔 끼우기를 그만둔다(받아 둔 것은 남는다).
+    Cancel,
+}
+
 /// 「원격 접속」 에서 누르는 일.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -941,6 +982,8 @@ pub enum ServerMsg {
     PushDevices { devices: Vec<PushDevice>, relay: bool },
     /// [`ClientMsg::RegisterPushDevice`] 를 보낸 화면에만: 등록된 기기의 번호.
     PushRegistered { id: String },
+    /// 고담비 새 판 상태. [`ClientMsg::GetUpdate`] 에는 그 화면에만, 바뀔 때는 모든 화면에 온다.
+    Update { info: UpdateInfo },
     /// 화면이 보낸 명령을 처리하지 못했다.
     Error { message: String },
 }
@@ -1130,6 +1173,12 @@ pub enum ClientMsg {
     /// 데몬은 모양을 따지지 않고(JSON 객체인지와 크기만 본다) 데이터 폴더의 `room.json` 에 둔다.
     /// 답은 모든 화면에 [`ServerMsg::RoomSaved`].
     SaveRoom { layout: Option<String> },
+    /// 고담비 새 판 상태를 달라. 답은 [`ServerMsg::Update`].
+    GetUpdate,
+    /// 새 판 확인·올리기·그만두기. 상태가 바뀌면 모든 화면에 [`ServerMsg::Update`].
+    UpdateAction { action: UpdateActionKind },
+    /// 받아 둔 새 판을 모두 쉴 때 알아서 바꿔 끼울지 정한다(데이터 폴더의 `update.json` 에 남는다).
+    SetAutoUpdate { on: bool },
 }
 
 #[cfg(test)]

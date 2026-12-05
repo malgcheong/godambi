@@ -16,7 +16,7 @@ import { PREVIEW_EVENT, RouteStage, afterHandoff } from './RouteStage';
 import { clearNotices, markAllRead, markToastRead, startNotify, toggleNotify, useNotices, useNotifyMode, usePresent, type NotifyMode } from './notify';
 import { UsageView } from './Usage';
 import { UsageTable } from './UsageTable';
-import { EngineLogo, SettingsView } from './Engines';
+import { EngineLogo, SettingsView, UpdateBanner } from './Engines';
 import { ServerSwitch } from './Remote';
 import { Onboarding, onboardingClosed } from './Onboarding';
 import { MergeLayer, RemoveLayer } from './Merge';
@@ -860,6 +860,7 @@ export function App() {
         </div>
         {!connected && <div className="banner">{everConnected ? '데몬과 끊겼어요. 다시 붙는 중이에요.' : '데몬을 기다리는 중이에요.'}</div>}
         {mismatch && <div className="banner bad">{mismatch}</div>}
+        <UpdateBanner />
         {error && <div className="banner bad">{error.text}</div>}
       </div>
 

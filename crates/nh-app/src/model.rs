@@ -317,6 +317,7 @@ impl Model {
             ServerMsg::MemberProfile { member_id, persona } => vec![Effect::Profile { member_id, persona }],
             // `nh` 명령이 받는 답이다. 화면은 쓰지 않는다.
             ServerMsg::Assigned { .. }
+            | ServerMsg::Update { .. }
             | ServerMsg::Manuals { .. }
             | ServerMsg::Manual { .. }
             | ServerMsg::Memories { .. }

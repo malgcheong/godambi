@@ -220,6 +220,22 @@ export interface AppSettings {
   daemon_exe?: string | null;
 }
 
+// 고담비 자체의 새 판 상태(nh-proto 의 UpdateInfo). 접속하면 데몬이 알아서 보내고, 바뀔 때마다 다시 온다. 옛 데몬은 보내지 않는다.
+export interface UpdateInfo {
+  // 지금 도는 판(v0.2.2). 소스에서 띄운 데몬은 null.
+  current: string | null;
+  install: 'mac_app' | 'bundle' | 'none';
+  latest: string | null;
+  // off: 여기서는 스스로 못 올림. ready: 받아 두었고 다시 켜면 바뀜. waiting: 일하는 세션이 끝나기를 기다림.
+  state: 'off' | 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'waiting' | 'applying' | 'failed';
+  auto: boolean;
+  checked_ms: number | null;
+  busy?: number;
+  updated_from?: string | null;
+  message: string | null;
+  notes_url: string | null;
+}
+
 export interface UsageDay {
   day: string;
   member_id: string;
@@ -437,6 +453,8 @@ export interface State {
   push: PushDevices | null;
   // 데몬 설정. 아직 받지 않았으면 null.
   settings: AppSettings | null;
+  // 고담비 새 판 상태. 옛 데몬이면 끝까지 null.
+  update: UpdateInfo | null;
   schedules: Schedule[];
   schedulesLoaded: boolean;
   toasts: Toast[];
@@ -572,6 +590,7 @@ let state: State = {
   remote: null,
   push: null,
   settings: null,
+  update: null,
   schedules: [],
   schedulesLoaded: false,
   toasts: [],
@@ -779,6 +798,17 @@ export function apply(raw: unknown): void {
     case 'settings':
       set({ settings: msg.settings as AppSettings });
       return;
+    case 'update': {
+      const info = msg.info as UpdateInfo;
+      // 데몬이 새 판으로 다시 켜졌으면 화면도 새 판으로 받아 온다(열려 있던 탭은 옛 화면 그대로라서).
+      const before = state.update?.current;
+      if (before && info.current && before !== info.current) {
+        window.location.reload();
+        return;
+      }
+      set({ update: info });
+      return;
+    }
     case 'engine_job': {
       const job = msg.job as EngineJob;
       set({ engineJobs: { ...state.engineJobs, [job.engine]: job } });
