@@ -51,7 +51,7 @@ function join(path: string, name: string): string {
 }
 
 // 데몬이 내주는 파일 주소. 같은 폴더의 그림·자료가 따라 보이게 폴더 기준 경로 그대로.
-function fileUrl(root: string, path: string): string {
+export function fileUrl(root: string, path: string): string {
   return `${BASE}/files/${root}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 

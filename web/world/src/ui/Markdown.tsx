@@ -77,7 +77,7 @@ export function openLink(event: { target: EventTarget }): boolean {
 // 글 속 리포트 경로(리포트 폴더 안의 .md/.html). 리포트 폴더 기준 경로를 돌려준다.
 const REPORT_PATH = /[A-Za-z]:[\\/][^\s`'"<>|]*?\.(?:md|html?)\b|(?:^|[\s(`'"])((?:[\w.-]+[\\/])*reports[\\/][^\s`'"<>|]*?\.(?:md|html?))\b/gi;
 
-function reportFileOf(raw: string): string | null {
+export function reportFileOf(raw: string): string | null {
   const path = raw.trim().replace(/\\/g, '/');
   const dir = getState().reportsDir.replace(/\\/g, '/').replace(/\/+$/, '');
   if (dir && path.toLowerCase().startsWith(`${dir.toLowerCase()}/`)) return path.slice(dir.length + 1);
@@ -85,6 +85,24 @@ function reportFileOf(raw: string): string | null {
   const tail = dir.split('/').pop()?.toLowerCase() ?? 'reports';
   const at = path.toLowerCase().lastIndexOf(`/${tail}/`);
   return at >= 0 ? path.slice(at + tail.length + 2) : null;
+}
+
+// 글이 가리키는 리포트 파일(리포트 폴더 기준 경로)을 나온 차례대로, 겹치지 않게 모은다.
+// 줄 안의 코드(`경로`), 링크의 주소([글](경로)), 글 속 경로를 본다. 채팅이 답 아래에 리포트 카드를 붙이는 데 쓴다.
+export function reportFilesIn(text: string): string[] {
+  if (!/\.(md|html?)/i.test(text)) return [];
+  const found: string[] = [];
+  const add = (raw: string): void => {
+    const file = reportFileOf(raw);
+    if (file && !found.includes(file)) found.push(file);
+  };
+  const hits: Array<[number, string]> = [];
+  for (const m of text.matchAll(/`([^`\n]+\.(?:md|html?))`/gi)) hits.push([m.index ?? 0, m[1]]);
+  for (const m of text.matchAll(/\]\(<?([^)\n>]+\.(?:md|html?))>?\)/gi)) hits.push([m.index ?? 0, m[1]]);
+  for (const m of text.matchAll(REPORT_PATH)) hits.push([m.index ?? 0, m[1] ?? m[0]]);
+  hits.sort((a, b) => a[0] - b[0]);
+  for (const [, raw] of hits) add(raw);
+  return found;
 }
 
 // 리포트 경로를 누를 수 있게 표시한다: 줄 안의 코드(`경로`)는 그 칸째로, 글 속 경로는 그 부분만.

@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { EngineLogo, openDiskAccessSettings } from './Engines';
 import { Face, useFaces } from './Face';
 import { Markdown, openLink } from './Markdown';
+import { ReportCards } from './ReportCards';
 import { errorBody, NoticeLine } from './Notice';
 import { isSendKey, isTouchDevice, sendHint } from './touch';
 import {
@@ -262,6 +263,7 @@ const ItemView = memo(function ItemView({ item, members, latest = false }: { ite
         return (
           <div className="row">
             <Markdown text={kind.text} />
+            <ReportCards text={kind.text} />
           </div>
         );
       }
@@ -270,6 +272,7 @@ const ItemView = memo(function ItemView({ item, members, latest = false }: { ite
           {parts.before.trim() && <Markdown text={parts.before} />}
           <DecisionCard text={parts.decision} memberId={item.member_id} latest={latest} />
           {parts.after.trim() && <Markdown text={parts.after} />}
+          <ReportCards text={kind.text} />
         </div>
       );
     }
