@@ -124,6 +124,40 @@ pub fn ensure_report_manual(data_dir: &Path, reports_dir: &Path) -> std::io::Res
     }
 }
 
+const PHOTO_MANUAL: &str = include_str!("../../../packaging/team/seed/manuals/화면-고친-일-보고.md");
+const PHOTO_TOOLS: [(&str, &str); 2] = [
+    ("shot.mjs", include_str!("../../../packaging/team/seed/manuals/_도구/사진-보고/shot.mjs")),
+    ("전후-양식.html", include_str!("../../../packaging/team/seed/manuals/_도구/사진-보고/전후-양식.html")),
+];
+
+/// 「화면 고친 일 보고(사진 전·후)」 매뉴얼과 사진 도구가 없으면 넣는다.
+/// 이름이 `화면-고친-일` 로 시작하는 매뉴얼이 이미 있으면(사람이 고쳐 쓴 것 포함) 그대로 두고,
+/// 사람이 치운 적이 있으면(`_지운것` 에 있으면) 되살리지 않는다.
+pub fn ensure_photo_manual(data_dir: &Path) -> std::io::Result<()> {
+    const STEM: &str = "화면-고친-일";
+    let dir = dir(data_dir);
+    let has = |folder: &Path| {
+        std::fs::read_dir(folder)
+            .map(|entries| entries.flatten().any(|e| e.file_name().to_string_lossy().starts_with(STEM)))
+            .unwrap_or(false)
+    };
+    if has(&dir.join("_지운것")) {
+        return Ok(());
+    }
+    let tools = dir.join("_도구").join("사진-보고");
+    std::fs::create_dir_all(&tools)?;
+    for (name, body) in PHOTO_TOOLS {
+        let path = tools.join(name);
+        if !path.exists() {
+            std::fs::write(path, body)?;
+        }
+    }
+    if has(&dir) {
+        return Ok(());
+    }
+    std::fs::write(dir.join("화면-고친-일-보고.md"), PHOTO_MANUAL)
+}
+
 /// 매뉴얼 목록(이름순). 머리말에 이름이 없으면 파일 이름을 쓴다.
 pub fn list(data_dir: &Path) -> Vec<ManualInfo> {
     let Ok(entries) = std::fs::read_dir(dir(data_dir)) else { return Vec::new() };
@@ -308,6 +342,31 @@ mod tests {
             manuals.iter().map(|m| (m.name.as_str(), m.description.as_str(), m.owner.as_deref())).collect::<Vec<_>>(),
             [("나", "설명", Some("alice")), ("머리말-없음", "", None)]
         );
+        std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
+    fn 사진_보고_매뉴얼과_도구를_넣는다() {
+        let data = std::env::temp_dir().join(format!("nh-manuals-test-{}", uuid::Uuid::new_v4()));
+        ensure(&data).unwrap();
+        ensure_photo_manual(&data).unwrap();
+        let names: Vec<String> = list(&data).into_iter().map(|m| m.name).collect();
+        assert!(names.iter().any(|n| n == "화면 고친 일 보고(사진 전·후)"), "{names:?}");
+        let tools = dir(&data).join("_도구").join("사진-보고");
+        assert!(tools.join("shot.mjs").is_file());
+        assert!(tools.join("전후-양식.html").is_file());
+
+        // 사람이 고쳐 쓴 매뉴얼과 도구는 덮어쓰지 않는다. 같은 일의 다른 이름 매뉴얼이 있으면 또 넣지 않는다.
+        std::fs::rename(dir(&data).join("화면-고친-일-보고.md"), dir(&data).join("화면-고친-일-영상-보고.md")).unwrap();
+        std::fs::write(tools.join("shot.mjs"), "내가 고침").unwrap();
+        ensure_photo_manual(&data).unwrap();
+        assert!(!dir(&data).join("화면-고친-일-보고.md").exists());
+        assert_eq!(std::fs::read_to_string(tools.join("shot.mjs")).unwrap(), "내가 고침");
+
+        // 치운 것은 되살리지 않는다.
+        remove(&data, "화면-고친-일-영상-보고").unwrap();
+        ensure_photo_manual(&data).unwrap();
+        assert!(!list(&data).iter().any(|m| m.name.starts_with("화면 고친 일")));
         std::fs::remove_dir_all(&data).unwrap();
     }
 

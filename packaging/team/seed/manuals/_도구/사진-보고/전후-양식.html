@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>무엇을 고쳤는지 한 줄 제목</title>
+<meta name="nh-author" content="내 이름">
+<meta name="nh-request" content="받은 요청 한 줄">
+<meta name="nh-summary" content="결론 한두 문장">
+<meta name="nh-decide" content="정할 것 한 줄 (없으면 이 줄을 지운다)">
+<style>
+  :root { --bg: #ffffff; --ink: #1f2328; --dim: #636c76; --card: #f3f4f6; --line: #d5d9de; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17191c; --ink: #eceef1; --dim: #9aa3ad; --card: #23262b; --line: #3a3f46; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px 48px; background: var(--bg); color: var(--ink); font: 16px/1.65 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lead { margin: 0 0 18px; color: var(--dim); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  figcaption { font-weight: 700; margin-bottom: 6px; }
+  img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+  details { margin-top: 26px; background: var(--card); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 700; }
+  h2 { font-size: 17px; margin: 18px 0 4px; }
+  ul { margin: 4px 0; padding-left: 20px; }
+  .phone { max-width: 320px; margin-top: 10px; }
+  code { font-size: 13.5px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <!-- 첫 화면에는 제목, 한 줄, 사진 한 쌍만 둔다. 나머지는 「더 보기」 안에 쓴다. -->
+  <h1>무엇을 고쳤는지 한 줄 제목</h1>
+  <p class="lead">고친 뒤 무엇이 달라졌는지 한 줄.</p>
+
+  <div class="pair">
+    <figure><figcaption>전</figcaption><img src="before.png" alt="고치기 전: 어떤 모습이었는지"></figure>
+    <figure><figcaption>후</figcaption><img src="after.png" alt="고친 뒤: 어떤 모습이 됐는지"></figure>
+  </div>
+
+  <details>
+    <summary>더 보기</summary>
+
+    <h2>결론</h2>
+    <ul>
+      <li>세 줄 이내. 무엇이 어떻게 달라졌는지.</li>
+    </ul>
+
+    <h2>범위</h2>
+    <ul>
+      <li>무엇을 고쳤고 무엇은 건드리지 않았는지.</li>
+    </ul>
+
+    <h2>확인한 것</h2>
+    <ul>
+      <li>돌려 본 것과 결과(빌드, 시험, 열어 본 폭).</li>
+    </ul>
+    <!-- 휴대폰 폭 사진이 있으면 쓴다. 없으면 이 줄을 지운다. -->
+    <figure class="phone"><figcaption>휴대폰 폭</figcaption><img src="after-phone.png" alt="휴대폰 폭에서의 모습"></figure>
+
+    <h2>확인 못 한 것 · 추정</h2>
+    <ul>
+      <li>안 찍은 화면, 눌러 보지 않은 것. 추정은 추정이라고 적는다.</li>
+    </ul>
+
+    <h2>정할 것</h2>
+    <ul>
+      <li><b>안 하나 (추천)</b>: 고르면 어떻게 되는지.</li>
+      <li><b>안 둘</b>: 고르면 어떻게 되는지.</li>
+    </ul>
+
+    <h2>다음 할 일</h2>
+    <ul>
+      <li>없으면 "없음".</li>
+    </ul>
+
+    <h2>부록</h2>
+    <ul>
+      <li>고친 파일, 커밋, 돌린 명령.</li>
+    </ul>
+  </details>
+</main>
+</body>
+</html>

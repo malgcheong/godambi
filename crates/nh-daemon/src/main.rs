@@ -135,6 +135,7 @@ async fn main() -> Result<()> {
     let reports_dir = cfg.reports_dir.clone().unwrap_or_else(|| data_dir.join("reports"));
     reports::ensure(&reports_dir).with_context(|| format!("리포트 폴더를 만들지 못했어요: {}", reports_dir.display()))?;
     manuals::ensure_report_manual(&data_dir, &reports_dir).context("「리포트 쓰기」 매뉴얼을 쓰지 못했어요")?;
+    manuals::ensure_photo_manual(&data_dir).context("「화면 고친 일 보고」 매뉴얼을 쓰지 못했어요")?;
     // 기억은 데이터 폴더 아래 `memory/` 에 모은다. 서랍과 구성원의 작업 폴더 것을 먼저 옮겨 온다
     // (노트 화면과 분류기는 세션이 뜨기 전에도 기억을 읽는다).
     memory::set_root(&data_dir);
