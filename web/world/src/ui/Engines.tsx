@@ -10,7 +10,7 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { bridge } from '../bridge';
 import { ROOMS, switchRoom, type RoomName } from '../room-choice';
 import { AvatarSettings, useAnimalReady } from './Decor';
@@ -447,7 +447,7 @@ export function UpdateBanner() {
 }
 
 // 「시키기」 연출 켜기·끄기(이 기기에만 저장)와 미리 보기.
-function StageSettings() {
+function StageSettings({ onChange }: { onChange?: (on: boolean) => void }) {
   const [on, setOn] = useState(stageEnabled);
   const reduced = reducedMotion();
   return (
@@ -460,6 +460,7 @@ function StageSettings() {
         onChange={(value) => {
           setStageEnabled(value);
           setOn(value);
+          onChange?.(value);
         }}
       />
       <Button label="미리 보기" size="sm" variant="secondary" onClick={previewStage} />
@@ -488,7 +489,6 @@ export function SettingsView() {
   const connected = useStore((s) => s.connected);
   const [checking, setChecking] = useState(false);
   const animalReady = useAnimalReady();
-  const scroll = useRef<HTMLDivElement>(null);
 
   const check = (): void => {
     setChecking(true);
@@ -501,27 +501,71 @@ export function SettingsView() {
 
   // macOS 데몬만 디스크 권한 구역을 보인다(옛 데몬·다른 OS 는 값이 없다).
   const diskKnown = useStore((s) => typeof s.settings?.disk_access === 'boolean');
-  const updateOn = useStore((s) => updateShown(s.update));
-  const sections: Array<[string, string]> = [['room', '방'], ['ai', 'AI 연결'], ['session', '새 세션'], ...(diskKnown ? [['disk', '디스크 권한'] as [string, string]] : []), ...(animalReady ? [['avatar', '캐릭터'] as [string, string]] : []), ['stage', '시키기 연출'], ['remote', '다른 기기'], ...(updateOn ? [['update', '업데이트'] as [string, string]] : [])];
-  const jump = (id: string): void => scroll.current?.querySelector(`#set-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const update = useStore((s) => s.update);
+  const updateOn = updateShown(update);
+
+  // 왼쪽 목차에 구역 이름과 지금 값을 같이 적는다. 구역을 열지 않아도 설정이 보이게 하려는 것이다(2026-12-05).
+  // 구역은 고른 것 하나만 그리므로, 값에 쓸 것은 여기서 미리 받아 둔다.
+  const settings = useStore((s) => s.settings);
+  const push = useStore((s) => s.push);
+  const [room, setRoom] = useState<RoomName | null>(null);
+  const [avatar, setAvatar] = useState<'ghost' | 'animal'>('ghost');
+  const [stageOn, setStageOn] = useState(stageEnabled);
+  useEffect(() => bridge.room.on(setRoom, true), []);
+  useEffect(() => bridge.avatar.on(setAvatar, true), []);
+  useEffect(() => {
+    if (!connected) return;
+    bridge.send({ type: 'get_settings' });
+    bridge.send({ type: 'list_push_devices' });
+  }, [connected]);
+  const linked = engines?.filter((engine) => engine.path && engine.logged_in !== false).length;
+  const sessionNow = settings
+    ? [settings.session_engine === 'codex' ? 'ChatGPT' : settings.session_engine === 'claude' ? 'Claude' : null, settings.session_approval === 'auto' ? '묻지 않음' : '물어봄'].filter(Boolean).join(' · ')
+    : '';
+  const updateNow = !update
+    ? ''
+    : update.state === 'available' || update.state === 'ready' || update.state === 'waiting'
+      ? `새 판 ${update.latest ?? ''}`.trim()
+      : update.state === 'failed'
+        ? '올리지 못함'
+        : (update.current ?? '');
+  // [id, 이름, 지금 값]. 값을 아직 모르면 빈 글이다.
+  const sections: Array<[string, string, string]> = [
+    ['room', '방', ROOMS.find(([name]) => name === room)?.[1] ?? ''],
+    ['ai', 'AI 연결', linked === undefined ? '' : linked > 0 ? `${linked}개 연결됨` : '연결 안 됨'],
+    ['session', '새 세션', sessionNow],
+    ...(diskKnown ? [['disk', '디스크 권한', settings?.disk_access ? '켜짐' : '꺼짐'] as [string, string, string]] : []),
+    ...(animalReady ? [['avatar', '캐릭터', avatar === 'animal' ? '동물' : '유령'] as [string, string, string]] : []),
+    ['stage', '시키기 연출', stageOn && !reducedMotion() ? '켜짐' : '꺼짐'],
+    ['remote', '다른 기기', push ? (push.devices.length > 0 ? `휴대폰 ${push.devices.length}대` : '휴대폰 없음') : ''],
+    ...(updateOn ? [['update', '업데이트', updateNow] as [string, string, string]] : []),
+  ];
+  const [picked, setPicked] = useState('room');
+  // 고른 구역이 사라지면(예: 캐릭터 파일이 없어짐) 첫 구역을 보인다.
+  const cur = sections.some(([id]) => id === picked) ? picked : sections[0][0];
 
   return (
     <div className="sheet-body settings-view">
       <div className="sheet-head set-top">
         <h2>설정</h2>
-        <nav className="set-nav" aria-label="설정 구역">
-          {sections.map(([id, label]) => (
-            <button key={id} type="button" onClick={() => jump(id)}>
-              {label}
+      </div>
+      <div className="set-wrap">
+        <nav className="set-rail" aria-label="설정 구역">
+          {sections.map(([id, label, now]) => (
+            <button key={id} type="button" aria-pressed={id === cur} onClick={() => setPicked(id)}>
+              <b>{label}</b>
+              {now && <small>{now}</small>}
             </button>
           ))}
         </nav>
-      </div>
-      <div className="set-scroll" ref={scroll}>
-        <div className="set-col">
+        <div className="set-scroll" key={cur}>
+          <div className="set-col">
+          {cur === 'room' && (
           <Section id="room" title="방" note="체육관 화면에 어느 방을 띄울지 골라요. 이 기기에만 저장돼요.">
             <RoomSettings />
           </Section>
+          )}
+          {cur === 'ai' && (
           <Section
             id="ai"
             title="AI 연결"
@@ -548,6 +592,8 @@ export function SettingsView() {
               </div>
             )}
           </Section>
+          )}
+          {cur === 'session' && (
           <Section
             id="session"
             title="새 세션"
@@ -555,19 +601,23 @@ export function SettingsView() {
           >
             <SessionSettings />
           </Section>
-          {diskKnown && (
+          )}
+          {cur === 'disk' && (
             <Section id="disk" title="디스크 권한" note="macOS 가 바탕화면·문서·사진 같은 폴더를 지켜요. 세션이 이 폴더들을 읽으려면 데몬에 권한을 줘야 해요.">
               <DiskAccessSettings />
             </Section>
           )}
-          {animalReady && (
+          {cur === 'avatar' && (
             <Section id="avatar" title="캐릭터" note="방에 보이는 구성원의 모습을 골라요.">
               <AvatarSettings />
             </Section>
           )}
+          {cur === 'stage' && (
           <Section id="stage" title="시키기 연출" note={`시킬 때 배달꾼이 방에 들어와 맞는 세션을 골라 일을 건네줘요. 세션을 직접 고르면 오지 않아요. 이 기기에만 저장돼요.`}>
-            <StageSettings />
+            <StageSettings onChange={setStageOn} />
           </Section>
+          )}
+          {cur === 'remote' && (
           <Section id="remote" title="다른 기기에서 쓰기" note="휴대폰이나 다른 컴퓨터에서 이 고담비를 열고, 여러 컴퓨터의 고담비를 오가요.">
             <div className="engine-list">
               <RemoteSection />
@@ -575,11 +625,13 @@ export function SettingsView() {
               {!IN_APP && <ServerListSection />}
             </div>
           </Section>
-          {updateOn && (
+          )}
+          {cur === 'update' && (
             <Section id="update" title="업데이트" note="새 판이 나오면 이 컴퓨터의 고담비를 스스로 올려요.">
               <UpdateSettings />
             </Section>
           )}
+          </div>
         </div>
       </div>
     </div>
