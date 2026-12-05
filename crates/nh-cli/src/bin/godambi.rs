@@ -2,6 +2,7 @@
 //! 불러 화면 주소를 받아 간다. 그 변수 없이 바로 돌리면 브라우저로 화면을 연다.
 //!
 //! 하는 일은 run.sh 와 같다: 데몬이 안 떠 있으면 옆의 `godambi-daemon` 을 띄우고, 화면 주소를 알려 준다.
+//! 떠 있는 데몬이 이 앱의 옛 판이면(앱을 새 판으로 바꿔 깔았는데 데몬은 그대로 남은 경우) 모두 쉴 때 내리고 새로 띄운다.
 //! 데몬은 이 프로그램과 떨어진 프로세스 그룹으로 띄워서, 이 프로그램이 끝나도 구성원 세션과 함께 계속 돈다.
 //!
 //! Finder 가 띄운 앱의 PATH 는 `/usr/bin:/bin:/usr/sbin:/sbin` 뿐이라 데몬이 `claude` 를 못 찾는다.
@@ -48,6 +49,9 @@ mod unix {
         let port = port(&data_dir(&home));
         let url = format!("http://127.0.0.1:{port}/");
 
+        if running(port) {
+            refresh_stale_daemon(bin, port);
+        }
         if !running(port) {
             start_daemon(bin, &home, port)?;
         }
@@ -89,6 +93,139 @@ mod unix {
     fn running(port: u16) -> bool {
         let addr = SocketAddr::from(([127, 0, 0, 1], port));
         TcpStream::connect_timeout(&addr, Duration::from_millis(500)).is_ok()
+    }
+
+    /// 앱을 새 판으로 바꿔 깔아도 옛 데몬은 계속 돈다(앱을 꺼도 데몬은 남으니까). 그러면 화면만 새 판이고
+    /// 새 기능(스스로 올리기 등)은 켜지지 않는다. 떠 있는 데몬이 이 앱 묶음의 것이고, 실행 파일이 데몬이 뜬 뒤에
+    /// 바뀌었으면 옛 판이다. 일하는 세션이 없을 때만 내린다(다음에 앱을 켤 때 다시 본다).
+    /// 다른 자리에서 뜬 데몬(저장소에서 빌드해 띄운 것 등)은 건드리지 않는다.
+    fn refresh_stale_daemon(bin: &Path, port: u16) {
+        let daemon = bin.join("godambi-daemon");
+        let Some(pid) = listener_pid(port) else { return };
+        let Some((elapsed, command)) = process_info(pid) else { return };
+        let same = match (std::fs::canonicalize(&command), std::fs::canonicalize(&daemon)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        };
+        if !same {
+            return;
+        }
+        let Ok(meta) = std::fs::metadata(&daemon) else { return };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        // ctime 은 파일을 바꿔 넣은 시각이다(mtime 은 복사해도 만든 때 그대로라 쓸 수 없다).
+        if !replaced_after_start(std::os::unix::fs::MetadataExt::ctime(&meta), now, elapsed) {
+            return;
+        }
+        match busy_members(port) {
+            Some(0) => {}
+            Some(n) => {
+                eprintln!("데몬이 옛 판이지만 일하는 세션이 {n}개 있어 그대로 둬요.");
+                return;
+            }
+            None => {
+                eprintln!("데몬이 옛 판이지만 쉬는지 알 수 없어 그대로 둬요.");
+                return;
+            }
+        }
+        eprintln!("옛 판 데몬({pid})을 내리고 새 판으로 띄워요.");
+        let pid = pid.to_string();
+        let _ = Command::new("/bin/kill").args(["-TERM", &pid]).status();
+        if !wait_stopped(port, Duration::from_secs(8)) {
+            let _ = Command::new("/bin/kill").args(["-KILL", &pid]).status();
+            wait_stopped(port, Duration::from_secs(4));
+        }
+    }
+
+    fn wait_stopped(port: u16, timeout: Duration) -> bool {
+        let started = Instant::now();
+        while started.elapsed() < timeout {
+            if !running(port) {
+                return true;
+            }
+            sleep(Duration::from_millis(200));
+        }
+        !running(port)
+    }
+
+    /// 그 포트에서 듣는 프로세스.
+    fn listener_pid(port: u16) -> Option<u32> {
+        let out = Command::new("/usr/sbin/lsof")
+            .args(["-nP", &format!("-iTCP:{port}"), "-sTCP:LISTEN", "-t"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        String::from_utf8_lossy(&out.stdout).lines().next()?.trim().parse().ok()
+    }
+
+    /// 프로세스가 뜬 지 몇 초인지와 실행 파일 경로.
+    fn process_info(pid: u32) -> Option<(i64, PathBuf)> {
+        let out = Command::new("/bin/ps")
+            .args(["-o", "etime=", "-o", "comm=", "-p", &pid.to_string()])
+            // Finder 가 띄운 앱에는 로케일이 없다. 그러면 ps 가 경로의 한글(고담비.app)을 `\240` 꼴로 바꿔 찍는다.
+            .env("LC_ALL", "en_US.UTF-8")
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let (etime, command) = text.trim().split_once(char::is_whitespace)?;
+        Some((parse_etime(etime)?, PathBuf::from(command.trim())))
+    }
+
+    /// ps 의 etime(`[[일-]시:]분:초`)을 초로.
+    pub(crate) fn parse_etime(text: &str) -> Option<i64> {
+        let (days, rest) = match text.split_once('-') {
+            Some((days, rest)) => (days.parse::<i64>().ok()?, rest),
+            None => (0, text),
+        };
+        let mut secs = 0i64;
+        let parts: Vec<&str> = rest.split(':').collect();
+        if !(2..=3).contains(&parts.len()) {
+            return None;
+        }
+        for part in parts {
+            secs = secs * 60 + part.parse::<i64>().ok()?;
+        }
+        Some(days * 86_400 + secs)
+    }
+
+    /// 실행 파일이 프로세스가 뜬 뒤에 바뀌었나. ps 의 시간은 초 단위라 몇 초의 틈을 둔다.
+    pub(crate) fn replaced_after_start(file_changed: i64, now: i64, elapsed: i64) -> bool {
+        file_changed > now - elapsed + 3
+    }
+
+    /// 데몬에 붙어 첫 인사에서 일하는 세션 수를 센다. 인사를 못 받거나 못 읽으면 None.
+    fn busy_members(port: u16) -> Option<u32> {
+        let (mut socket, _) = tungstenite::connect(format!("ws://127.0.0.1:{port}")).ok()?;
+        if let tungstenite::stream::MaybeTlsStream::Plain(stream) = socket.get_ref() {
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+        }
+        for _ in 0..5 {
+            match socket.read().ok()? {
+                tungstenite::Message::Text(body) => return count_busy(body.as_str()),
+                tungstenite::Message::Close(_) => return None,
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// 인사(hello)의 구성원 상태에서 쉬지 않는 것을 센다. 옛 데몬의 인사도 읽도록 필요한 칸만 본다.
+    pub(crate) fn count_busy(hello: &str) -> Option<u32> {
+        let value: serde_json::Value = serde_json::from_str(hello).ok()?;
+        let members = value.get("members")?.as_array()?;
+        let busy = members
+            .iter()
+            .filter(|m| {
+                let state = m.get("status").and_then(|s| s.get("state")).and_then(|s| s.as_str());
+                !matches!(state, Some("offline" | "idle" | "failed"))
+            })
+            .count();
+        Some(busy as u32)
     }
 
     fn start_daemon(bin: &Path, home: &Path, port: u16) -> Result<(), String> {
@@ -194,7 +331,38 @@ mod unix {
 
     #[cfg(test)]
     mod tests {
-        use super::parse_port;
+        use super::{count_busy, parse_etime, parse_port, replaced_after_start};
+
+        #[test]
+        fn ps_의_지난_시간을_초로_읽는다() {
+            assert_eq!(parse_etime("00:07"), Some(7));
+            assert_eq!(parse_etime("12:34"), Some(754));
+            assert_eq!(parse_etime("01:02:03"), Some(3723));
+            assert_eq!(parse_etime("2-01:02:03"), Some(2 * 86_400 + 3723));
+            assert_eq!(parse_etime("abc"), None);
+        }
+
+        #[test]
+        fn 데몬이_뜬_뒤에_바뀐_실행_파일만_옛_판으로_본다() {
+            // 100초 전에 뜬 데몬(뜬 시각 900).
+            assert!(replaced_after_start(950, 1000, 100));
+            assert!(!replaced_after_start(800, 1000, 100));
+            // 바꿔 넣자마자 뜬 데몬은 옛 판이 아니다.
+            assert!(!replaced_after_start(901, 1000, 100));
+        }
+
+        #[test]
+        fn 인사에서_일하는_세션을_센다() {
+            let hello = r#"{"type":"hello","members":[
+                {"id":"s1","status":{"state":"offline"}},
+                {"id":"s2","status":{"state":"idle"}},
+                {"id":"s3","status":{"state":"using_tool","tool":"Bash"}},
+                {"id":"s4","status":{"state":"background","count":1}},
+                {"id":"s5","status":{"state":"failed","error":"x"}}]}"#;
+            assert_eq!(count_busy(hello), Some(2));
+            assert_eq!(count_busy(r#"{"type":"hello","members":[]}"#), Some(0));
+            assert_eq!(count_busy(r#"{"type":"error"}"#), None);
+        }
 
         #[test]
         fn 설정에서_포트를_읽는다() {
