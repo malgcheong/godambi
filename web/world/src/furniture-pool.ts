@@ -108,15 +108,27 @@ function insideOutline(pts: Array<[number, number]>, x: number, z: number): bool
   return inside;
 }
 
-function softDot(): THREE.CanvasTexture {
-  return canvasTexture(64, 64, (c, w, h) => {
-    const grad = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.5, 'rgba(255,255,255,0.45)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = grad;
-    c.fillRect(0, 0, w, h);
-  });
+// 김은 흰색과 투명도만 필요하다. Canvas 의 반투명 그라데이션을 읽어 오면
+// WebKit 에서 RGB 에 잔 색이 섞일 수 있어, 화소를 직접 만들어 색을 일정하게 둔다.
+function softDot(): THREE.DataTexture {
+  const size = 128;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot((x + 0.5) / size * 2 - 1, (y + 0.5) / size * 2 - 1);
+      const alpha = r < 0.5 ? 1 - r * 1.1 : Math.max(0, (1 - r) * 0.9);
+      const i = (y * size + x) * 4;
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = 255;
+      pixels[i + 3] = Math.round(alpha * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, size, size);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function buildHotTub(g: THREE.Group, live: THREE.Group, ctx: BuildCtx): void {
