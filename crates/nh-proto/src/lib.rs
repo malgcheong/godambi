@@ -453,6 +453,35 @@ pub struct PushDevice {
     pub added_ms: i64,
 }
 
+/// 데몬 컴퓨터의 macOS 개인정보 보호 권한. 세션(에이전트)은 데몬의 자식이라 데몬이 받은 권한을 그대로 쓴다.
+/// 값마다 `Some(true)` 켜짐, `Some(false)` 꺼짐, `None` 아직 모름(물어본 적이 없어 확인하면 권한 창이 뜬다).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct MacPermissions {
+    /// 문서·데스크탑·다운로드 폴더.
+    pub folders: Option<bool>,
+    /// 전체 디스크 접근 권한.
+    pub full_disk: Option<bool>,
+    /// 화면 기록(스크린샷·녹화).
+    pub screen: Option<bool>,
+    /// 손쉬운 사용(마우스·키보드 조작).
+    pub accessibility: Option<bool>,
+    /// 데몬이 앱 묶음 안에서 도는지. 그러면 시스템 설정의 목록에 「고담비」 로 나오고, 아니면 데몬 실행 파일로 나온다.
+    #[serde(default)]
+    pub in_app: bool,
+}
+
+/// [`ClientMsg::RequestPermission`] 으로 받아 낼 권한.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MacPermission {
+    Folders,
+    FullDisk,
+    Screen,
+    Accessibility,
+    /// 다른 앱 조작. 앱마다 처음 쓸 때 macOS 가 묻는 것이라 설정 화면만 연다.
+    Automation,
+}
+
 /// 「설정」 화면에서 바꾸는 데몬 설정(config.toml 에 적힌다).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AppSettings {
@@ -473,6 +502,9 @@ pub struct AppSettings {
     /// 권한 목록에 더해야 할 데몬 실행 파일 경로.
     #[serde(default)]
     pub daemon_exe: Option<String>,
+    /// macOS 권한 상태(그때그때 본다). macOS 가 아니면 `None`.
+    #[serde(default)]
+    pub permissions: Option<MacPermissions>,
 }
 
 /// 「원격 접속」: 이 데몬을 Tailscale 로 다른 기기에 여는 상태.
@@ -1142,6 +1174,9 @@ pub enum ClientMsg {
     TestPushDevice { id: String },
     /// 데몬 컴퓨터에서 macOS 시스템 설정의 「전체 디스크 접근 권한」 화면을 연다(권한은 사람이 직접 켜야 한다).
     OpenDiskAccessSettings,
+    /// 데몬 컴퓨터에서 macOS 권한 하나를 받아 낸다: 허용 창을 띄우거나 시스템 설정의 그 칸을 연다
+    /// (스위치는 사람이 직접 켜야 한다). 결과는 [`ServerMsg::Settings`] 로 온다.
+    RequestPermission { what: MacPermission },
     /// 새 세션의 승인 방식을 바꾼다. config.toml 에 적고, 바로 다음 새 세션부터 따른다.
     /// 결과는 [`ServerMsg::Settings`] 로 모든 화면에 온다.
     SetSessionApproval { approval: Approval },

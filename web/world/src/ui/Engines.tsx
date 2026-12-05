@@ -17,7 +17,9 @@ import { AvatarSettings, useAnimalReady } from './Decor';
 import { Icon } from './Icon';
 import { IN_APP, PhoneSection, RemoteSection, ServerListSection } from './Remote';
 import { previewStage, reducedMotion, setStageEnabled, stageEnabled } from './RouteStage';
-import { useStore, type EngineInfo, type EngineJob, type UpdateInfo } from './state';
+import { permCount, takeSettingsSection } from './macPerms';
+import { isLoopback } from '../servers';
+import { useStore, type EngineInfo, type EngineJob, type MacPermission, type MacPermissions, type UpdateInfo } from './state';
 
 type Tone = 'ok' | 'warn' | 'off';
 
@@ -298,11 +300,30 @@ export function openDiskAccessSettings(): void {
   bridge.send({ type: 'open_disk_access_settings' });
 }
 
-// 데몬의 「전체 디스크 접근 권한」. 없으면 세션이 바탕화면·사진·보관함 같은 폴더에서 막히거나,
-// 화면 밖에 뜬 권한 창을 기다리며 멈춘다(사용자 제보 11-29). 켜고 돌아오면 다시 확인한다.
-function DiskAccessSettings() {
+// 맥 권한: 세션(에이전트)이 일하다 macOS 권한 창에 막히지 않게 처음에 몰아서 받는다(2026-12-05).
+// 권한은 앱이 스스로 켤 수 없다. 데몬이 허용 창을 띄우거나 시스템 설정의 그 칸을 열고, 스위치는 사람이 켠다.
+// 켜고 이 창으로 돌아오면 다시 확인한다.
+const PERM_ROWS: Array<{ id: MacPermission; title: string; why: string }> = [
+  { id: 'folders', title: '문서·데스크탑·다운로드 폴더', why: '이 폴더들의 파일을 읽고 고칠 때 필요해요.' },
+  { id: 'full_disk', title: '전체 디스크 접근', why: '사진·메일처럼 더 깊이 지켜지는 곳까지 읽어요. 켜면 위 폴더도 같이 풀려요.' },
+  { id: 'screen', title: '화면 기록', why: '스크린샷을 찍고 화면을 녹화할 때 필요해요.' },
+  { id: 'accessibility', title: '손쉬운 사용', why: '마우스와 키보드를 대신 움직일 때 필요해요.' },
+  { id: 'automation', title: '다른 앱 조작', why: '크롬 같은 다른 앱을 부릴 때 macOS 가 앱마다 처음 한 번 물어요. 미리 켤 수는 없어요.' },
+];
+
+function permButton(id: MacPermission, value: boolean | null | undefined): string | null {
+  if (id === 'automation') return '목록 보기';
+  if (value === true) return null;
+  if (id === 'folders') return value === false ? null : '허용 창 띄우기';
+  return '시스템 설정 열기';
+}
+
+function MacPermissionSettings({ perms }: { perms: MacPermissions }) {
   const settings = useStore((s) => s.settings);
   const connected = useStore((s) => s.connected);
+  // 폴더 허용 창에 답하는 동안은 데몬이 답을 기다린다.
+  const [asking, setAsking] = useState<MacPermission | null>(null);
+  useEffect(() => setAsking(null), [perms]);
   useEffect(() => {
     const recheck = (): void => {
       if (connected) bridge.send({ type: 'get_settings' });
@@ -310,19 +331,46 @@ function DiskAccessSettings() {
     window.addEventListener('focus', recheck);
     return () => window.removeEventListener('focus', recheck);
   }, [connected]);
-  const on = settings?.disk_access === true;
+  const away = !isLoopback(window.location.origin);
   return (
-    <div className="disk-set">
-      <div className={`disk-state ${on ? 'ok' : 'warn'}`}>
-        <span className="disk-dot" aria-hidden="true" />
-        {on ? '켜져 있어요. 세션이 보호 폴더도 읽을 수 있어요.' : '꺼져 있어요. 세션이 바탕화면·사진 같은 폴더에서 막히거나 권한 창을 기다리며 멈출 수 있어요.'}
-      </div>
-      {!on && (
+    <div className="perm-set">
+      {away && <span className="dim">허용 창과 시스템 설정은 고담비가 도는 컴퓨터 화면에 떠요. 그 컴퓨터 앞에서 눌러 주세요.</span>}
+      <ul className="perm-list">
+        {PERM_ROWS.map((row) => {
+          const value = row.id === 'automation' ? undefined : perms[row.id];
+          const state = row.id === 'automation' ? 'each' : value === true ? 'on' : value === false ? 'off' : 'unknown';
+          const label = permButton(row.id, value);
+          return (
+            <li key={row.id} className={`perm-row ${state}`}>
+              <span className="perm-dot" aria-hidden="true" />
+              <div className="perm-text">
+                <b>{row.title}</b>
+                <span className="dim">{row.id === 'folders' && value === false ? '허용하지 않았어요. 전체 디스크 접근을 켜면 같이 풀려요.' : row.why}</span>
+              </div>
+              <span className="perm-now">{state === 'on' ? '켜짐' : state === 'off' ? '꺼짐' : state === 'unknown' ? '아직 안 물어봄' : '쓸 때 물어봄'}</span>
+              {label && (
+                <Button
+                  label={asking === row.id ? '답을 기다려요' : label}
+                  size="sm"
+                  variant="secondary"
+                  isDisabled={!connected || asking === row.id}
+                  onClick={() => {
+                    if (row.id === 'folders') setAsking(row.id);
+                    bridge.send({ type: 'request_permission', what: row.id });
+                  }}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {perms.in_app ? (
+        <span className="dim">시스템 설정이 열리면 목록에서 「고담비」 를 켜 주세요. 켜고 이 창으로 돌아오면 다시 확인해요.</span>
+      ) : (
         <>
-          <Button label="시스템 설정 열기" size="sm" variant="secondary" isDisabled={!connected} onClick={openDiskAccessSettings} />
           <span className="dim">
-            데몬 컴퓨터에 「전체 디스크 접근 권한」 화면이 열려요. ＋ 를 눌러 아래 파일을 더하고 켜 주세요(파일 고르기 창에서 ⌘⇧G 로 경로를 붙여 넣어요).
-            켠 뒤에는 데몬을 다시 켜야 적용될 수 있어요.
+            시스템 설정이 열리면 목록에서 아래 파일을 켜 주세요. 목록에 없으면 ＋ 를 눌러 더해요(파일 고르기 창에서 ⌘⇧G 로 경로를 붙여 넣어요). 켜고 이 창으로 돌아오면 다시
+            확인해요.
           </span>
           {settings?.daemon_exe && <Command text={settings.daemon_exe} />}
         </>
@@ -499,8 +547,8 @@ export function SettingsView() {
   }, [connected]);
   useEffect(() => setChecking(false), [engines]);
 
-  // macOS 데몬만 디스크 권한 구역을 보인다(옛 데몬·다른 OS 는 값이 없다).
-  const diskKnown = useStore((s) => typeof s.settings?.disk_access === 'boolean');
+  // macOS 데몬만 맥 권한 구역을 보인다(다른 OS 는 값이 없다).
+  const perms = useStore((s) => s.settings?.permissions ?? null);
   const update = useStore((s) => s.update);
   const updateOn = updateShown(update);
 
@@ -534,13 +582,14 @@ export function SettingsView() {
     ['room', '방', ROOMS.find(([name]) => name === room)?.[1] ?? ''],
     ['ai', 'AI 연결', linked === undefined ? '' : linked > 0 ? `${linked}개 연결됨` : '연결 안 됨'],
     ['session', '새 세션', sessionNow],
-    ...(diskKnown ? [['disk', '디스크 권한', settings?.disk_access ? '켜짐' : '꺼짐'] as [string, string, string]] : []),
+    ...(perms ? [['perms', '맥 권한', `${permCount(perms).total}개 중 ${permCount(perms).on}개 켜짐`] as [string, string, string]] : []),
     ...(animalReady ? [['avatar', '캐릭터', avatar === 'animal' ? '동물' : '유령'] as [string, string, string]] : []),
     ['stage', '시키기 연출', stageOn && !reducedMotion() ? '켜짐' : '꺼짐'],
     ['remote', '다른 기기', push ? (push.devices.length > 0 ? `휴대폰 ${push.devices.length}대` : '휴대폰 없음') : ''],
     ...(updateOn ? [['update', '업데이트', updateNow] as [string, string, string]] : []),
   ];
-  const [picked, setPicked] = useState('room');
+  // 온보딩의 「권한 준비」 처럼 구역을 골라서 연 것이면 그 구역부터 보인다.
+  const [picked, setPicked] = useState(() => takeSettingsSection() ?? 'room');
   // 고른 구역이 사라지면(예: 캐릭터 파일이 없어짐) 첫 구역을 보인다.
   const cur = sections.some(([id]) => id === picked) ? picked : sections[0][0];
 
@@ -602,9 +651,9 @@ export function SettingsView() {
             <SessionSettings />
           </Section>
           )}
-          {cur === 'disk' && (
-            <Section id="disk" title="디스크 권한" note="macOS 가 바탕화면·문서·사진 같은 폴더를 지켜요. 세션이 이 폴더들을 읽으려면 데몬에 권한을 줘야 해요.">
-              <DiskAccessSettings />
+          {cur === 'perms' && perms && (
+            <Section id="perms" title="맥 권한" note="세션이 일하다 macOS 허용 창에 막혀 멈추지 않게 미리 켜 둬요. 권한은 고담비가 대신 켤 수 없어서, 하나씩 직접 허용해 주셔야 해요.">
+              <MacPermissionSettings perms={perms} />
             </Section>
           )}
           {cur === 'avatar' && (

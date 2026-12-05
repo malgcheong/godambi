@@ -9,6 +9,7 @@ import { bridge } from '../bridge';
 import { Icon } from './Icon';
 import { isTouchDevice } from './touch';
 import { isLoopback } from '../servers';
+import { permCount, wantSettingsSection } from './macPerms';
 import { remoteStage } from './Remote';
 import { ROUTE_TARGET, startDraft, useStore, type EngineInfo } from './state';
 
@@ -57,7 +58,16 @@ export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => vo
     if (!connected) return;
     bridge.send({ type: 'list_engines' });
     bridge.send({ type: 'get_remote' });
+    bridge.send({ type: 'get_settings' });
   }, [connected]);
+  // 맥에서만 값이 온다. 에이전트가 일하다 허용 창에 막히지 않게 처음에 권한을 받아 두라고 권한다.
+  const settings = useStore((s) => s.settings);
+  const perms = settings?.permissions ?? null;
+  const permNow = perms ? permCount(perms) : null;
+  const openSection = (id: string): void => {
+    wantSettingsSection(id);
+    onOpenEngines();
+  };
   const remote = remoteStage(useStore((s) => s.remote));
 
   const ai = claudeState(engines);
@@ -106,6 +116,16 @@ export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => vo
             </button>
           ))}
         </div>
+        {!away && ready && permNow && permNow.on < permNow.total && (
+          <div className="onb-need onb-perm">
+            <span>
+              <b>맥 권한을 먼저 켜 둘까요?</b> 일하다 허용 창에 막혀 멈추지 않아요. 지금 {permNow.total}개 중 {permNow.on}개 켜짐.
+            </span>
+            <button type="button" className="onb-action" onClick={() => openSection('perms')}>
+              권한 준비
+            </button>
+          </div>
+        )}
         {!away && (
           <div className="onb-foot">
             {ready && (
@@ -115,10 +135,19 @@ export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => vo
                 {codexOn ? ' · Codex 도 연결됨' : ''}
               </span>
             )}
-            <span title="세션이 명령을 실행하거나 파일을 고치기 전에 대화 판에 승인 카드가 떠요.">
+            {permNow && permNow.on === permNow.total && (
+              <span>
+                <i className="on" />맥 권한 모두 켜짐
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => openSection('session')}
+              title={settings?.session_approval === 'auto' ? '세션이 명령과 파일 고치기를 묻지 않고 해요. 누르면 바꿀 수 있어요.' : '세션이 명령을 실행하거나 파일을 고치기 전에 대화 판에 승인 카드가 떠요. 누르면 바꿀 수 있어요.'}
+            >
               <i />
-              명령 전에는 먼저 물어봐요
-            </span>
+              {settings?.session_approval === 'auto' ? '명령은 묻지 않고 해요' : '명령 전에는 먼저 물어봐요'}
+            </button>
             <button type="button" onClick={onOpenEngines} title={remote.stage === 4 ? '「설정」 에서 휴대폰용 QR 을 볼 수 있어요.' : `Tailscale 을 깔고 「설정」 에서 원격 접속을 켜면 돼요. 지금: ${remote.label}.`}>
               <i className={remote.stage === 4 ? 'on' : ''} />
               {remote.stage === 4 ? '휴대폰 연결 켜짐' : '휴대폰에서도 쓰기'}

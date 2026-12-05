@@ -70,6 +70,8 @@ rm -rf "$ICONSET"
 
 # --- Info.plist ---------------------------------------------------------------
 # 창 앱이라 Dock 에 아이콘이 있다. 알림 이름표(NSUserNotificationAlertStyle)는 배너.
+# NS…UsageDescription 은 macOS 허용 창에 뜨는 까닭 글이다. 세션은 데몬의 자식이라 세션이 폴더를 건드리면
+# 이 앱 이름으로 창이 뜬다(설정 → 맥 권한에서 미리 받는다, crates/nh-daemon/src/privacy.rs).
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -89,6 +91,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSUserNotificationAlertStyle</key><string>banner</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSDocumentsFolderUsageDescription</key><string>세션이 문서 폴더의 파일을 읽고 고칠 때 써요.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>세션이 데스크탑의 파일을 읽고 고칠 때 써요.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>세션이 다운로드 폴더의 파일을 읽고 고칠 때 써요.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>세션이 외장 디스크의 파일을 읽고 고칠 때 써요.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>세션이 네트워크 디스크의 파일을 읽고 고칠 때 써요.</string>
+  <key>NSAppleEventsUsageDescription</key><string>세션이 다른 앱을 대신 다룰 때 써요.</string>
 </dict>
 </plist>
 PLIST

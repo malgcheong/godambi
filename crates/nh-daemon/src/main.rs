@@ -92,6 +92,11 @@ async fn main() -> Result<()> {
     if std::env::args().nth(1).as_deref() == Some("memory") {
         return shared_memory::run_cli();
     }
+    // 데몬이 자기 권한을 새 프로세스에서 물어보는 길(privacy.rs). 사람이 직접 부르는 명령이 아니다.
+    if std::env::args().nth(1).as_deref() == Some(privacy::PROBE_ARG) {
+        privacy::run_probe(std::env::args().nth(2).as_deref());
+        return Ok(());
+    }
     let Some(args) = parse_args()? else {
         println!("{USAGE}");
         return Ok(());

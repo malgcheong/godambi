@@ -94,6 +94,7 @@ impl Shared {
             session_model,
             disk_access: crate::privacy::full_disk_access(),
             daemon_exe: crate::privacy::daemon_exe(),
+            permissions: crate::privacy::permissions(&self.data_dir),
         }
     }
 

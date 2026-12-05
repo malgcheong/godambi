@@ -2340,6 +2340,23 @@ body.night .onboarding { --onb-btn: color-mix(in srgb, var(--panel) 86%, #fff); 
 .disk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--warn); }
 .disk-state.ok .disk-dot { background: var(--ok); }
 .disk-set .dim { font-size: var(--t-xs); }
+/* 맥 권한: 한 줄에 점·이름과 까닭·지금 상태·단추. 켜짐은 채운 점, 꺼짐은 빈 점, 아직 모르면 점선 점. */
+.perm-set { display: flex; flex-direction: column; align-items: stretch; gap: 10px; max-width: 640px; }
+.perm-set > .dim { font-size: var(--t-xs); }
+.perm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.perm-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.perm-row:first-child { border-top: 0; }
+.perm-dot { width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--dim); }
+.perm-row.on .perm-dot { border-color: var(--ok); background: var(--ok); }
+.perm-row.unknown .perm-dot, .perm-row.each .perm-dot { border-style: dashed; }
+.perm-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.perm-text b { font-size: 14px; }
+.perm-text .dim { font-size: var(--t-xs); line-height: 1.45; }
+.perm-now { font-size: var(--t-xs); color: var(--dim); white-space: nowrap; }
+.perm-row.on .perm-now { color: var(--ok); font-weight: 700; }
+.ui.phone .perm-row { grid-template-columns: 10px minmax(0, 1fr) auto; }
+.ui.phone .perm-row > :last-child:not(.perm-now) { grid-column: 2 / -1; justify-self: start; }
+.onb-perm { margin-top: 2px; }
 /* 업데이트: 지금 판 한 줄, 누를 것, 알아서 올리기 */
 .update-set { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 520px; }
 .update-now { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 13.5px; }

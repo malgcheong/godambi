@@ -209,6 +209,18 @@ export interface PushDevices {
   relay: boolean;
 }
 
+// 데몬 컴퓨터의 macOS 권한(nh-proto 의 MacPermissions). true 켜짐, false 꺼짐, null 아직 물어본 적 없음.
+export interface MacPermissions {
+  folders: boolean | null;
+  full_disk: boolean | null;
+  screen: boolean | null;
+  accessibility: boolean | null;
+  // 데몬이 앱 묶음 안에서 돈다: 시스템 설정 목록에 「고담비」 로 나온다.
+  in_app?: boolean;
+}
+
+export type MacPermission = 'folders' | 'full_disk' | 'screen' | 'accessibility' | 'automation';
+
 // 「설정」 화면에서 바꾸는 데몬 설정(nh-proto 의 AppSettings, config.toml 에 적힌다).
 export interface AppSettings {
   // 「시키기」 가 새로 만드는 세션의 승인 방식.
@@ -221,6 +233,8 @@ export interface AppSettings {
   disk_access?: boolean | null;
   // 그 권한 목록에 더할 데몬 실행 파일 경로.
   daemon_exe?: string | null;
+  // macOS 권한 상태. macOS 가 아니면 null, 옛 데몬은 보내지 않는다.
+  permissions?: MacPermissions | null;
 }
 
 // 고담비 자체의 새 판 상태(nh-proto 의 UpdateInfo). 접속하면 데몬이 알아서 보내고, 바뀔 때마다 다시 온다. 옛 데몬은 보내지 않는다.

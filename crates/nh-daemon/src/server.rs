@@ -429,6 +429,17 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             Ok(())
         }
         ClientMsg::OpenDiskAccessSettings => crate::privacy::open_disk_access_settings().map_err(explain),
+        ClientMsg::RequestPermission { what } => {
+            // 폴더 허용 창은 사람이 답할 때까지 읽기가 멈춘다. 연결을 붙잡지 않게 따로 돌리고, 끝나면 새 상태를 모두에게 알린다.
+            let shared = shared.clone();
+            tokio::task::spawn_blocking(move || {
+                if let Err(e) = crate::privacy::request(&shared.data_dir, what) {
+                    shared.send_to(conn_id, ServerMsg::Error { message: format!("{e:#}") });
+                }
+                shared.broadcast(ServerMsg::Settings { settings: shared.settings() });
+            });
+            Ok(())
+        }
         ClientMsg::SetSessionApproval { approval } => {
             // 파일에 먼저 적고, 적은 뒤에만 지금 값을 바꾼다(다시 띄워도 같은 값이 되게).
             crate::config::set_session_approval(&shared.data_dir, approval).map_err(explain)?;
