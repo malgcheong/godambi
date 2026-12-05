@@ -482,7 +482,7 @@ export function ServerListSection() {
               <span className="dim">같은 Tailscale 망에서 고담비가 열려 있는 컴퓨터예요. 누르면 그 주소로 추가해요.</span>
               <div className="server-guess-list">
                 {guesses.map(({ peer, url }) => (
-                  <button key={url} type="button" className="onb-example" title={url} onClick={() => addServer(url, defaultName(url))}>
+                  <button key={url} type="button" className="server-guess" title={url} onClick={() => addServer(url, defaultName(url))}>
                     + {peer.name || defaultName(url)} <span className="server-guess-port">{portLabel(url)}</span>
                   </button>
                 ))}

@@ -2058,6 +2058,7 @@ body.resizing-panel, body.resizing-panel * { cursor: ew-resize !important; user-
 .engine-code.bad { border-color: var(--bad); }
 .server-guess { display: flex; flex-direction: column; gap: 6px; font-size: var(--t-sm); }
 .server-guess-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.server-guess { border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: none; color: inherit; border-radius: var(--r-pill, 999px); padding: 5px 12px; font: inherit; font-size: var(--t-sm); cursor: pointer; text-align: left; }
 /* 위쪽 줄의 서버 고르기: 보이는 것은 이름 칸이고, 그 위에 투명한 고르기 상자를 덮어 휴대폰에서도 기본 목록이 뜬다. */
 .server-switch { position: relative; align-items: center; gap: 6px; cursor: pointer; }
 .server-switch-name { font-weight: 700; color: var(--ink); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2065,7 +2066,6 @@ body.resizing-panel, body.resizing-panel * { cursor: ew-resize !important; user-
 .ui.phone .server-switch-name { max-width: 5em; }
 .ui.phone .server-switch { gap: 4px; padding-inline: 8px; }
 .server-switch select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-.onb-action.ghost { background: none; color: inherit; border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 
 /* 설정 창 다듬기: 묶음(섹션)마다 제목 한 줄, 말풍선은 접어 두고, 삭제는 확인 창으로 묻는다. */
 /* 제목 묶음의 아래쪽 음수 여백 때문에 부제가 본문 위로 6px 넘친다. 스크롤하면 글이 겹쳐 보여서 없앤다. */
@@ -2162,43 +2162,65 @@ body.resizing-panel, body.resizing-panel * { cursor: ew-resize !important; user-
 .ui.phone .decor-chip { flex: none; }
 .ed-note { margin: 0; font-size: var(--t-xs); color: var(--warn); }
 
-/* 처음 쓰는 사람 안내(Onboarding.tsx): 세션이 없을 때 「시키기」 칸 위에 뜨는 카드. */
+/* 처음 쓰는 사람 안내(Onboarding.tsx): 세션이 없을 때 「시키기」 칸 위에 뜨는 담비 쪽지.
+   왼쪽 노란 칸(담비)과 오른쪽 예시 세 개. 굵은 테두리·그림자는 탭·입력 칸(nametag.css)과 한 벌이다.
+   노란 칸 안의 글은 밤에도 어두운 글자로 둔다(바탕이 노랑이라서). */
 .onboarding {
+  --onb-ink: var(--nt-ink, #2a2622);
+  --onb-sh: var(--nt-sh, #2a2622);
+  --onb-y: #ffd21f;
+  --onb-btn: #fff;
   position: absolute;
   left: 50%;
-  bottom: calc(var(--bottom-h, 80px) + 18px);
+  bottom: calc(var(--bottom-h, 80px) + 26px);
   transform: translateX(-50%);
-  width: min(520px, calc(var(--app-w, 100vw) - 32px));
+  width: min(760px, calc(var(--app-w, 100vw) - 32px));
   max-height: calc(100% - var(--bottom-h, 80px) - 90px);
-  overflow-y: auto;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 18px;
-  border-radius: var(--r-card, 18px);
+  border: 2.5px solid var(--onb-ink);
+  border-radius: 20px;
   background: var(--panel);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+  box-shadow: 6px 6px 0 var(--onb-sh);
+  overflow: hidden;
+  text-align: left;
 }
-.onb-head { display: flex; align-items: center; }
-.onb-head b { flex: 1; font-family: var(--font-name); font-weight: var(--name-weight); font-size: 19px; }
-.onb-close { border: 0; background: none; color: var(--dim); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; }
-.onb-lead { color: var(--dim); font-size: var(--t-sm); }
-.onb-steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.onb-steps li { display: flex; gap: 10px; align-items: flex-start; }
-.onb-steps li > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.onb-steps li b { font-size: var(--t-md, 14px); }
-.onb-steps li span { color: var(--dim); font-size: var(--t-sm); line-height: 1.45; }
-.onb-steps li.later > div { opacity: 0.75; }
-.onb-steps code { font-size: 12px; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--dim) 14%, transparent); overflow-wrap: anywhere; }
-.onb-mark { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--dim) 18%, transparent); color: var(--dim); }
-.onb-mark.now { background: var(--accent); color: var(--on-accent); }
-.onb-mark.done { background: #4f9a6a; color: #fff; }
-.onb-action, .onb-example { align-self: flex-start; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: none; color: inherit; border-radius: var(--r-pill, 999px); padding: 5px 12px; font: inherit; font-size: var(--t-sm); cursor: pointer; text-align: left; }
-.onb-action { background: var(--accent); color: var(--on-accent); border-color: transparent; }
-.onb-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+body.night .onboarding { --onb-btn: color-mix(in srgb, var(--panel) 86%, #fff); }
+.onb-side { flex: none; width: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 22px 18px 18px; background: var(--onb-y); border-right: 2.5px solid var(--onb-ink); color: #2b2530; text-align: center; }
+.onb-dambi { flex: none; width: 132px; height: 132px; border-radius: 50%; border: 2.5px solid #2b2530; object-fit: cover; object-position: 50% 42%; background: var(--onb-y); }
+.onb-hi { display: block; font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+.onb-sub { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; opacity: 0.82; }
+.onb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 20px 22px 18px; overflow-y: auto; }
+.onb-title { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; padding-right: 20px; }
+.onb-lead { margin-top: -4px; color: var(--dim); font-size: 13.5px; }
+.onb-need { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 2px dashed var(--onb-ink); border-radius: 12px; font-size: 13.5px; line-height: 1.45; }
+.onb-need > span { flex: 1; min-width: 0; }
+.onb-action { flex: none; border: 2px solid var(--onb-ink); border-radius: 10px; background: var(--onb-y); color: #2b2530; padding: 7px 13px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: var(--lift-small, 3px 3px 0 var(--onb-sh)); }
+.onb-examples { display: flex; flex-direction: column; gap: 10px; }
+.onb-example { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border: 2px solid var(--onb-ink); border-radius: 12px; background: var(--onb-btn); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; box-shadow: 3px 3px 0 var(--onb-sh); }
+.onb-example > i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--onb-y); border: 2px solid var(--onb-ink); color: #2b2530; font-style: normal; font-size: 13px; font-weight: 800; }
+.onb-example > span { flex: 1; min-width: 0; }
+.onb-example > em { flex: none; font-style: normal; font-size: 18px; font-weight: 700; }
+.onb-example:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--onb-sh); }
+.onb-example.on { background: color-mix(in srgb, var(--onb-y) 34%, var(--onb-btn)); }
 .onb-example:disabled { opacity: 0.5; cursor: default; }
-.onb-example.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.ui.phone .onboarding { bottom: calc(var(--bottom-h, 80px) + 10px); padding: 14px; }
+.onb-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; padding-top: 12px; border-top: 2px dashed color-mix(in srgb, var(--onb-ink) 28%, transparent); color: var(--dim); font-size: 12.5px; }
+.onb-foot > span, .onb-foot > button { display: inline-flex; align-items: center; gap: 6px; }
+.onb-foot > button { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.onb-foot i { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--dim); }
+.onb-foot i.on { border-color: #2e9a5f; background: #2e9a5f; }
+.onb-close { position: absolute; right: 8px; top: 6px; border: 0; background: none; color: var(--dim); font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+.onb-example:focus-visible, .onb-action:focus-visible, .onb-foot > button:focus-visible, .onb-close:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* 휴대폰 폭: 노란 칸을 위쪽 띠로 눕힌다. */
+.ui.phone .onboarding { flex-direction: column; bottom: calc(var(--bottom-h, 80px) + 18px); box-shadow: 5px 5px 0 var(--onb-sh); }
+.ui.phone .onb-side { width: auto; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 12px 40px 12px 16px; border-right: 0; border-bottom: 2.5px solid var(--onb-ink); text-align: left; }
+.ui.phone .onb-dambi { width: 64px; height: 64px; }
+.ui.phone .onb-hi { font-size: 20px; }
+.ui.phone .onb-sub { margin-top: 2px; }
+.ui.phone .onb-main { padding: 14px 14px 16px; gap: 9px; }
+.ui.phone .onb-title { font-size: 17px; padding-right: 0; }
+.ui.phone .onb-example { padding: 10px 12px; font-size: 14.5px; gap: 10px; }
+.ui.phone .onb-need { flex-direction: column; align-items: flex-start; gap: 8px; }
+.ui.phone .onb-close { color: #2b2530; opacity: 0.6; }
 
 /* 진행 줄: 대화창 머리·업무 카드. 남은 시간은 어림값이다. */
 .prog-line {
