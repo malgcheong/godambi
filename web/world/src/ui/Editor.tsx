@@ -566,7 +566,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
             onChange={(e) => patch({ persona: e.target.value })}
           />
         </details>
-        <p className="help">이름·역할·모습·말풍선은 저장하면 바로, 작업 폴더·모델·승인·성격 글은 다음 메시지부터 바뀌어요.</p>
+        <p className="help">작업 폴더·모델·승인·성격 글은 다음 메시지부터 바뀌어요.</p>
       </section>
 
       {/* 삭제는 저장 옆에 두지 않는다(잘못 누르기 쉽다). 맨 아래까지 내려야 보인다. */}

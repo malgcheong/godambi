@@ -51,7 +51,7 @@ function RouteModelPick({ disabled }: { disabled: boolean }) {
   const value = chosen ? `${chosen.engine}:${chosen.model}` : '';
   const label = chosen ? ([...claude, ...codexModels].find((m) => m.id === chosen.model)?.label ?? chosen.model) : '자동';
   return (
-    <label className={`route-model ${chosen ? 'on' : ''}`} title="보낼 세션의 모델. 자동이면 세션마다 쓰던 모델 그대로예요.">
+    <label className={`route-model ${chosen ? 'on' : ''}`} title="보낼 세션의 모델">
       <span className="route-model-text">{label}</span>
       <Icon name="down" size={12} />
       <select

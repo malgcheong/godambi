@@ -86,7 +86,7 @@ export function Skills({ switcher }: { switcher: ReactNode }) {
   };
 
   const detail = <section className="manual-edit skills-detail" aria-label="스킬 내용">
-        {!picked ? <p className="empty">목록에서 스킬을 선택하면 사용 조건과 지침을 볼 수 있어요.</p> : !selected ? <p className="empty">이 스킬은 목록에서 사라졌어요. 다른 스킬을 선택해 주세요.</p> : <>
+        {!picked ? <p className="empty">스킬을 선택해 주세요.</p> : !selected ? <p className="empty">이 스킬은 목록에서 사라졌어요. 다른 스킬을 선택해 주세요.</p> : <>
           {counted && <div><Button label="목록으로 돌아가기" size="sm" onClick={() => setPicked(null)} /></div>}
           <div className="memory-meta"><b>{selected.name}</b><p>{selected.description}</p></div>
           {selected.usage && <p className="peg-used-line">{selected.usage.sessions
@@ -104,7 +104,6 @@ export function Skills({ switcher }: { switcher: ReactNode }) {
   return <div className="sheet-body skills-sheet">
     <div className="sheet-head">
       <h2>노트</h2>{switcher}
-      <span className="dim">스킬은 세션이 필요할 때 읽는 작업 지침과 도구예요.</span>
       <span className="grow" />
       <Button label="새로고침" size="sm" isDisabled={!connected || refreshing} onClick={refresh} />
     </div>
@@ -112,7 +111,6 @@ export function Skills({ switcher }: { switcher: ReactNode }) {
       <TextInput label="스킬 찾기" placeholder="이름, 설명, 위치로 찾아요" value={query} width="100%" onChange={setQuery} />
       <span className="dim" role="status">{refreshing ? '목록을 읽고 있어요' : loaded ? `${skills.length}개 중 ${rows.length}개 표시` : '목록을 기다리고 있어요'}</span>
       {marked && <button type="button" className={`skill-filter ${usedOnly ? 'on' : ''}`} aria-pressed={usedOnly} onClick={() => setUsedOnly(!usedOnly)}>고담비 기본만 <span>{usedCount}</span></button>}
-      <p className="dim">찾은 스킬 파일 목록이에요. 같은 파일로 연결된 항목은 하나로 모았어요.{marked && ' 「고담비 기본」은 고담비가 시작한 세션이 따로 설정하지 않아도 읽는 스킬이고, 옆에 읽는 엔진을 적었어요. Claude 세션은 사용자 폴더와 플러그인의 스킬을 읽지 않아요(작업 폴더의 스킬과 Claude Code 내장 스킬만 써요).'}</p>
       {!connected && <p role="status">연결이 끊겼어요. 다시 연결되면 목록을 읽어요.</p>}
       {timedOut && <p role="alert">목록을 받지 못했어요. 고담비가 스킬 목록을 지원하는 버전인지 확인하고 새로고침해 주세요.</p>}
       {warnings.map((warning) => <p key={warning} role="status">{warning}</p>)}

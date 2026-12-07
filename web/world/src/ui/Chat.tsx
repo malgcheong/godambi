@@ -435,7 +435,7 @@ function Composer({ member, connected }: { member: Member; connected: boolean })
       />
       <IconButton
         label="파일 첨부"
-        tooltip={window.matchMedia('(pointer: coarse)').matches ? undefined : '파일·캡처를 첨부해요(끌어 놓거나 Ctrl+V 해도 돼요). 세션이 경로로 읽어요'}
+        tooltip={window.matchMedia('(pointer: coarse)').matches ? undefined : '파일 첨부 (끌어 놓기·Ctrl+V)'}
         size="lg"
         variant="secondary"
         icon={<Icon name="clip" size={18} />}
@@ -612,7 +612,7 @@ export function ChatPanel({
           />
           <IconButton
             label="세션 복제"
-            tooltip="지금까지의 대화를 그대로 복사한 세션을 하나 더 만들어요(같은 주제 3개까지). 이 세션이 바쁠 때 다른 일을 맡기기 좋아요"
+            tooltip="대화를 복사한 세션을 하나 더 만들어요(같은 주제 3개까지)"
             variant="ghost"
             icon={<Icon name="branch" />}
             isDisabled={!connected}
@@ -620,7 +620,7 @@ export function ChatPanel({
           />
           <IconButton
             label="합치기"
-            tooltip="이 세션을 다른 세션으로 합쳐요: 받은 일과 마지막 보고를 넘기고 이 세션은 닫혀요. 세션 칩을 다른 칩 위로 끌어 놓아도 돼요"
+            tooltip="이 세션을 다른 세션에 합치고 닫아요"
             variant="ghost"
             icon={<Icon name="merge" />}
             isDisabled={!connected || members.length < 2}

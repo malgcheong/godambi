@@ -169,7 +169,7 @@ export function Schedules() {
         {!loaded ? (
           <div className="lane-empty">불러오는 중</div>
         ) : schedules.length === 0 ? (
-          <div className="lane-empty">아직 예약이 없어요. 매일 아침 정리처럼 반복하는 일을 등록해 두세요.</div>
+          <div className="lane-empty">아직 예약이 없어요.</div>
         ) : (
           schedules.map((s) => {
             const index = members.findIndex((m) => m.id === s.member_id);

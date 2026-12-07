@@ -160,7 +160,7 @@ function FlowCard({ flow, members, onOpen, showWho = false }: FlowCardProps) {
       style={{ '--accent': accentFor(members, head.to) } as CSSProperties}
       onClick={() => onOpen(last.id)}
       {...taskDrag(last)}
-      title="누르면 흐름과 마지막 단계가 열려요. 끌어서 세션에 놓으면 이어서 시킬 수 있어요"
+      title="끌어서 세션에 놓으면 이어서 시킬 수 있어요"
     >
       <span className="task-top">
         <span className="task-id">{last.id === head.id ? `#${head.id}` : `#${head.id}~#${last.id}`}</span>
@@ -303,7 +303,7 @@ function Detail({ task, tasks, members, reports, kidsOf, flow, backLabel, onOpen
         <span>{spanLabel((task.ended_ms ?? Date.now()) - task.created_ms)}</span>
         {task.tools > 0 && <span>도구 {task.tools}번</span>}
         {task.work_ms > 0 && <span title="세션이 실제로 일한 시간(기다린 시간 빼고)">일한 시간 {workTime(task.work_ms)}</span>}
-        {task.cost_usd > 0 && <span title="API 가격으로 계산한 값. 넘긴 일의 비용은 그 카드에 따로 있어요.">비용 {money(task.cost_usd)}</span>}
+        {task.cost_usd > 0 && <span title="API 가격으로 계산한 값">비용 {money(task.cost_usd)}</span>}
         {task.tokens_in + task.tokens_out > 0 && (
           <span>
             토큰 입력 {tokens(task.tokens_in)} · 출력 {tokens(task.tokens_out)}
@@ -473,7 +473,7 @@ export function Board() {
     <div className="sheet-body">
       <div className="sheet-head">
         <h2>업무</h2>
-        <span className="dim">{lead ? `${lead.name}에게 시킨 일이에요. 이어서 한 말은 한 카드로 묶여요.` : ''}</span>
+        <span className="dim">{lead ? `${lead.name}에게 시킨 일` : ''}</span>
         <span className="grow" />
         {modes}
         <Switch

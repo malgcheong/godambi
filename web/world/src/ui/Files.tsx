@@ -689,7 +689,7 @@ export function Files() {
               {!reportsLoaded ? (
                 <div className="lane-empty fx-wide">불러오는 중</div>
               ) : recent.length === 0 ? (
-                <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 보고서가 없어요. 세션에게 「보고서로 정리해 줘」라고 시켜 보세요.' : '안 읽은 보고서가 없어요.'}</div>
+                <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 보고서가 없어요.' : '안 읽은 보고서가 없어요.'}</div>
               ) : shape === 'ledger' ? (
                 <Ledger
                   all={reports}
@@ -794,7 +794,7 @@ export function Files() {
                 {here === null ? (
                   <div className="lane-empty fx-wide">불러오는 중</div>
                 ) : flatFiles.length === 0 ? (
-                  <div className="lane-empty fx-wide">{'아직 받은 파일이 없어요. 채팅에 파일을 끌어 놓으면 여기 모여요.'}</div>
+                  <div className="lane-empty fx-wide">{'아직 받은 파일이 없어요.'}</div>
                 ) : (
                   flatFiles.map((entry, i) => {
                     const day = dayOf(entry);

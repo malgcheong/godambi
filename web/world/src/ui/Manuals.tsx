@@ -138,7 +138,7 @@ export function Manuals({ switcher, initial }: { switcher?: ReactNode; initial?:
       setDraft(loaded);
       setSaved(loaded);
       setFile(doc.file);
-      if (kind === 'save') setNote('저장했어요. 세션들은 다음에 일을 시작할 때부터 이 매뉴얼을 알아요.');
+      if (kind === 'save') setNote('저장했어요.');
     }
     setLoading(false);
   }, [doc]);
@@ -183,7 +183,6 @@ export function Manuals({ switcher, initial }: { switcher?: ReactNode; initial?:
       <div className="sheet-head">
         <h2>{switcher ? '노트' : '매뉴얼'}</h2>
         {switcher}
-        <span className="dim">세션이 일을 받을 때 이 목록을 보고 맞는 매뉴얼을 찾아 읽어요. 같은 일을 두 번째로 하면 남길지 한 번 물어봐요.</span>
         <span className="grow" />
       </div>
       <div className="manuals">

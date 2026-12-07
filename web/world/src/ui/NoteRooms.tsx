@@ -161,7 +161,7 @@ export function NoteRooms() {
                 ? `같이 읽는 세션: ${f.members.map((id) => memberName(members, id)).join(', ') || '없음'}`
                 : f.members.length
                   ? `쓰는 세션: ${f.members.map((id) => memberName(members, id)).join(', ')}`
-                  : '지금 연결된 세션 없음 · 이 주제를 다시 열면 이어 읽어요'}
+                  : '지금 연결된 세션 없음'}
             </div>
             <div className="rooms-words">
               {f.notes.map((n) => (
@@ -204,7 +204,7 @@ export function NoteRooms() {
           </div>
           {note && note.replaced_by ? (
             <span className="memory-replaced">
-              새 기억으로 바뀐 옛 기억이에요. 그래서 목차에서 뺐고, 세션은 새 기억을 읽어요.{' '}
+              새 기억으로 바뀐 옛 기억이에요.{' '}
               {replacer && (
                 <button type="button" className="memory-replaced-go" onClick={() => pick(open.folder, replacer.file)}>
                   새 기억 「{replacer.name}」 보기
@@ -239,7 +239,7 @@ export function NoteRooms() {
           )}
         </div>
       ) : (
-        folders.length > 0 && <div className="rooms-pop empty dim">기억 이름을 누르면 여기에 요약이 표시돼요. 틀린 기억은 삭제해 두세요.</div>
+        folders.length > 0 && <div className="rooms-pop empty dim">기억을 선택해 주세요.</div>
       )}
         </div>
       </div>

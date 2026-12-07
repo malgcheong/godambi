@@ -156,7 +156,7 @@ export function UsageView() {
   return (
     <div className="sheet-body usage-view">
       <div className="sheet-head">
-        <span className="dim">비용은 API 가격으로 계산한 값이에요. 이 화면을 만든 뒤의 일부터 쌓여요.</span>
+        <span className="dim">비용은 API 가격으로 계산한 값이에요.</span>
         <span className="grow" />
         <SegmentedControl label="기간" size="sm" value={range} onChange={(v) => setRange(v as Range)}>
           <SegmentedControlItem value="today" label="오늘" />

@@ -36,10 +36,10 @@ export function Trash() {
   }, [connected]);
 
   if (!loaded) return <div className="empty">불러오는 중</div>;
-  if (deleted.length === 0) return <div className="lane-empty">휴지통이 비었어요. 삭제한 업무는 30일 동안 여기서 복원할 수 있어요.</div>;
+  if (deleted.length === 0) return <div className="lane-empty">휴지통이 비었어요.</div>;
   return (
     <div className="trash-list">
-      <p className="dim">삭제한 지 30일 안의 업무예요. 복원하면 그 일에서 넘긴 일까지 보드로 돌아가요.</p>
+      <p className="dim">삭제 후 30일 동안 복원할 수 있어요.</p>
       {deleted.map(({ task, deleted_ms, count }) => (
         <div key={task.id} className="trash-row" style={{ '--accent': accentFor(members, task.to) } as CSSProperties}>
           <span className="chip-dot" />
