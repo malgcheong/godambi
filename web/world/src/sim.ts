@@ -127,7 +127,7 @@ export function restActivity(index: number, now: number, kid: boolean, own: Sign
   }
   return current;
 }
-export type BubbleTone = 'normal' | 'alert' | 'error';
+export type BubbleTone = 'normal' | 'alert' | 'done' | 'error';
 
 export interface Bubble {
   text: string;
@@ -967,10 +967,11 @@ function bubbleOf(actor: Actor, now: number): Bubble | null {
     const text = actor.bubbles[key]?.trim();
     return text ? { text: truncate(text, BUBBLE_MAX_CHARS), tone, style: 'text' } : null;
   };
-  // 일을 끝냈는데 아직 보지 않았다: 허용을 물을 때와 같은 노란 말풍선. 대화를 보면(어느 기기에서든) 사라진다.
+  // 일을 끝냈는데 아직 보지 않았다: 초록 말풍선. 대화를 보면(어느 기기에서든) 사라진다.
+  // 허용을 묻는 노랑(내가 해 줘야 함)과 색으로 갈리게 하고, 급한 일이 아니라 까딱이지 않는다.
   // 막혀서 끝난 것은 막혔다는 말풍선이 이미 알린다.
   if (actor.unreadSince !== null && now - actor.unreadSince >= UNREAD_SAY_DELAY_SECS && (status.state === 'idle' || status.state === 'offline')) {
-    return say('done', 'alert') ?? { text: '다 했어요!', tone: 'alert', style: 'text' };
+    return say('done', 'done') ?? { text: '다 했어요!', tone: 'done', style: 'text' };
   }
   switch (status.state) {
     case 'offline':

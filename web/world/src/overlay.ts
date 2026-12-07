@@ -251,6 +251,7 @@ export class Overlay {
     if (bubble.style === 'sleep') classes.push('sleep');
     if (bubble.style === 'spin') classes.push('spin');
     if (bubble.tone === 'alert') classes.push('alert');
+    if (bubble.tone === 'done') classes.push('done');
     if (bubble.tone === 'error') classes.push('error');
     const className = classes.join(' ');
     if (el.className !== className) el.className = className;

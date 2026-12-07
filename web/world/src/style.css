@@ -217,6 +217,15 @@ html, body {
   background: #ffc24a;
   animation: pop 0.22s cubic-bezier(0.2, 1.4, 0.4, 1), bob 0.7s ease-in-out 0.22s infinite;
 }
+/* 다 했어요: 허용 요청과 같은 크기, 초록, 튀어나온 뒤에는 가만히 있는다. */
+.bubble.done {
+  min-width: 30px;
+  padding: 2px 9px 3px;
+  font-size: 14px;
+  font-weight: 800;
+  background: #bfe8c6;
+  animation: pop 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
 .bubble.error {
   color: #fff;
   background: #e2574c;
