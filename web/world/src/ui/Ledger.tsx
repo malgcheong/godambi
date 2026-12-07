@@ -1,5 +1,5 @@
 // 대장: 리포트를 프로젝트(서랍) → 주제(쓴 세션) → 리포트로 묶은 목차.
-// 왼쪽에서 프로젝트를 고르면 오른쪽에 그 프로젝트의 목차가 나온다. 줄마다 제목 · 날짜 · 결론 앞부분 · 남은 정할 것.
+// 왼쪽에서 프로젝트를 고르면 오른쪽에 그 프로젝트의 목차가 나온다. 줄마다 제목 · 날짜 · 결론 앞부분.
 // 번호는 생긴 차례로 매긴다(주제는 첫 리포트가 오래된 것부터 1, 2 …, 리포트는 주제 안에서 오래된 것부터).
 // 새 리포트가 생겨도 옛 번호가 바뀌지 않아 「가게 3.4」 처럼 가리킬 수 있다. 보이는 차례는 새것부터다.
 // 어느 프로젝트 것인지는 데몬이 리포트를 처음 본 때 적어 둔다. 잘못 든 것은 「여러 개 고르기」 로 골라 옮긴다.
@@ -37,7 +37,6 @@ export interface LedgerProject {
   topics: LedgerTopic[];
   count: number;
   unread: number;
-  open: number;
 }
 
 function stampOf(report: ReportInfo): string {
@@ -47,10 +46,6 @@ function stampOf(report: ReportInfo): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// 아직 정하지 않은 것이 남은 리포트인가.
-export function isOpen(report: ReportInfo): boolean {
-  return Boolean(report.decide) && report.decided !== true;
-}
 
 // 리포트를 프로젝트 → 주제로 묶는다. 프로젝트는 서랍 차례대로, 리포트가 없는 프로젝트는 뺀다. 프로젝트 없는 것은 맨 뒤 「기타」.
 export function ledgerOf(reports: ReportInfo[], projects: ReportProject[]): LedgerProject[] {
@@ -85,7 +80,6 @@ export function ledgerOf(reports: ReportInfo[], projects: ReportProject[]): Ledg
       topics,
       count: all.length,
       unread: all.filter((row) => isUnread(row.report)).length,
-      open: all.filter((row) => isOpen(row.report)).length,
     });
   }
   return out;
@@ -101,9 +95,7 @@ export function ledgerHtml(project: LedgerProject, at: Date = new Date()): strin
       (t) => `<section><h2><i>${t.no}</i>${esc(t.name)}<small>${t.rows.length}개</small></h2><ol>${t.rows
         .map(
           ({ report: r, stamp, no }) =>
-            `<li><span class="ix">${t.no}.${no}</span><div><p class="t"><b>${esc(r.title)}</b><span class="w">${stamp.slice(0, 10)}</span></p>${r.summary ? `<p class="s">${esc(r.summary)}</p>` : ''}${
-              isOpen(r) ? `<p class="d"><em>정할 것</em>${esc(r.decide ?? '')}</p>` : ''
-            }<p class="f">${esc(r.file)}</p></div></li>`,
+            `<li><span class="ix">${t.no}.${no}</span><div><p class="t"><b>${esc(r.title)}</b><span class="w">${stamp.slice(0, 10)}</span></p>${r.summary ? `<p class="s">${esc(r.summary)}</p>` : ''}<p class="f">${esc(r.file)}</p></div></li>`,
         )
         .join('')}</ol></section>`,
     )
@@ -117,9 +109,9 @@ h2{display:flex;align-items:baseline;gap:10px;margin:26px 0 0;padding-bottom:6px
 h2 i{font-style:normal;color:${project.hue};min-width:1.4em}h2 small{margin-left:auto;font-size:12px;font-weight:400;color:#675c63}
 ol{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:3em minmax(0,1fr);gap:0 8px;padding:9px 4px;border-bottom:1px dashed rgba(74,59,51,.2)}
 .ix{color:#675c63;font-size:12px;padding-top:2px}p{margin:0}.t{display:flex;gap:10px;justify-content:space-between;align-items:baseline}.w{flex:none;color:#675c63;font-size:12px}
-.s{color:#675c63;font-size:13px}.d{margin-top:3px;font-size:13px}.d em{font-style:normal;font-weight:600;font-size:12px;color:#8f5a06;background:rgba(143,90,6,.14);border-radius:999px;padding:1px 8px;margin-right:6px}
+.s{color:#675c63;font-size:13px}
 .f{font:11px Consolas,monospace;color:#8a7f85;overflow-wrap:anywhere}
-</style></head><body><main><h1>${esc(project.name)}<small>대장</small></h1><p class="facts">리포트 ${project.count}개 · 주제 ${project.topics.length}개 · 정할 것 남음 ${project.open}개 · ${day.slice(0, 10)} 기준</p>${topics}</main></body></html>`;
+</style></head><body><main><h1>${esc(project.name)}<small>대장</small></h1><p class="facts">리포트 ${project.count}개 · 주제 ${project.topics.length}개 · ${day.slice(0, 10)} 기준</p>${topics}</main></body></html>`;
 }
 
 function download(name: string, html: string): void {
@@ -166,7 +158,6 @@ interface LedgerProps {
 export function Ledger({ all, reports, projects, file, picking, picked, compact, connected, targetOf, rowProps, onOpen, onToggle, onShown }: LedgerProps) {
   const [picked_, setPicked] = useState<string | null>(savedProject);
   const [query, setQuery] = useState('');
-  const [openOnly, setOpenOnly] = useState(false);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   // 이름을 고치는 중인 주제와 쓰는 중인 이름.
   const [renaming, setRenaming] = useState<{ topic: string; text: string } | null>(null);
@@ -179,7 +170,6 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
   const pick = (key: string): void => {
     setPicked(key);
     setQuery('');
-    setOpenOnly(false);
     setRenaming(null);
     try {
       localStorage.setItem(PROJECT_KEY, key);
@@ -196,11 +186,11 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
           ...t,
           rows: t.rows.filter(
             ({ report: r }) =>
-              shownSet.has(r.file) && (!openOnly || isOpen(r)) && (!needle || `${r.title} ${r.summary ?? ''} ${r.decide ?? ''} ${t.name}`.toLowerCase().includes(needle)),
+              shownSet.has(r.file) && (!needle || `${r.title} ${r.summary ?? ''} ${r.decide ?? ''} ${t.name}`.toLowerCase().includes(needle)),
           ),
         }))
         .filter((t) => t.rows.length > 0),
-    [current, shownSet, openOnly, needle],
+    [current, shownSet, needle],
   );
   const shownFiles = useMemo(() => topics.flatMap((t) => (shut.has(t.name) ? [] : t.rows.map((row) => row.report.file))), [topics, shut]);
   const shownKey = shownFiles.join('\n');
@@ -235,7 +225,7 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
             <span className="lg-project-name">
               {p.name}
               <span className="lg-project-sub">
-                주제 {p.topics.length}개{p.open > 0 ? ` · 정할 것 ${p.open}` : ''}
+                주제 {p.topics.length}개
               </span>
             </span>
             <span className={`lg-count ${p.unread > 0 ? 'new' : ''}`}>{p.unread > 0 ? `새 ${p.unread}` : p.count}</span>
@@ -249,7 +239,7 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
             <small>대장</small>
           </h3>
           <span className="lg-facts">
-            리포트 <b>{current.count}</b>개 · 주제 <b>{current.topics.length}</b>개 · 정할 것 남음 <b>{current.open}</b>개{last ? ` · 마지막 ${last.slice(5, 16)}` : ''}
+            리포트 <b>{current.count}</b>개 · 주제 <b>{current.topics.length}</b>개{last ? ` · 마지막 ${last.slice(5, 16)}` : ''}
           </span>
           <button
             type="button"
@@ -263,13 +253,8 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
         </div>
         <div className="lg-tools">
           <input className="lg-search" type="search" value={query} placeholder="이 프로젝트에서 찾기" aria-label="이 프로젝트에서 찾기" onChange={(e) => setQuery(e.target.value)} />
-          {(current.open > 0 || openOnly) && (
-            <button type="button" className={`filter-chip ${openOnly ? 'on' : ''}`} aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)}>
-              정할 것 남음 {current.open}
-            </button>
-          )}
         </div>
-        {current.topics.length > 3 && !compact && !needle && !openOnly && (
+        {current.topics.length > 3 && !compact && !needle && (
           <div className="lg-jump" aria-label="주제로 가기">
             {topics
               .slice()
@@ -355,12 +340,6 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
                             <span className="lg-when">{stamp.slice(5, 10)}</span>
                           </span>
                           {r.summary && <span className="lg-summary">{r.summary}</span>}
-                          {isOpen(r) && (
-                            <span className="lg-decide">
-                              <span className="lg-pill">정할 것</span>
-                              <span>{r.decide}</span>
-                            </span>
-                          )}
                         </button>
                       </li>
                     );
