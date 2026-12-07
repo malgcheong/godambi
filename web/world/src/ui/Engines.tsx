@@ -165,7 +165,6 @@ function ClaudeAccounts() {
     <div className="acct">
       <div className="acct-head">
         <strong>계정</strong>
-        <span className="dim">바꾸면 세션은 다음 응답부터 그 계정으로 실행돼요. 대화는 그대로 이어져요.</span>
       </div>
       <ul className="acct-list">
         {rows.map((row) => {
@@ -217,9 +216,14 @@ function ClaudeAccounts() {
             <Button label="계정 추가" variant="ghost" size="sm" isDisabled={!connected} onClick={() => setAdding(true)} />
           </div>
         ))}
-      {job && <JobPanel job={job} />}
+      {job && job.state !== 'done' && <JobPanel job={job} />}
     </div>
   );
+}
+
+// "2.1.330 (Claude Code)", "codex-cli 0.162.1" 에서 숫자만 보인다.
+function versionNumber(version: string): string {
+  return version.match(/\d+(\.\d+)+/)?.[0] ?? version;
 }
 
 function EngineCard({ engine, job }: { engine: EngineInfo; job: EngineJob | undefined }) {
@@ -241,18 +245,8 @@ function EngineCard({ engine, job }: { engine: EngineInfo; job: EngineJob | unde
       </div>
       {engine.version && (
         <div className="dim">
-          버전 {engine.version}
-          {engine.outdated && engine.latest && ` · 최신은 ${engine.latest}`}
-        </div>
-      )}
-      {engine.supported && engine.outdated && !running && (
-        // 옛 버전은 새 모델을 몰라 모델 목록이 옛것으로 나오고, 새 설정 값을 못 읽어 멈추기도 한다.
-        <div className="engine-step">
-          <span>이전 버전이에요. 새 모델이 안 보이거나 설정을 못 읽어 멈출 수 있어요.</span>
-          <div className="engine-actions">
-            <Button label="업데이트" variant="primary" size="sm" onClick={() => act('install')} />
-            <span className="dim">{engine.path}</span>
-          </div>
+          버전 {versionNumber(engine.version)}
+          {engine.outdated && engine.latest && ` · 최신 ${engine.latest}`}
         </div>
       )}
       {engine.supported && !running && (
@@ -260,14 +254,17 @@ function EngineCard({ engine, job }: { engine: EngineInfo; job: EngineJob | unde
           {!engine.path ? (
             <Button label="설치" variant="primary" size="sm" onClick={() => act('install')} />
           ) : (
-            <Button
-              label={engine.logged_in === true ? '다시 로그인' : '로그인'}
-              variant={engine.logged_in === true ? 'ghost' : 'primary'}
-              size="sm"
-              onClick={() => act('login')}
-            />
+            <>
+              {/* 옛 버전은 새 모델을 몰라 모델 목록이 옛것으로 나오고, 새 설정 값을 못 읽어 멈추기도 한다. */}
+              {engine.outdated && <Button label="업데이트" variant="primary" size="sm" onClick={() => act('install')} />}
+              <Button
+                label={engine.logged_in === true ? '다시 로그인' : '로그인'}
+                variant={engine.logged_in === true ? 'ghost' : 'primary'}
+                size="sm"
+                onClick={() => act('login')}
+              />
+            </>
           )}
-          <span className="dim">{!engine.path ? engine.install : engine.login}</span>
         </div>
       )}
       {!engine.supported && !engine.path && (
@@ -719,7 +716,7 @@ export function SettingsView() {
           <Section
             id="ai"
             title="AI 연결"
-            note="세션을 실행할 AI 도구를 고담비가 실행 중인 컴퓨터에 설치하고 로그인해요. 터미널은 필요 없어요."
+            note="세션을 실행할 AI 도구예요."
             action={
               <IconButton
                 label={checking ? '확인하는 중' : '다시 확인'}
