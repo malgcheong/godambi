@@ -103,8 +103,26 @@ pub fn ensure(data_dir: &Path) -> std::io::Result<()> {
     std::fs::write(dir.join("새-매뉴얼-만들기.md"), FIRST_MANUAL)
 }
 
-/// 「리포트 쓰기」 매뉴얼이 없으면 넣는다. 사람이 치운 적이 있으면(`_지운것` 에 있으면) 되살리지 않는다.
-/// 폴더 경로가 바뀌었으면 매뉴얼의 경로도 새로 쓴다(사람이 고친 본문은 경로가 같으면 그대로 둔다).
+/// 예전 판이 넣던 「리포트 쓰기」 기본 글의 지문(SHA-256). 폴더 자리를 `{dir}` 로 되돌린 글로 잰다.
+/// 차례로 v0.1.0-rc2 까지, rc3, v0.1.0~v0.1.1, 시험판(wintest), v0.2.3~v0.2.4.
+const OLD_REPORT_MANUALS: [&str; 5] = [
+    "4674e9fdbcfce35e6b03d527fca4df8d200908774a5c741a3c9159d09cb72f51",
+    "6941f0725b2fd4989b88a2eb2919319b2c59f89cf241e334a982ec62eba6a5db",
+    "6e15613ee1efc56a449fd0a7811c58fd88585d1ba1e16f93fd93ccef4f812d91",
+    "157a6ad90080eefb31897ae4431e54da7662d8a0ab9de67af8cc7a8921fd474f",
+    "a622a7790fd771648d45e27d0abb6901a10438ebf908da86f0637be8b2298f09",
+];
+
+fn fingerprint(text: &str) -> String {
+    use sha2::Digest as _;
+    sha2::Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// 「리포트 쓰기」 매뉴얼과 `.html` 양식이 없으면 넣는다. 사람이 치운 적이 있으면(`_지운것` 에 있으면) 되살리지 않는다.
+///
+/// 이미 있는 매뉴얼은 사람이 손대지 않은 기본 글일 때만 새 글로 바꿔 쓴다. 손댔는지는 지문으로 안다:
+/// 지난번에 이 함수가 쓴 글의 지문(`_도구/리포트/.기본글`)이나 예전 판 기본 글의 지문과 같으면 손대지 않은 것이다.
+/// 사람이 고친 글은 그대로 두되, 리포트 폴더가 바뀌었으면(글에 그 경로가 없으면) 새로 쓴다.
 pub fn ensure_report_manual(data_dir: &Path, reports_dir: &Path) -> std::io::Result<()> {
     let path = dir(data_dir).join("리포트-쓰기.md");
     let trashed = std::fs::read_dir(dir(data_dir).join("_지운것"))
@@ -113,15 +131,40 @@ pub fn ensure_report_manual(data_dir: &Path, reports_dir: &Path) -> std::io::Res
     if trashed {
         return Ok(());
     }
-    let wanted = crate::reports::manual(reports_dir);
-    let folder = reports_dir.display().to_string().replace('\\', "/");
-    match std::fs::read_to_string(&path) {
-        Ok(current) if current.contains(&folder) => Ok(()),
-        _ => {
-            std::fs::create_dir_all(dir(data_dir))?;
-            std::fs::write(&path, wanted)
-        }
+    let tools = dir(data_dir).join("_도구").join("리포트");
+    std::fs::create_dir_all(&tools)?;
+    let template = tools.join("리포트-양식.html");
+    if !template.exists() {
+        std::fs::write(template, crate::reports::HTML_TEMPLATE)?;
     }
+    let mark = tools.join(".기본글");
+    let seed = crate::reports::manual_seed();
+    let folder = reports_dir.display().to_string().replace('\\', "/");
+    // 폴더 자리를 되돌리고 줄 끝을 맞춘 글로 견준다(폴더가 달라도 같은 기본 글이면 같은 지문이 나온다).
+    let current = std::fs::read_to_string(&path).ok();
+    let plain = current.as_deref().map(|text| text.replace("\r\n", "\n").replace(&folder, "{dir}"));
+    let is_seed = plain.as_deref() == Some(seed.as_str());
+    let edited = match (&current, &plain) {
+        (Some(current), Some(plain)) if !is_seed => {
+            let print = fingerprint(plain);
+            let last = std::fs::read_to_string(&mark).unwrap_or_default();
+            let untouched = print == last.trim() || OLD_REPORT_MANUALS.contains(&print.as_str());
+            !untouched && current.contains(&folder)
+        }
+        _ => false,
+    };
+    if edited {
+        // 사람이 고친 글은 그대로 두고 지문도 건드리지 않는다.
+        return Ok(());
+    }
+    if !is_seed {
+        std::fs::write(&path, seed.replace("{dir}", &folder))?;
+    }
+    let print = fingerprint(&seed);
+    if std::fs::read_to_string(&mark).ok().as_deref() != Some(print.as_str()) {
+        std::fs::write(mark, print)?;
+    }
+    Ok(())
 }
 
 const PHOTO_MANUAL: &str = include_str!("../../../packaging/team/seed/manuals/화면-고친-일-보고.md");
@@ -343,6 +386,62 @@ mod tests {
             [("나", "설명", Some("alice")), ("머리말-없음", "", None)]
         );
         std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
+    fn 손대지_않은_옛_리포트_매뉴얼만_새_글로_바꾼다() {
+        let data = std::env::temp_dir().join(format!("nh-manuals-test-{}", uuid::Uuid::new_v4()));
+        let reports = data.join("reports");
+        let folder = reports.display().to_string().replace('\\', "/");
+        let path = dir(&data).join("리포트-쓰기.md");
+        let wanted = crate::reports::manual(&reports);
+        ensure(&data).unwrap();
+
+        // 처음에는 매뉴얼과 .html 양식을 넣는다.
+        ensure_report_manual(&data, &reports).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), wanted);
+        assert!(wanted.contains(&folder) && !wanted.contains("{dir}") && !wanted.contains("{template}"));
+        let template = dir(&data).join("_도구").join("리포트").join("리포트-양식.html");
+        assert!(std::fs::read_to_string(&template).unwrap().contains("nh-summary"));
+
+        // 예전 판이 넣은 기본 글(손대지 않음)은 새 글로 바뀐다. 줄 끝이 달라도 알아본다.
+        let old = include_str!("testdata/리포트-쓰기-v0.2.4.md").replace("\r\n", "\n").replace("{dir}", &folder);
+        assert_ne!(old, wanted);
+        for text in [old.clone(), old.replace('\n', "\r\n")] {
+            std::fs::write(&path, text).unwrap();
+            std::fs::remove_file(dir(&data).join("_도구").join("리포트").join(".기본글")).ok();
+            ensure_report_manual(&data, &reports).unwrap();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), wanted);
+        }
+
+        // 사람이 고친 글과 양식은 그대로 둔다(옛 글을 고친 것도, 새 글을 고친 것도).
+        std::fs::write(&template, "내 양식").unwrap();
+        for edited in [format!("{old}\n내가 더한 줄\n"), format!("{wanted}\n내가 더한 줄\n")] {
+            std::fs::write(&path, &edited).unwrap();
+            ensure_report_manual(&data, &reports).unwrap();
+            ensure_report_manual(&data, &reports).unwrap();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), edited);
+        }
+        assert_eq!(std::fs::read_to_string(&template).unwrap(), "내 양식");
+
+        // 리포트 폴더가 바뀌면 고친 글이라도 새 경로로 다시 쓴다.
+        let moved = data.join("reports2");
+        ensure_report_manual(&data, &moved).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), crate::reports::manual(&moved));
+
+        // 치운 것은 되살리지 않는다.
+        remove(&data, "리포트-쓰기").unwrap();
+        ensure_report_manual(&data, &moved).unwrap();
+        assert!(!path.exists());
+        std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
+    fn 예전_기본_글의_지문이_맞다() {
+        let old = include_str!("testdata/리포트-쓰기-v0.2.4.md").replace("\r\n", "\n");
+        assert!(OLD_REPORT_MANUALS.contains(&fingerprint(&old).as_str()));
+        // 지금 글은 옛 글 목록에 없어야 한다(있으면 켤 때마다 다시 쓴다).
+        assert!(!OLD_REPORT_MANUALS.contains(&fingerprint(&crate::reports::manual_seed()).as_str()));
     }
 
     #[test]

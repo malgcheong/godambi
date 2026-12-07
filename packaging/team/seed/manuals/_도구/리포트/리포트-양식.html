@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>무슨 일의 결과인지 한 줄 제목</title>
+<meta name="nh-author" content="내 이름">
+<meta name="nh-request" content="받은 요청 한 줄">
+<meta name="nh-summary" content="결론 한두 문장">
+<meta name="nh-decide" content="정할 것 한 줄 (없으면 이 줄을 지운다)">
+<style>
+  :root { --bg: #ffffff; --ink: #1f2328; --dim: #636c76; --card: #f3f4f6; --line: #d5d9de; --mark: #b7791f; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17191c; --ink: #eceef1; --dim: #9aa3ad; --card: #23262b; --line: #3a3f46; --mark: #f0c060; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px 48px; background: var(--bg); color: var(--ink); font: 16px/1.65 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif; }
+  main { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 22px; line-height: 1.35; margin: 0 0 6px; }
+  .lead { margin: 0 0 20px; color: var(--dim); }
+  h2 { font-size: 17px; margin: 20px 0 6px; }
+  ul, ol { margin: 4px 0; padding-left: 20px; }
+  code { font-size: 13.5px; overflow-wrap: anywhere; }
+
+  /* 결과물: 숫자 */
+  .nums, .scroll, figure { margin: 0 0 14px; }
+  .nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .num { background: var(--card); border-radius: 12px; padding: 14px 16px; }
+  .num b { display: block; font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .num span { display: block; color: var(--dim); font-size: 14px; }
+
+  /* 결과물: 표. 넓으면 이 칸 안에서만 옆으로 밀린다. */
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--card); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.pick td { font-weight: 700; }
+  tr.pick td:first-child::before, li.pick::before { content: "● "; color: var(--mark); }
+
+  /* 결과물: 그림 */
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  img, video { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+
+  /* 정할 것 */
+  .decide { margin-top: 26px; border: 1px dashed var(--line); border-radius: 12px; padding: 4px 16px 14px; }
+  .decide h3 { font-size: 16px; margin: 14px 0 4px; }
+  .decide ul { list-style: none; padding-left: 0; }
+  .decide li { padding: 3px 0 3px 20px; text-indent: -20px; }
+  .decide li:not(.pick)::before { content: "○ "; color: var(--dim); }
+  .decide li.pick b::after { content: " (추천)"; }
+
+  details { margin-top: 26px; background: var(--card); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <!-- 첫 화면에는 제목, 결론 한 줄, 결과물 하나, 정할 것만 둔다. 나머지는 「더 보기」 안에 쓴다. -->
+  <h1>무슨 일의 결과인지 한 줄 제목</h1>
+  <p class="lead">결론 한 줄. 무엇이 어떻다, 그래서 무엇을 권한다.</p>
+
+  <!-- 결과물은 아래 셋(숫자, 표, 그림) 가운데 이 일에 맞는 것 하나만 남기고 나머지는 지운다. -->
+
+  <!-- 결과물 1: 숫자. 잰 일에 쓴다. 두세 개만. 무엇 중 몇인지, 좋은 건지 나쁜 건지를 아래 줄에 적는다. -->
+  <div class="nums">
+    <div class="num"><b>12%</b><span>B 가 A 보다 빠름 (좋음)</span></div>
+    <div class="num"><b>48 / 50</b><span>통과한 시험 (2개 실패)</span></div>
+  </div>
+
+  <!-- 결과물 2: 표. 여럿을 견준 일에 쓴다. 고른 줄에 class="pick", 숫자 칸에 class="n". -->
+  <div class="scroll">
+    <table>
+      <tr><th>안</th><th class="n">속도</th><th class="n">값</th><th>걸리는 점</th></tr>
+      <tr class="pick"><td>B</td><td class="n">1.8초</td><td class="n">월 3만 원</td><td>없음</td></tr>
+      <tr><td>A</td><td class="n">2.1초</td><td class="n">월 2만 원</td><td>긴 글에서 끊김</td></tr>
+    </table>
+  </div>
+
+  <!-- 결과물 3: 그림. 눈에 보이는 것을 만든 일에 쓴다. 움직임이 중요하면 <video src="..." controls muted playsinline> 로 바꾼다. -->
+  <figure>
+    <img src="result.png" alt="무엇을 찍은 그림인지">
+    <figcaption>그림이 무엇을 보여 주는지 한 줄.</figcaption>
+  </figure>
+
+  <!-- 정할 것이 없으면 이 칸을 통째로 지운다. 질문마다 추천 하나에 class="pick". -->
+  <section class="decide">
+    <h2>정할 것</h2>
+    <h3>1. 무엇을 정해야 하는지 질문으로?</h3>
+    <ul>
+      <li class="pick"><b>안 하나</b>: 고르면 어떻게 되는지.</li>
+      <li><b>안 둘</b>: 고르면 어떻게 되는지.</li>
+    </ul>
+  </section>
+
+  <!-- 아래 칸은 쓸 것이 있는 것만 남긴다. 확인 못 한 것이 하나라도 있으면 그 칸은 반드시 쓴다. -->
+  <details>
+    <summary>더 보기</summary>
+
+    <h2>확인한 것</h2>
+    <ul>
+      <li>무엇을 어떻게 봤고 결과가 어땠는지. 근거(파일과 줄, 명령과 결과, 조회 건수)를 붙인다.</li>
+    </ul>
+
+    <h2>확인 못 한 것 · 추정</h2>
+    <ul>
+      <li>보지 못한 것. 추정은 추정이라고 적는다.</li>
+    </ul>
+
+    <h2>다음 할 일</h2>
+    <ul>
+      <li>정해지면 이어서 할 일.</li>
+    </ul>
+
+    <h2>부록</h2>
+    <ul>
+      <li>원자료 경로, 돌린 명령, 긴 표.</li>
+    </ul>
+  </details>
+</main>
+</body>
+</html>
