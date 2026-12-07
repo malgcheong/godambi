@@ -847,6 +847,16 @@ bridge.clerk.on((cue) => {
   clerk.cue(cue);
   pacer.wake();
 });
+// 도토가 처음 나올 때 멈칫하지 않게, 구슬 불빛이 켜진 상태의 그리기 프로그램을 뒤에서 미리 만든다.
+// 화면이 뜬 뒤 한 번, 방을 바꾼 뒤 한 번, 그리고 「시키기」 칸에 글을 쓰기 시작할 때(그사이 새로 생긴 캐릭터·소품 몫).
+let clerkWarmAt = -Infinity;
+function warmClerk(): void {
+  const now = performance.now();
+  if (now - clerkWarmAt < 5000) return;
+  clerkWarmAt = now;
+  clerk.warm(() => post.precompile());
+}
+bridge.clerkWarm.on(warmClerk);
 let clerkCam: 'off' | 'ready' | 'on' = 'off';
 // 도토 머리 위 말풍선.
 const clerkSay = document.createElement('div');
@@ -1491,7 +1501,10 @@ function step(dt: number, now: number, measure = false): Activity {
   triangles = renderer.info.render.triangles;
   renderer.info.reset();
   post.render(dt, !fresh);
-  if (loader) hideLoader();
+  if (loader) {
+    hideLoader();
+    window.setTimeout(warmClerk, 1500);
+  }
   reportTitleColor(elapsed);
 
   for (const actor of views) {
@@ -1584,6 +1597,9 @@ function buildStage(next: RoomName): void {
   refreshMood(true);
   resize();
   view.update(0, true);
+  // 방이 바뀌면 재질이 모두 새것이다. 도토 맞을 준비를 다시 한다.
+  clerkWarmAt = -Infinity;
+  window.setTimeout(warmClerk, 1500);
   bridge.room.emit(next);
 }
 let swapping = false;

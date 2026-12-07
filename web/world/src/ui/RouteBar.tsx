@@ -196,6 +196,11 @@ export function RouteBar({ empty }: { empty: boolean }) {
   useEffect(() => {
     kept = text;
   }, [text]);
+  // 글을 쓰기 시작하면 방이 도토 맞을 준비를 한다(엔터를 칠 때 화면이 멈칫하지 않게).
+  const writing = text.length > 0;
+  useEffect(() => {
+    if (writing) bridge.clerkWarm.emit();
+  }, [writing]);
   const connected = useStore((s) => s.connected);
   const routing = useStore((s) => s.routing);
   const draft = useStore((s) => s.draft);

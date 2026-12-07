@@ -356,6 +356,9 @@ export interface Post {
   readonly poster: boolean;
   // `reuseAO` 면 구석 그늘을 다시 계산하지 않고 지난 것을 쓴다.
   render(dt: number, reuseAO?: boolean): void;
+  // 지금 보이는 것 기준으로 그리기 프로그램을 뒤에서 미리 만든다(처음 그릴 때 멈칫하지 않게).
+  // 장면은 화면이 아니라 중간 판에 그리므로, 같은 조건이 되게 중간 판을 걸고 만든다(조건이 다르면 다른 프로그램이 된다).
+  precompile(): void;
   // 구석 그늘을 켜고 끈다(품질 조절기가 부른다).
   setAO(enabled: boolean): void;
   setSize(width: number, height: number, pixelRatio: number): void;
@@ -403,6 +406,12 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     render(dt, reuseAO = false) {
       ao.reuse = reuseAO;
       composer.render(dt);
+    },
+    precompile() {
+      const was = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      void renderer.compileAsync(scene, camera).catch(() => undefined);
+      renderer.setRenderTarget(was);
     },
     setSize(width, height, pixelRatio) {
       composer.setPixelRatio(pixelRatio);

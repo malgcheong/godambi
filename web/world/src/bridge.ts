@@ -95,6 +95,8 @@ export const bridge = {
   routing: new Signal<boolean>(),
   // 「시키기」 담당 도토에게 주는 신호(분류 시작·결과·되묻기/실패). 사람이 세션을 직접 고르면 보내지 않는다.
   clerk: new Signal<ClerkCue>(),
+  // 「시키기」 칸에 글을 쓰기 시작했다. 방은 도토가 나올 때 쓸 그리기 프로그램을 미리 만들어 둔다(엔터를 칠 때 멈칫하지 않게).
+  clerkWarm: new Signal<void>(),
   // 화면이 고른 구성원.
   select: new Signal<string | null>(),
   // 화면이 방의 오른쪽을 가리는 폭(CSS 픽셀). 방은 그만큼을 그리지 않는다.

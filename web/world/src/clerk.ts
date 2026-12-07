@@ -211,6 +211,21 @@ export class Clerk {
     return this.phase !== 'off';
   }
 
+  // 도토와 구슬 불빛이 켜진 방을 미리 준비시킨다(compile 은 지금 보이는 것을 기준으로 그리기 프로그램을 만든다).
+  // 불빛 수가 달라지면 방 안 모든 재질의 프로그램이 새로 필요해서, 준비 없이 처음 등장하면 그 프레임이 길게 멈춘다.
+  warm(compile: () => void): void {
+    if (this.active || this.failed) return;
+    const orbWas = this.orb.visible;
+    this.group.visible = true;
+    this.orb.visible = true;
+    try {
+      compile();
+    } finally {
+      this.group.visible = false;
+      this.orb.visible = orbWas;
+    }
+  }
+
   // 도토가 서 있는 바닥 자리(문 여닫기에 쓴다). 없으면 null.
   position(): Point | null {
     return this.active ? [this.x, this.z] : null;
