@@ -36,15 +36,17 @@ jobs:
             if (-not (Test-Path (Join-Path $home_ $f))) { throw "missing $f" }
           }
           Write-Host "VERSION = $(Get-Content (Join-Path $home_ 'VERSION'))"
-          # Start menu shortcut name is Korean; build it from code points (step scripts must stay ASCII for PowerShell 5.1)
-          $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) ("$([char]0xACE0)$([char]0xB2F4)$([char]0xBE44).lnk")
-          if (-not (Test-Path $lnk)) { throw 'start menu shortcut missing' }
+          # Desktop shortcut name is Korean; build it from code points (step scripts must stay ASCII for PowerShell 5.1)
+          $name = "$([char]0xACE0)$([char]0xB2F4)$([char]0xBE44).lnk"
+          $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) $name
+          if (-not (Test-Path $lnk)) { throw 'desktop shortcut missing' }
+          if (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) $name)) { throw 'start menu shortcut should not exist' }
           Get-ChildItem $home_ | Format-Table Name, Length
 
       - name: run and check daemon
         run: |
           $home_ = Join-Path $env:LOCALAPPDATA 'Programs\godambi'
-          # same launcher as the start menu shortcut: Windows PowerShell 5.1
+          # same launcher as the desktop shortcut: Windows PowerShell 5.1
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $home_ 'run.ps1')
           $ok = $false
           foreach ($i in 1..30) {

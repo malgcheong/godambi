@@ -14,7 +14,7 @@
 # 받다가 끊긴 스크립트가 반만 실행되지 않게 전부 함수 안에 두고 맨 끝에서 부른다.
 function Install-Godambi {
     $ErrorActionPreference = 'Stop'
-    $ProgressPreference = 'SilentlyContinue'   # 진행 막대를 그리면 Windows PowerShell 5.1 에서 받기가 몹시 느리다
+    $ProgressPreference = 'SilentlyContinue'   # PowerShell 이 스스로 그리는 진행 막대([oooo   ])는 쓰지 않는다. 받기 막대는 아래에서 직접 그린다
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $releases = if ($env:GODAMBI_RELEASE_URL) { $env:GODAMBI_RELEASE_URL } else { 'https://github.com/malgcheong/godambi/releases' }
@@ -33,6 +33,30 @@ function Install-Godambi {
         Write-Host $label -NoNewline
         if ($detail) { Write-Host $detail -ForegroundColor DarkGray -NoNewline }
         if (-not $Stay) { Write-Host '' }
+    }
+    # 받는 동안과 푸는 동안에는 같은 줄을 고쳐 쓴다. 파일·파이프로 받을 때(CI 등)는 끝난 줄만 찍는다.
+    $live = $false
+    try { $live = -not [Console]::IsOutputRedirected } catch { }
+    function Clear-Line {
+        $w = 79
+        try { if ([Console]::WindowWidth -gt 1) { $w = [Console]::WindowWidth - 1 } } catch { }
+        Write-Host ("`r" + (' ' * $w) + "`r") -NoNewline
+    }
+    # 받기 막대: 받은 만큼 노란 줄, 남은 만큼 흐린 줄. 줄 글자(━)는 한글 Windows 의 옛 콘솔 글꼴에도 있다(거기서는 두 칸).
+    function Show-Bar([long]$got, [long]$total) {
+        Write-Host "`r  ● " -ForegroundColor Yellow -NoNewline
+        Write-Host '받는 중    ' -NoNewline
+        $mb = '{0:N1}' -f ($got / 1MB)
+        if ($total -gt 0) {
+            $cells = 20
+            $fill = [int][Math]::Floor($cells * [Math]::Min(1.0, $got / $total))
+            Write-Host ('━' * $fill) -ForegroundColor Yellow -NoNewline
+            Write-Host ('━' * ($cells - $fill)) -ForegroundColor DarkGray -NoNewline
+            $pct = [int][Math]::Floor(100 * [Math]::Min(1.0, $got / $total))
+            Write-Host ('  {0,3}%  {1} / {2:N1} MB ' -f $pct, $mb, ($total / 1MB)) -ForegroundColor DarkGray -NoNewline
+        } else {
+            Write-Host "$mb MB " -ForegroundColor DarkGray -NoNewline
+        }
     }
     $art = @(
         '                       _                        _       _',
@@ -67,20 +91,40 @@ function Install-Godambi {
     $file = "$name.zip"
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("godambi-install-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force $tmp | Out-Null
+    $pending = $false
     try {
         # --- 받기 --------------------------------------------------------------
         $zip = Join-Path $tmp $file
-        Step Yellow '받는 중    ' $file -Stay
+        $url = "$releases/download/$version/$file"
         $watch = [Diagnostics.Stopwatch]::StartNew()
+        $in = $null; $out = $null; $res = $null
         try {
-            Invoke-WebRequest -UseBasicParsing -Uri "$releases/download/$version/$file" -OutFile $zip
+            $req = [Net.HttpWebRequest]::Create($url)
+            $req.UserAgent = 'godambi-install'
+            $res = $req.GetResponse()
+            $total = $res.ContentLength
+            $in = $res.GetResponseStream()
+            $out = [IO.File]::Create($zip)
+            $buf = New-Object byte[] 131072
+            $got = [long]0
+            $tick = [Diagnostics.Stopwatch]::StartNew()
+            if ($live) { Show-Bar 0 $total }
+            while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+                $out.Write($buf, 0, $n)
+                $got += $n
+                if ($live -and $tick.ElapsedMilliseconds -ge 80) { Show-Bar $got $total; $tick.Restart() }
+            }
         } catch {
-            Write-Host ''
-            throw
+            if ($live) { Write-Host '' }
+            throw "묶음을 받지 못했어요: $url ($($_.Exception.Message))"
+        } finally {
+            if ($out) { $out.Dispose() }
+            if ($in) { $in.Dispose() }
+            if ($res) { $res.Close() }
         }
-        # 받는 동안 보인 줄을 같은 자리에서 끝난 줄로 바꿔 쓴다.
+        # 받는 동안 보인 막대를 같은 자리에서 끝난 줄로 바꿔 쓴다.
         $size = '{0:N1} MB' -f ((Get-Item $zip).Length / 1MB)
-        Write-Host "`r" -NoNewline
+        if ($live) { Clear-Line }
         Step Green '받기       ' "$file  ($size, $([int]$watch.Elapsed.TotalSeconds)초)"
 
         # 릴리스에 같이 올라온 SHA256SUMS.txt 와 맞는지 본다.
@@ -102,7 +146,10 @@ function Install-Godambi {
         }
 
         # --- 풀기 --------------------------------------------------------------
-        Expand-Archive -Path $zip -DestinationPath $tmp -Force
+        # Expand-Archive 는 Windows PowerShell 5.1 에서 자기 진행 막대([oooo   ])를 그리고 느리다. .NET 으로 바로 푼다.
+        if ($live) { Step Yellow '설치하는 중' '' -Stay; $pending = $true }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $tmp)
         $src = Join-Path $tmp $name
         if (-not (Test-Path (Join-Path $src 'godambi-daemon.exe')) -or -not (Test-Path (Join-Path $src 'run.ps1'))) {
             throw "묶음 안이 예상과 달라요 ($file)."
@@ -119,12 +166,14 @@ function Install-Godambi {
         Get-ChildItem -Force $home_ | Where-Object { $_.Name -ne 'dist' } | Remove-Item -Recurse -Force
         Copy-Item -Path (Join-Path $src '*') -Destination $home_ -Recurse -Force
         Set-Content -Path (Join-Path $home_ 'VERSION') -Value $version -Encoding ASCII
+        if ($pending) { Clear-Line; $pending = $false }
         Step Green '설치       ' $home_
     } finally {
+        if ($pending) { Write-Host '' }
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
 
-    # --- 시작 메뉴 바로 가기 -----------------------------------------------------
+    # --- 바탕 화면 바로 가기 -----------------------------------------------------
     # Windows 는 기본 설정에서 .ps1 을 바로 실행하지 못하게 막는다. 이 바로 가기는 그 제한을 이 스크립트에만 풀어 띄운다.
     $run = Join-Path $home_ 'run.ps1'
     $ps = Join-Path $PSHOME 'powershell.exe'
@@ -132,11 +181,12 @@ function Install-Godambi {
     $psArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$run`""
     $again = "powershell -ExecutionPolicy Bypass -File `"$run`""
     try {
-        $programs = [Environment]::GetFolderPath('Programs')
-        $lnk = Join-Path $programs '고담비.lnk'
+        # 바탕 화면이 OneDrive 로 옮겨져 있어도 GetFolderPath 가 옮겨진 자리를 돌려준다.
+        $desktop = [Environment]::GetFolderPath('Desktop')
+        $lnk = Join-Path $desktop '고담비.lnk'
         # WScript.Shell 은 시스템 ANSI 코드 페이지에 없는 글자(영어판 Windows 의 한글)가 든 경로에 저장하지 못한다.
         # 영문 이름으로 저장한 뒤 이름만 바꾼다.
-        $tmpLnk = Join-Path $programs 'godambi-install.lnk'
+        $tmpLnk = Join-Path $desktop 'godambi-install.lnk'
         $shell = New-Object -ComObject WScript.Shell
         $shortcut = $shell.CreateShortcut($tmpLnk)
         $shortcut.TargetPath = $ps
@@ -148,11 +198,16 @@ function Install-Godambi {
         if (Test-Path $appExe) { $shortcut.IconLocation = "$appExe,0" }
         $shortcut.Save()
         Move-Item -LiteralPath $tmpLnk -Destination $lnk -Force
-        Step Green '시작 메뉴  ' '「고담비」 를 넣었어요'
-        $again = '시작 메뉴의 「고담비」'
+        Step Green '바탕 화면  ' '「고담비」 아이콘을 놓았어요'
+        $again = '바탕 화면의 「고담비」'
     } catch {
-        Write-Warning "시작 메뉴 바로 가기를 만들지 못했어요: $_"
+        Write-Warning "바탕 화면 바로 가기를 만들지 못했어요: $_"
     }
+    # 예전 설치는 시작 메뉴에 바로 가기를 넣었다. 남아 있으면 지운다.
+    try {
+        $old = Join-Path ([Environment]::GetFolderPath('Programs')) '고담비.lnk'
+        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
+    } catch { }
 
     # --- 띄우기 ----------------------------------------------------------------
     Write-Host ''

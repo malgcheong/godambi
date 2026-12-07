@@ -41,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/malgcheong/godambi/main/install.sh 
 ```
 
 ```powershell
-# Windows (PowerShell) — %LOCALAPPDATA%\Programs\godambi 에 풀고, 시작 메뉴에 「고담비」 를 넣고 띄운다
+# Windows (PowerShell) — %LOCALAPPDATA%\Programs\godambi 에 풀고, 바탕 화면에 「고담비」 아이콘을 놓고 띄운다
 irm https://raw.githubusercontent.com/malgcheong/godambi/main/install.ps1 | iex
 ```
 
