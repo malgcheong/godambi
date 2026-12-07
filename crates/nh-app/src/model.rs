@@ -528,6 +528,7 @@ mod tests {
             bubbles: Default::default(),
             progress: None,
             queued: Vec::new(),
+            unread: false,
             status: MemberStatus::Idle,
             context: Some(ContextUsage { used_tokens: 10, window_tokens: 100 }),
         }

@@ -97,6 +97,28 @@ html, body {
   transition: background 0.18s, transform 0.18s;
 }
 .actor:nth-child(even) { --tilt: 1.6deg; }
+/* 일을 끝냈는데 아직 보지 않았다: 이름표 모서리에 채운 점. 대화를 보면(어느 기기에서든) 사라진다. */
+.tag.unread::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--tag-line);
+  border-radius: 50%;
+  background: #ff5a3c;
+  /* 대화를 보고 있던 세션은 끝나자마자 봤다는 신호가 가므로, 그사이 점이 깜빡 떴다 지지 않게 조금 늦게 나타난다. */
+  animation: tag-unread-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1) 1.5s both;
+}
+@keyframes tag-unread-pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag.unread::after { animation: none; }
+}
 /* 고른 사람: 그 사람 색을 종이에 섞어 칠하고 테두리를 또렷하게 한다. 글자는 잉크색 그대로 읽히게 색을 다 채우지 않는다. */
 .actor.selected .tag {
   background: color-mix(in srgb, var(--accent, #ffe27a) 62%, #fffaf0);

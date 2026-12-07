@@ -31,6 +31,8 @@ export interface Member {
   progress?: Progress | null;
   // 일하는 동안 보내 줄을 선 말(먼저 보낸 것부터). 그 일을 시작하면 대화 기록으로 옮겨 간다.
   queued?: string[];
+  // 일을 끝냈는데 아직 그 대화를 보지 않았다(어느 기기에서든 보면 꺼진다). 옛 데몬은 보내지 않는다.
+  unread?: boolean;
 }
 
 export interface ToolResult {

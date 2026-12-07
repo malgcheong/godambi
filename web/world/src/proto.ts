@@ -48,6 +48,8 @@ export interface Member {
   bubbles?: Record<string, string>;
   // 하는 일의 진행(진행 막대). 일하는 중이거나 그 일의 백그라운드 작업을 기다리는 동안만 온다. 옛 데몬은 보내지 않는다.
   progress?: Progress | null;
+  // 일을 끝냈는데 사용자가 아직 그 대화를 보지 않았다. 옛 데몬은 보내지 않는다.
+  unread?: boolean;
 }
 
 // 데몬이 모아 주는 진행 재료. 남은 시간은 세션이 어림한 값을 eta.ts 가 줄여 가며 보인다.

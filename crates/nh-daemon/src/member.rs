@@ -181,6 +181,8 @@ pub enum Cmd {
     /// 사용자가 보낸 말. `new_task` 가 거짓이면 바로 전에 시킨 업무에 이어 붙인다.
     Send { text: String, new_task: bool },
     Interrupt,
+    /// 사용자가 이 대화를 봤다. 안 읽음 표시를 끈다.
+    Seen,
     /// 줄 선 말 하나를 시작하기 전에 거둔다.
     CancelQueued { text: String },
     Resolve { request_id: String, decision: PermissionDecision },
@@ -267,6 +269,7 @@ pub fn initial_member(cfg: &MemberConfig, state: MemberState) -> Member {
         bubbles: cfg.bubbles.clone(),
         progress: None,
         queued: Vec::new(),
+        unread: state.unread,
     }
 }
 
@@ -437,7 +440,7 @@ impl Actor {
             let Some(slot) = members.iter_mut().find(|m| m.id == self.member.id) else { return };
             *slot = self.member.clone();
         }
-        let state = MemberState { model: self.member.model.clone(), context: self.member.context, model_choice: None };
+        let state = MemberState { model: self.member.model.clone(), context: self.member.context, model_choice: None, unread: self.member.unread };
         if let Err(e) = self.shared.store.save_member_state(&self.member.id, &state) {
             tracing::error!(member = %self.member.id, "상태 저장 실패: {e:#}");
         }
@@ -542,6 +545,8 @@ impl Actor {
                     shown.push(ChatItemKind::Notice { level: NoticeLevel::Info, text: "── 새 업무 ──".into() });
                 }
                 shown.push(ChatItemKind::UserText { text: text.clone() });
+                // 말을 걸었으면 그 대화는 본 것이다(옛 판 화면은 봤다는 신호를 따로 보내지 않는다).
+                self.member.unread = false;
                 if self.turn.is_some() {
                     // 일하는 중: 대화에는 그 일을 시작할 때 넣고, 그때까지는 줄 선 말로 보인다.
                     self.member.queued.push(text.clone());
@@ -580,6 +585,12 @@ impl Actor {
                 self.enqueue(Job { prompt: text, task, internal: false, follow: None, shown }).await;
             }
             Cmd::RefreshPrompt => self.respawn_needed = true,
+            Cmd::Seen => {
+                if self.member.unread {
+                    self.member.unread = false;
+                    self.sync_member();
+                }
+            }
             Cmd::Interrupt => {
                 if self.turn.is_none() || self.in_internal_turn() {
                     return;
@@ -941,6 +952,7 @@ impl Actor {
             text.push_str(&format!("\n기다리던 메시지 {waiting}개는 보내지 않았어요. 다시 보내 주세요."));
         }
         self.notice(NoticeLevel::Error, text);
+        self.member.unread = true;
         self.set_status(MemberStatus::Failed { message: message.clone() });
         self.sync_member();
         self.publish(ServerMsg::TurnFinished {
@@ -1065,6 +1077,11 @@ impl Actor {
                     let job = self.turn.take();
                     self.streaming.clear();
                     self.clear_pending();
+                    // 일이 끝났다: 사용자가 볼 때까지 안 읽음으로 둔다. 사용자가 직접 멈춘 일은 알릴 것이 없다.
+                    if outcome != TurnOutcome::Interrupted && !self.member.unread {
+                        self.member.unread = true;
+                        member_changed = true;
+                    }
                     // 턴 종료 알림을 받은 화면이 마지막 상태(대기, 컨텍스트)를 이미 알고 있어야 한다.
                     if std::mem::take(&mut member_changed) {
                         self.sync_member();

@@ -135,6 +135,7 @@ fn members() -> Vec<Member> {
             engine: Default::default(),
             progress: None,
             queued: Vec::new(),
+            unread: false,
         },
         Member {
             id: "dad".into(),
@@ -151,6 +152,7 @@ fn members() -> Vec<Member> {
             engine: Default::default(),
             progress: None,
             queued: Vec::new(),
+            unread: false,
         },
         Member {
             id: "kid".into(),
@@ -167,6 +169,7 @@ fn members() -> Vec<Member> {
             engine: Default::default(),
             progress: None,
             queued: Vec::new(),
+            unread: false,
         },
     ]
 }
@@ -556,6 +559,7 @@ fn handle(conn: &Arc<Conn>, msg: ClientMsg) {
                         engine: Default::default(),
                         progress: None,
                         queued: Vec::new(),
+                        unread: false,
                     });
                 }
                 let member = members.iter_mut().find(|m| m.id == edit.id).expect("방금 넣었다");

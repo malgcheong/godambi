@@ -41,11 +41,14 @@ import { RouteNote } from './RouteBar';
 import { ProgressLine } from './Progress';
 import { ChipEditor, SentMessage, type EditorHandle } from './Attachments';
 import { useSwipeClose } from './swipeClose';
+import { usePresent } from './notify';
 
 // 펼친 카드에 보여 줄 결과 글자 수 상한.
 const RESULT_PREVIEW_CHARS = 6000;
 // 맨 아래에서 이만큼 안쪽이면 "맨 아래에 있다" 고 본다.
 const STICK_PX = 80;
+// 대화를 이만큼 띄워 두고 있으면 끝낸 일을 본 것으로 친다.
+const SEEN_AFTER_MS = 1200;
 
 function clip(text: string): [string, boolean] {
   const chars = Array.from(text);
@@ -509,6 +512,16 @@ export function ChatPanel({
   // 지난 스크롤 위치. 사용자가 위로 올렸는지 보려고 둔다.
   const lastTop = useRef(0);
   const [away, setAway] = useState(false);
+
+  // 끝낸 일을 봤다고 데몬에 알린다(다른 기기의 표시도 같이 꺼진다).
+  // 이 판이 떠 있고 자리에 있을 때만, 잠깐 머문 뒤에 보낸다(세션을 훑어 넘기는 것은 본 것으로 치지 않는다).
+  const present = usePresent();
+  const unseen = member.unread === true;
+  useEffect(() => {
+    if (!unseen || !present || !connected) return;
+    const timer = window.setTimeout(() => bridge.send({ type: 'mark_seen', member_id: member.id }), SEEN_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [unseen, present, connected, member.id]);
 
   const toBottom = (): void => {
     const el = scroller.current;

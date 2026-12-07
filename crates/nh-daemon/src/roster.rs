@@ -561,6 +561,7 @@ mod tests {
             bubbles: Default::default(),
             progress: None,
             queued: Vec::new(),
+            unread: false,
         });
         let manuals = [ManualInfo {
             file: String::new(),

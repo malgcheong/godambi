@@ -201,6 +201,7 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             to_member(shared, &member_id, Cmd::Send { text, new_task })
         }
         ClientMsg::Interrupt { member_id } => to_member(shared, &member_id, Cmd::Interrupt),
+        ClientMsg::MarkSeen { member_id } => to_member(shared, &member_id, Cmd::Seen),
         ClientMsg::CancelQueued { member_id, text } => to_member(shared, &member_id, Cmd::CancelQueued { text }),
         ClientMsg::SetModel { member_id, model } => {
             let model = model.map(|m| m.trim().to_owned());

@@ -67,6 +67,9 @@ pub struct Member {
     /// 그래서 이어 보낸 말은 지금 답이 다 끝난 뒤, 그 말에 대한 답 바로 위에 놓인다.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub queued: Vec<String>,
+    /// 일을 끝냈는데 사용자가 아직 그 대화를 보지 않았다. 어느 화면에서든 보면([`ClientMsg::MarkSeen`]) 모든 화면에서 꺼진다.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
 }
 
 /// 하는 일의 진행 정도. 남은 시간은 화면이 `history` 로 어림한다(정확하지 않다).
@@ -1080,6 +1083,8 @@ pub enum ClientMsg {
     },
     /// 진행 중인 턴을 끊는다.
     Interrupt { member_id: MemberId },
+    /// 사용자가 이 구성원의 대화를 봤다. 안 읽음 표시([`Member::unread`])를 모든 화면에서 끈다.
+    MarkSeen { member_id: MemberId },
     /// 일하는 동안 보내 줄을 선 말([`Member::queued`]) 하나를 시작하기 전에 거둔다. 이미 시작했으면 아무 일도 없다.
     CancelQueued { member_id: MemberId, text: String },
     /// 구성원의 모델을 바꾼다. `None` 이면 Claude Code 의 기본 모델로 돌린다.

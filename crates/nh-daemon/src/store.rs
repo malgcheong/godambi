@@ -23,6 +23,8 @@ pub struct MemberState {
     pub context: Option<ContextUsage>,
     /// 화면에서 고른 모델. `None` 은 고른 적 없음, 빈 문자열은 "기본 모델" 을 고른 것.
     pub model_choice: Option<String>,
+    /// 끝낸 일을 사용자가 아직 보지 않았다.
+    pub unread: bool,
 }
 
 impl MemberState {
@@ -152,6 +154,12 @@ impl Store {
             .exists([])?;
         if !has_choice {
             conn.execute("ALTER TABLE member_state ADD COLUMN model_choice TEXT", [])?;
+        }
+        let has_unread = conn
+            .prepare("SELECT 1 FROM pragma_table_info('member_state') WHERE name = 'unread'")?
+            .exists([])?;
+        if !has_unread {
+            conn.execute("ALTER TABLE member_state ADD COLUMN unread INTEGER NOT NULL DEFAULT 0", [])?;
         }
         for (column, definition) in
             [
@@ -817,7 +825,7 @@ impl Store {
         let row = self
             .conn()
             .query_row(
-                "SELECT model, context_used, context_window, model_choice FROM member_state WHERE member_id = ?1",
+                "SELECT model, context_used, context_window, model_choice, unread FROM member_state WHERE member_id = ?1",
                 params![member_id],
                 |row| {
                     Ok((
@@ -825,38 +833,42 @@ impl Store {
                         row.get::<_, Option<i64>>(1)?,
                         row.get::<_, Option<i64>>(2)?,
                         row.get::<_, Option<String>>(3)?,
+                        row.get::<_, i64>(4)?,
                     ))
                 },
             )
             .optional()?;
         Ok(match row {
             None => MemberState::default(),
-            Some((model, used, window, model_choice)) => MemberState {
+            Some((model, used, window, model_choice, unread)) => MemberState {
                 model,
                 context: used.map(|used| ContextUsage {
                     used_tokens: used.max(0) as u64,
                     window_tokens: window.unwrap_or(0).max(0) as u64,
                 }),
                 model_choice,
+                unread: unread != 0,
             },
         })
     }
 
     pub fn save_member_state(&self, member_id: &str, state: &MemberState) -> Result<()> {
         self.conn().execute(
-            "INSERT INTO member_state (member_id, model, context_used, context_window, model_choice)
-             VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO member_state (member_id, model, context_used, context_window, model_choice, unread)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT (member_id) DO UPDATE SET
                  model = excluded.model,
                  context_used = excluded.context_used,
                  context_window = excluded.context_window,
-                 model_choice = excluded.model_choice",
+                 model_choice = excluded.model_choice,
+                 unread = excluded.unread",
             params![
                 member_id,
                 state.model,
                 state.context.map(|c| c.used_tokens as i64),
                 state.context.map(|c| c.window_tokens as i64),
                 state.model_choice,
+                state.unread,
             ],
         )?;
         Ok(())
@@ -966,6 +978,7 @@ mod tests {
             model: Some("claude-x".into()),
             context: Some(ContextUsage { used_tokens: 10, window_tokens: 100 }),
             model_choice: Some("claude-y".into()),
+            unread: true,
         };
         store.save_member_state("mom", &state).unwrap();
         store.save_member_state("mom", &state).unwrap();
