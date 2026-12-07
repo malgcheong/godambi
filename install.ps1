@@ -25,6 +25,24 @@ function Install-Godambi {
     if (-not [Environment]::Is64BitOperatingSystem) { throw '64비트 Windows 용 묶음만 있어요.' }
     $target = 'x86_64-pc-windows-msvc'
 
+    # --- 보이는 글 ---------------------------------------------------------------
+    # 한 걸음에 한 줄: 색 점, 이름, 흐린 글씨의 자세한 내용. 점(●)은 한글 Windows 의 옛 콘솔 글꼴에도 있는 글자다.
+    # 이름은 폭을 맞춰 넘긴다(한글은 두 칸). -Stay 는 줄을 끝내지 않는다(끝난 뒤 같은 줄을 다시 쓰려고).
+    function Step([string]$color, [string]$label, [string]$detail, [switch]$Stay) {
+        Write-Host '  ● ' -ForegroundColor $color -NoNewline
+        Write-Host $label -NoNewline
+        if ($detail) { Write-Host $detail -ForegroundColor DarkGray -NoNewline }
+        if (-not $Stay) { Write-Host '' }
+    }
+    $art = @(
+        '                       _                        _       _',
+        '    __ _    ___     __| |   __ _   _ __ ___    | |__   (_)',
+        '   / _` |  / _ \   / _` |  / _` | | ''_ ` _ \   | ''_ \  | |',
+        '  | (_| | | (_) | | (_| | | (_| | | | | | | |  | |_) | | |',
+        '   \__, |  \___/   \__,_|  \__,_| |_| |_| |_|  |_.__/  |_|',
+        '   |___/'
+    )
+
     # --- 버전 ------------------------------------------------------------------
     if (-not $version) {
         # /releases/latest 는 최신 릴리스의 /releases/tag/<태그> 로 넘겨 준다. 그 주소의 끝이 태그다.
@@ -38,15 +56,32 @@ function Install-Godambi {
         $version = [Uri]::UnescapeDataString($Matches[1])
     }
 
+    Write-Host ''
+    foreach ($line in $art) { Write-Host $line -ForegroundColor Yellow }
+    Write-Host ''
+    Write-Host '  Claude Code 세션 여럿을 한 화면에서' -NoNewline
+    Write-Host "   $version · Windows x64" -ForegroundColor DarkGray
+    Write-Host ''
+
     $name = "godambi-$version-$target"
     $file = "$name.zip"
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("godambi-install-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force $tmp | Out-Null
     try {
         # --- 받기 --------------------------------------------------------------
-        Write-Host "고담비 $version ($target) 를 받아요."
         $zip = Join-Path $tmp $file
-        Invoke-WebRequest -UseBasicParsing -Uri "$releases/download/$version/$file" -OutFile $zip
+        Step Yellow '받는 중    ' $file -Stay
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "$releases/download/$version/$file" -OutFile $zip
+        } catch {
+            Write-Host ''
+            throw
+        }
+        # 받는 동안 보인 줄을 같은 자리에서 끝난 줄로 바꿔 쓴다.
+        $size = '{0:N1} MB' -f ((Get-Item $zip).Length / 1MB)
+        Write-Host "`r" -NoNewline
+        Step Green '받기       ' "$file  ($size, $([int]$watch.Elapsed.TotalSeconds)초)"
 
         # 릴리스에 같이 올라온 SHA256SUMS.txt 와 맞는지 본다.
         $sums = Join-Path $tmp 'SHA256SUMS.txt'
@@ -61,7 +96,7 @@ function Install-Godambi {
             if (-not $want) { throw "SHA256SUMS.txt 에 $file 이 없어요." }
             $got = (Get-FileHash -Algorithm SHA256 $zip).Hash
             if ($want -ine $got) { throw '받은 파일이 릴리스의 체크섬과 달라요. 다시 받아 주세요.' }
-            Write-Host '체크섬이 맞아요.'
+            Step Green '체크섬     ' '릴리스에 올라온 값과 같아요'
         } else {
             Write-Warning 'SHA256SUMS.txt 가 없어 체크섬은 확인하지 못했어요.'
         }
@@ -84,7 +119,7 @@ function Install-Godambi {
         Get-ChildItem -Force $home_ | Where-Object { $_.Name -ne 'dist' } | Remove-Item -Recurse -Force
         Copy-Item -Path (Join-Path $src '*') -Destination $home_ -Recurse -Force
         Set-Content -Path (Join-Path $home_ 'VERSION') -Value $version -Encoding ASCII
-        Write-Host "설치했어요: $home_"
+        Step Green '설치       ' $home_
     } finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
@@ -95,6 +130,7 @@ function Install-Godambi {
     $ps = Join-Path $PSHOME 'powershell.exe'
     if (-not (Test-Path $ps)) { $ps = 'powershell.exe' }
     $psArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$run`""
+    $again = "powershell -ExecutionPolicy Bypass -File `"$run`""
     try {
         $programs = [Environment]::GetFolderPath('Programs')
         $lnk = Join-Path $programs '고담비.lnk'
@@ -112,19 +148,30 @@ function Install-Godambi {
         if (Test-Path $appExe) { $shortcut.IconLocation = "$appExe,0" }
         $shortcut.Save()
         Move-Item -LiteralPath $tmpLnk -Destination $lnk -Force
-        Write-Host '시작 메뉴에 「고담비」 를 넣었어요. 다음부터는 거기서 띄우면 돼요.'
+        Step Green '시작 메뉴  ' '「고담비」 를 넣었어요'
+        $again = '시작 메뉴의 「고담비」'
     } catch {
         Write-Warning "시작 메뉴 바로 가기를 만들지 못했어요: $_"
-        Write-Host "다음부터는: powershell -ExecutionPolicy Bypass -File `"$run`""
     }
 
     # --- 띄우기 ----------------------------------------------------------------
-    if ($env:GODAMBI_NO_RUN -eq '1') { return }
+    Write-Host ''
+    if ($env:GODAMBI_NO_RUN -eq '1') {
+        Write-Host '  다 됐어요.' -ForegroundColor Yellow
+        Write-Host "  띄우려면: $again" -ForegroundColor DarkGray
+        Write-Host ''
+        return
+    }
+    Write-Host '  다 됐어요. 고담비를 띄울게요.' -ForegroundColor Yellow
+    Write-Host "  다음부터는: $again" -ForegroundColor DarkGray
+    Write-Host ''
     & $ps -NoProfile -ExecutionPolicy Bypass -File $run
     if ($upgrade -and (Get-Process godambi-daemon -ErrorAction SilentlyContinue)) {
+        Write-Host '  ● ' -ForegroundColor Yellow -NoNewline
         Write-Host '떠 있던 데몬은 옛 버전 그대로일 수 있어요. 새 버전으로 바꾸려면:'
-        Write-Host "  powershell -ExecutionPolicy Bypass -File `"$run`" -Restart"
-        Write-Host '(주의: 돌던 구성원 세션이 끊겨요.)'
+        Write-Host "    powershell -ExecutionPolicy Bypass -File `"$run`" -Restart" -ForegroundColor DarkGray
+        Write-Host '    (주의: 돌던 구성원 세션이 끊겨요.)' -ForegroundColor DarkGray
+        Write-Host ''
     }
 }
 

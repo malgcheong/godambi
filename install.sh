@@ -23,6 +23,27 @@ main() {
   say() { printf '%s\n' "$*"; }
   die() { printf '오류: %s\n' "$*" >&2; exit 1; }
 
+  # --- 보이는 글 ---------------------------------------------------------------
+  # 색은 터미널에 바로 찍을 때만 입힌다(파일·파이프로 받거나 NO_COLOR 가 있으면 글자만).
+  local yellow="" green="" dim="" off=""
+  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+    yellow=$'\033[1;33m' green=$'\033[32m' dim=$'\033[2m' off=$'\033[0m'
+  fi
+  # 한 걸음에 한 줄: 초록 점, 이름(폭을 맞춰 넘긴다. 한글은 두 칸), 흐린 글씨의 자세한 내용.
+  step() { printf '  %s●%s %s%s%s%s\n' "$green" "$off" "$1" "$dim" "${2:-}" "$off"; }
+  banner() {
+    printf '\n%s' "$yellow"
+    cat <<'ART'
+                       _                        _       _
+    __ _    ___     __| |   __ _   _ __ ___    | |__   (_)
+   / _` |  / _ \   / _` |  / _` | | '_ ` _ \   | '_ \  | |
+  | (_| | | (_) | | (_| | | (_| | | | | | | |  | |_) | | |
+   \__, |  \___/   \__,_|  \__,_| |_| |_| |_|  |_.__/  |_|
+   |___/
+ART
+    printf '%s\n  Claude Code 세션 여럿을 한 화면에서%s   %s · %s%s\n\n' "$off" "$dim" "$1" "$2" "$off"
+  }
+
   command -v curl >/dev/null 2>&1 || die "curl 이 없어요."
   command -v tar >/dev/null 2>&1 || die "tar 가 없어요."
 
@@ -49,6 +70,8 @@ main() {
     esac
   fi
 
+  banner "$version" "$target"
+
   local name="godambi-$version-$target"
   local file="$name.tar.gz"
   local tmp
@@ -57,9 +80,11 @@ main() {
   trap "rm -rf '$tmp'" EXIT
 
   # --- 받기 --------------------------------------------------------------------
-  say "고담비 $version ($target) 를 받아요."
   curl -fSL --progress-bar -o "$tmp/$file" "$releases/download/$version/$file" ||
     die "묶음을 받지 못했어요: $releases/download/$version/$file"
+  local size
+  size="$(wc -c <"$tmp/$file" | awk '{ printf "%.1f MB", $1 / 1048576 }')"
+  step "받기       " "$file  ($size)"
 
   # 릴리스에 같이 올라온 SHA256SUMS.txt 와 맞는지 본다.
   if curl -fsSL -o "$tmp/SHA256SUMS.txt" "$releases/download/$version/SHA256SUMS.txt" 2>/dev/null; then
@@ -72,7 +97,7 @@ main() {
       got="$(shasum -a 256 "$tmp/$file" | awk '{print $1}')"
     fi
     [ "$want" = "$got" ] || die "받은 파일이 릴리스의 체크섬과 달라요. 다시 받아 주세요."
-    say "체크섬이 맞아요."
+    step "체크섬     " "릴리스에 올라온 값과 같아요"
   else
     say "주의: SHA256SUMS.txt 가 없어 체크섬은 확인하지 못했어요." >&2
   fi
@@ -95,19 +120,25 @@ main() {
   fi
   mv "$tmp/$name" "$home"
   printf '%s\n' "$version" >"$home/VERSION"
-  say "설치했어요: $home"
+  step "설치       " "$home"
 
   # --- 띄우기 ------------------------------------------------------------------
+  say ""
   if [ "${GODAMBI_NO_RUN:-0}" = 1 ]; then
-    say "띄우려면: $home/run.sh"
+    say "  ${yellow}다 됐어요.${off}"
+    say "  ${dim}띄우려면: $home/run.sh${off}"
+    say ""
     return 0
   fi
-  "$home/run.sh" "$@"
+  say "  ${yellow}다 됐어요. 고담비를 띄울게요.${off}"
+  say "  ${dim}다음부터는: $home/run.sh${off}"
   say ""
-  say "다음부터는: $home/run.sh"
+  "$home/run.sh" "$@"
   if [ "$upgrade" = 1 ]; then
-    say "데몬이 떠 있었다면 옛 버전 그대로예요(화면만 새 버전). 새 버전으로 바꾸려면: $home/run.sh --restart"
-    say "(주의: 돌던 구성원 세션이 끊겨요.)"
+    say ""
+    say "  ${yellow}●${off} 데몬이 떠 있었다면 옛 버전 그대로예요(화면만 새 버전). 새 버전으로 바꾸려면:"
+    say "    ${dim}$home/run.sh --restart${off}"
+    say "    ${dim}(주의: 돌던 구성원 세션이 끊겨요.)${off}"
   fi
 }
 
