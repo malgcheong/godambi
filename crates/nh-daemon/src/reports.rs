@@ -4,6 +4,9 @@
 //! HTML 은 `<title>` 과 `<meta name="nh-…">` 로 적는다. 그림·자료가 여럿이면 `<연-월>/<폴더>/index.html`.
 //! 머리말이 없으면 파일 이름(`날짜-시각_작성자_제목`)에서 읽는다.
 //! 화면은 목록을 받아 보여 주고, 고른 파일의 본문을 받아 그린다.
+//!
+//! 리포트는 프로젝트(서랍) → 주제(쓴 세션)로 묶어 「대장」 으로 본다. 리포트 파일에는 쓴 세션의 이름만 있고
+//! 세션은 지워지거나 이름이 바뀌니, 리포트를 처음 본 때 그 세션의 서랍을 `.projects.json` 에 적어 둔다.
 
 use anyhow::{Context as _, Result, bail};
 use nh_proto::ReportInfo;
@@ -111,14 +114,79 @@ pub fn ensure(dir: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)
 }
 
-/// 리포트 목록(최근에 고친 것부터). 하위 폴더도 두 단계까지 본다.
+/// 리포트를 프로젝트로 묶는 데 쓰는 것: 서랍들과, 지금 있는 세션이 어느 서랍에서 일하는가.
+#[derive(Debug, Clone, Default)]
+pub struct Shelf {
+    /// (서랍 열쇠, 이름).
+    pub projects: Vec<(String, String)>,
+    /// (세션 이름, 그 세션의 서랍 열쇠).
+    pub writers: Vec<(String, String)>,
+}
+
+impl Shelf {
+    /// 이 이름으로 리포트를 쓴 세션의 서랍. 파일 이름에서는 빈칸이 `-` 로 바뀌니 빈칸·`-`·`_` 는 빼고 견준다.
+    fn project_of(&self, author: &str) -> Option<&str> {
+        let want = squash(author);
+        if want.is_empty() {
+            return None;
+        }
+        self.writers.iter().find(|(name, _)| squash(name) == want).map(|(_, key)| key.as_str())
+    }
+}
+
+fn squash(name: &str) -> String {
+    name.chars().filter(|c| !c.is_whitespace() && *c != '-' && *c != '_').flat_map(char::to_lowercase).collect()
+}
+
+/// 쓴 세션의 이름으로 지은 주제 이름. 끝의 번호(「… 2」)는 같은 주제를 이어받은 세션이라 뗀다.
+fn topic_of(author: &str) -> Option<String> {
+    let words: Vec<&str> = author.split(|c: char| c.is_whitespace() || c == '-' || c == '_').filter(|w| !w.is_empty()).collect();
+    let keep = match words.split_last() {
+        Some((last, rest)) if !rest.is_empty() && last.chars().all(|c| c.is_ascii_digit()) => rest,
+        _ => &words[..],
+    };
+    let topic = keep.join(" ");
+    (!topic.is_empty()).then_some(topic)
+}
+
+/// 리포트 목록(최근에 고친 것부터). 하위 폴더도 두 단계까지 본다. 프로젝트는 이미 적어 둔 것만 싣는다.
+#[cfg(test)]
 pub fn list(dir: &Path) -> Vec<ReportInfo> {
+    list_with(dir, &Shelf::default())
+}
+
+/// 리포트 목록. 아직 프로젝트를 적지 않은 리포트는 쓴 세션의 서랍을 찾아 적어 둔다.
+pub fn list_with(dir: &Path, shelf: &Shelf) -> Vec<ReportInfo> {
     let mut found = Vec::new();
     collect(dir, dir, 0, &mut found);
     let seen = load_seen(dir);
     for report in &mut found {
         report.read = seen.is_read(&report.file, report.modified_ms);
         report.decided = seen.is_decided(&report.file, report.modified_ms);
+    }
+    {
+        let _guard = FILED_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut filed = load_filed(dir);
+        let mut fresh = false;
+        for report in &mut found {
+            let author = report.author.clone().unwrap_or_default();
+            let slot = match filed.files.get(&report.file) {
+                Some(slot) => Some(slot.clone()),
+                // 처음 보는 리포트: 쓴 세션이 지금 있으면 그 서랍을 적어 둔다. 없으면 다음에 다시 찾아본다.
+                None => shelf.project_of(&author).map(|key| {
+                    let slot = Slot { project: key.to_owned(), topic: topic_of(&author).unwrap_or_default() };
+                    filed.files.insert(report.file.clone(), slot.clone());
+                    fresh = true;
+                    slot
+                }),
+            };
+            let slot = slot.unwrap_or_default();
+            report.project = Some(slot.project).filter(|p| !p.is_empty());
+            report.topic = Some(slot.topic).filter(|t| !t.is_empty()).or_else(|| topic_of(&author));
+        }
+        if fresh && let Err(e) = save_filed(dir, &filed) {
+            tracing::warn!(dir = %dir.display(), "리포트의 프로젝트를 적지 못했어요: {e}");
+        }
     }
     found.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| b.file.cmp(&a.file)));
     found.truncate(MAX_REPORTS);
@@ -189,6 +257,8 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
             cover,
             read: false,
             decided: false,
+            project: None,
+            topic: None,
         });
     }
 }
@@ -498,6 +568,74 @@ pub fn mark(dir: &Path, files: &[String], read: Option<bool>, decided: Option<bo
     seen.read.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
     seen.decided.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
     save_seen(dir, &seen).context("리포트 표시를 적지 못했어요")
+}
+
+/// 리포트마다 프로젝트·주제를 적어 두는 파일(리포트 폴더 바로 아래). 숨은 파일이라 목록에는 나오지 않는다.
+const FILED_FILE: &str = ".projects.json";
+static FILED_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// 주제 이름의 최대 글자 수.
+const MAX_TOPIC: usize = 60;
+
+/// 리포트 하나가 든 자리. 빈 글은 「없음」 이다(프로젝트 없음 = 어느 서랍 것도 아님, 주제 없음 = 쓴 세션 이름을 쓴다).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct Slot {
+    #[serde(default)]
+    project: String,
+    #[serde(default)]
+    topic: String,
+}
+
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+struct Filed {
+    #[serde(default)]
+    files: std::collections::BTreeMap<String, Slot>,
+}
+
+fn load_filed(dir: &Path) -> Filed {
+    std::fs::read(dir.join(FILED_FILE)).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+}
+
+fn save_filed(dir: &Path, filed: &Filed) -> std::io::Result<()> {
+    let tmp = dir.join(format!("{FILED_FILE}.tmp"));
+    std::fs::write(&tmp, serde_json::to_vec_pretty(filed).unwrap_or_default())?;
+    std::fs::rename(tmp, dir.join(FILED_FILE))
+}
+
+/// 리포트들을 다른 프로젝트(`project`, 빈 글이면 어디에도 넣지 않는다)·주제(`topic`, 빈 글이면 쓴 세션 이름으로)로 옮긴다.
+/// `None` 은 그대로 둔다. 없는 파일은 건너뛴다.
+pub fn file(dir: &Path, shelf: &Shelf, files: &[String], project: Option<&str>, topic: Option<&str>) -> Result<()> {
+    if files.is_empty() || files.len() > MAX_MARK {
+        bail!("한 번에 1~{MAX_MARK}개까지 옮길 수 있어요");
+    }
+    if project.is_none() && topic.is_none() {
+        bail!("옮길 프로젝트나 주제를 정해 주세요");
+    }
+    if let Some(key) = project.filter(|key| !key.is_empty())
+        && !shelf.projects.iter().any(|(k, _)| k == key)
+    {
+        bail!("`{key}` 프로젝트가 없어요");
+    }
+    let topic = topic.map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "));
+    if topic.as_ref().is_some_and(|t| t.chars().count() > MAX_TOPIC) {
+        bail!("주제 이름은 {MAX_TOPIC}자까지 쓸 수 있어요");
+    }
+    let _guard = FILED_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut filed = load_filed(dir);
+    for file in files {
+        if !resolve(dir, file)?.is_file() {
+            continue;
+        }
+        let slot = filed.files.entry(file.clone()).or_default();
+        if let Some(project) = project {
+            project.clone_into(&mut slot.project);
+        }
+        if let Some(topic) = &topic {
+            slot.topic.clone_from(topic);
+        }
+    }
+    // 지워진 리포트의 자리는 버린다.
+    filed.files.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
+    save_filed(dir, &filed).context("리포트의 프로젝트를 적지 못했어요")
 }
 
 fn read_head(path: &Path, limit: usize) -> String {
@@ -832,6 +970,48 @@ mod tests {
         mark(&dir, &["2026-12/none.md".to_owned()], Some(true), None).unwrap();
         assert_eq!(list(&dir).len(), 1);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn 쓴_세션의_서랍을_적어_두고_옮길_수_있다() {
+        let dir = std::env::temp_dir().join(format!("nh-report-shelf-{}", std::process::id()));
+        let month = dir.join("2026-12");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&month).unwrap();
+        std::fs::write(month.join("20261207-1000_앱-심사-2_첫-글.md"), "---\n제목: 첫 글\n작성: 앱 심사 2\n---\n").unwrap();
+        std::fs::write(month.join("20261207-1100_없어진-세션_둘째-글.md"), "본문\n").unwrap();
+        let (first, second) = ("2026-12/20261207-1000_앱-심사-2_첫-글.md".to_owned(), "2026-12/20261207-1100_없어진-세션_둘째-글.md".to_owned());
+        let shelf = Shelf {
+            projects: vec![("app".to_owned(), "앱".to_owned()), ("web".to_owned(), "웹".to_owned())],
+            writers: vec![("앱 심사 2".to_owned(), "app".to_owned())],
+        };
+        let by = |list: &[ReportInfo], file: &str| list.iter().find(|r| r.file == file).cloned().unwrap();
+
+        // 쓴 세션이 있으면 그 서랍에 넣고, 주제는 세션 이름에서 끝 번호를 뗀 것이다. 쓴 세션이 없으면 프로젝트 없이 둔다.
+        let found = list_with(&dir, &shelf);
+        assert_eq!((by(&found, &first).project.as_deref(), by(&found, &first).topic.as_deref()), (Some("app"), Some("앱 심사")));
+        assert_eq!((by(&found, &second).project, by(&found, &second).topic.as_deref()), (None, Some("없어진 세션")));
+
+        // 세션이 없어져도 적어 둔 자리는 남는다.
+        let later = list_with(&dir, &Shelf { writers: Vec::new(), ..shelf.clone() });
+        assert_eq!(by(&later, &first).project.as_deref(), Some("app"));
+
+        // 손으로 옮기고 주제 이름을 고친다.
+        file(&dir, &shelf, std::slice::from_ref(&second), Some("web"), Some("  옛   글 ")).unwrap();
+        file(&dir, &shelf, std::slice::from_ref(&first), None, Some("심사")).unwrap();
+        let moved = list_with(&dir, &shelf);
+        assert_eq!((by(&moved, &second).project.as_deref(), by(&moved, &second).topic.as_deref()), (Some("web"), Some("옛 글")));
+        assert_eq!((by(&moved, &first).project.as_deref(), by(&moved, &first).topic.as_deref()), (Some("app"), Some("심사")));
+
+        // 프로젝트에서 빼면 다시 쓴 세션을 찾아 넣지 않는다(손으로 정한 것이 이긴다).
+        file(&dir, &shelf, std::slice::from_ref(&first), Some(""), Some("")).unwrap();
+        let out = list_with(&dir, &shelf);
+        assert_eq!((by(&out, &first).project, by(&out, &first).topic.as_deref()), (None, Some("앱 심사")));
+
+        assert!(file(&dir, &shelf, std::slice::from_ref(&first), Some("nope"), None).is_err());
+        assert!(file(&dir, &shelf, std::slice::from_ref(&first), None, None).is_err());
+        assert!(file(&dir, &shelf, &["../x.md".to_owned()], Some("app"), None).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

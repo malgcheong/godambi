@@ -364,6 +364,16 @@ export interface ReportInfo {
   read?: boolean;
   /** 정할 것을 「정했어요」 로 닫았는가. */
   decided?: boolean;
+  /** 이 리포트가 든 프로젝트(서랍 열쇠). 모르면 없다. 옛 데몬은 보내지 않는다. */
+  project?: string | null;
+  /** 프로젝트 안에서 묶는 주제(보통 쓴 세션의 이름). */
+  topic?: string | null;
+}
+
+// 리포트를 묶는 프로젝트 하나(서랍).
+export interface ReportProject {
+  key: string;
+  name: string;
 }
 
 // 아직 안 읽은 리포트인가.
@@ -443,6 +453,8 @@ export interface State {
   // 리포트 폴더와 목록(최근 것부터), 가장 최근에 받은 본문, 열어 달라고 한 리포트.
   reportsDir: string;
   reports: ReportInfo[];
+  /** 리포트를 묶을 수 있는 프로젝트(서랍) 전부. */
+  reportProjects: ReportProject[];
   reportsLoaded: boolean;
   reportDoc: { file: string; text: string } | null;
   // 파일 화면: 뿌리 폴더들, 가장 최근에 받은 폴더 목록과 글 파일 본문.
@@ -591,6 +603,7 @@ let state: State = {
   memoryDoc: null,
   reportsDir: '',
   reports: [],
+  reportProjects: [],
   reportsLoaded: false,
   reportDoc: null,
   fileRoots: [],
@@ -838,7 +851,7 @@ export function apply(raw: unknown): void {
       set({ schedules: (msg.schedules as Schedule[]) ?? [], schedulesLoaded: true });
       return;
     case 'reports':
-      set({ reports: (msg.reports as ReportInfo[]) ?? [], reportsDir: (msg.dir as string) ?? '', reportsLoaded: true });
+      set({ reports: (msg.reports as ReportInfo[]) ?? [], reportProjects: (msg.projects as ReportProject[]) ?? [], reportsDir: (msg.dir as string) ?? '', reportsLoaded: true });
       return;
     case 'report':
       set({ reportDoc: { file: msg.file as string, text: msg.text as string } });

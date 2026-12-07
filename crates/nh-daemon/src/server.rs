@@ -137,6 +137,30 @@ pub(crate) fn manuals_changed(shared: &Shared) {
 /// 휴지통에 보이는 기간.
 const TRASH_DAYS: i64 = 30;
 
+/// 리포트를 프로젝트로 묶는 데 쓰는 것: 서랍들과, 지금 있는 세션이 일하는 서랍.
+fn report_shelf(shared: &Shared) -> reports::Shelf {
+    let drawers = crate::drawer::load(&shared.data_dir).drawers;
+    let writers = shared
+        .members()
+        .into_iter()
+        .filter_map(|m| {
+            let drawer = drawers.iter().find(|d| crate::drawer::same_dir(std::path::Path::new(&m.cwd), &d.cwd))?;
+            Some((m.name, drawer.key.clone()))
+        })
+        .collect();
+    reports::Shelf { projects: drawers.iter().map(|d| (d.key.clone(), d.name.clone())).collect(), writers }
+}
+
+/// 리포트 목록과 프로젝트 목록.
+fn reports_msg(shared: &Shared) -> ServerMsg {
+    let shelf = report_shelf(shared);
+    ServerMsg::Reports {
+        dir: shared.reports_dir.display().to_string(),
+        reports: reports::list_with(&shared.reports_dir, &shelf),
+        projects: shelf.projects.into_iter().map(|(key, name)| nh_proto::ReportProject { key, name }).collect(),
+    }
+}
+
 fn trash_since() -> i64 {
     crate::store::now_ms() - TRASH_DAYS * 86_400_000
 }
@@ -259,14 +283,17 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             Ok(())
         }
         ClientMsg::ListReports => {
-            let dir = shared.reports_dir.display().to_string();
-            shared.send_to(conn_id, ServerMsg::Reports { dir, reports: reports::list(&shared.reports_dir) });
+            shared.send_to(conn_id, reports_msg(shared));
             Ok(())
         }
         ClientMsg::MarkReports { files, read, decided } => {
             reports::mark(&shared.reports_dir, &files, read, decided).map_err(explain)?;
-            let dir = shared.reports_dir.display().to_string();
-            shared.broadcast(ServerMsg::Reports { dir, reports: reports::list(&shared.reports_dir) });
+            shared.broadcast(reports_msg(shared));
+            Ok(())
+        }
+        ClientMsg::FileReports { files, project, topic } => {
+            reports::file(&shared.reports_dir, &report_shelf(shared), &files, project.as_deref(), topic.as_deref()).map_err(explain)?;
+            shared.broadcast(reports_msg(shared));
             Ok(())
         }
         ClientMsg::GetReport { file } => {
@@ -300,8 +327,7 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
                 }
             }
             if root == "reports" {
-                let dir = shared.reports_dir.display().to_string();
-                shared.broadcast(ServerMsg::Reports { dir, reports: reports::list(&shared.reports_dir) });
+                shared.broadcast(reports_msg(shared));
             }
             shared.broadcast(ServerMsg::FilesTrashed { root, moved, failed });
             Ok(())
@@ -492,8 +518,7 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
         ClientMsg::DeleteReport { file } => {
             let to = reports::trash(&shared.reports_dir, &file).map_err(explain)?;
             tracing::info!(file, to = %to.display(), "리포트를 지운 것으로 옮겼어요");
-            let dir = shared.reports_dir.display().to_string();
-            shared.broadcast(ServerMsg::Reports { dir, reports: reports::list(&shared.reports_dir) });
+            shared.broadcast(reports_msg(shared));
             Ok(())
         }
         ClientMsg::OpenReportsFolder { file } => {

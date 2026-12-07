@@ -2,13 +2,14 @@
 // 「작업물」 맨 위에는 최근 리포트가 날짜별로, 「받은 파일」 맨 위에는 받은 그림·파일이 날짜별로 나온다.
 // 묶음 머리의 「전부 고르기」 로 그 날(묶음) 것을 한 번에 고른다. 지운 것 폴더는 목록 맨 아래에서 연다.
 // 파일을 고르면 그림·영상·글·HTML 을 그 자리에서 본다.
-// 리포트 카드에는 제목과 날짜·시간만 보이고, 안 읽은 것에는 채운 점이 붙는다. 머리 줄 단추로 달력으로 바꿔 본다.
+// 리포트 카드에는 제목과 날짜·시간만 보이고, 안 읽은 것에는 채운 점이 붙는다. 머리 줄 단추로 대장(프로젝트별 목차)·달력으로 바꿔 본다.
 // 넓은 화면에서는 목록을 왼쪽에 둔 채 고른 파일을 오른쪽에 보이고, ↑↓ 로 넘겨 본다.
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { bridge } from '../bridge';
 import { BASE } from './Attachments';
 import { Icon } from './Icon';
+import { Ledger } from './Ledger';
 import { Markdown } from './Markdown';
 import { REPORT_DRAG_TYPE, isUnread, openChatWith, reportPreText, setDragging, taskOfReport, useStore, type FileEntry, type ReportInfo } from './state';
 
@@ -106,11 +107,17 @@ function monthCells(month: string): (string | null)[] {
 }
 
 // 작업물 목록 모양: 카드 / 달력. 보는 사람 브라우저에만 기억한다.
-type Shape = 'cards' | 'month';
+type Shape = 'cards' | 'ledger' | 'month';
+const SHAPES = [
+  ['cards', 'grid', '카드로 보기'],
+  ['ledger', 'book', '대장으로 보기(프로젝트별 목차)'],
+  ['month', 'calendar', '달력으로 보기'],
+] as const;
 const SHAPE_KEY = 'nh.files.shape';
 function savedShape(): Shape {
   try {
-    return localStorage.getItem(SHAPE_KEY) === 'month' ? 'month' : 'cards';
+    const saved = localStorage.getItem(SHAPE_KEY);
+    return saved === 'month' || saved === 'ledger' ? saved : 'cards';
   } catch {
     return 'cards';
   }
@@ -165,6 +172,7 @@ export function Files() {
   const doc = useStore((s) => s.fileText);
   const filesRev = useStore((s) => s.filesRev);
   const reports = useStore((s) => s.reports);
+  const reportProjects = useStore((s) => s.reportProjects);
   const reportsLoaded = useStore((s) => s.reportsLoaded);
   const wanted = useStore((s) => s.openReport);
   const tasks = useStore((s) => s.tasks);
@@ -195,6 +203,8 @@ export function Files() {
   // 달력에서 보는 달(`YYYY-MM`)과 고른 날. null 이면 가장 최근 달, 그 달에서 작업물이 있는 가장 최근 날.
   const [month, setMonth] = useState<string | null>(null);
   const [dayPick, setDayPick] = useState<string | null>(null);
+  // 대장에서 지금 보이는 리포트(보이는 차례대로).
+  const [ledgerShown, setLedgerShown] = useState<string[]>([]);
   useEffect(() => {
     const el = frame.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -286,8 +296,16 @@ export function Files() {
   const monthAt = month && months.includes(month) ? month : months[0];
   const inMonth = useMemo(() => sorted.filter((x) => x.stamp.slice(0, 7) === monthAt), [sorted, monthAt]);
   const dayAt = dayPick && dayPick.slice(0, 7) === monthAt ? dayPick : (inMonth[0]?.stamp.slice(0, 10) ?? null);
-  // 지금 목록에 보이는 것: 카드는 전부, 달력은 고른 날 것.
-  const visible = useMemo(() => (shape === 'month' ? inMonth.filter((x) => x.stamp.slice(0, 10) === dayAt).map((x) => x.r) : recent), [shape, inMonth, dayAt, recent]);
+  // 지금 목록에 보이는 것: 카드는 전부, 달력은 고른 날 것, 대장은 고른 프로젝트에서 펼쳐진 것.
+  const visible = useMemo(
+    () =>
+      shape === 'month'
+        ? inMonth.filter((x) => x.stamp.slice(0, 10) === dayAt).map((x) => x.r)
+        : shape === 'ledger'
+          ? ledgerShown.flatMap((f) => reportOf.get(f) ?? [])
+          : recent,
+    [shape, inMonth, dayAt, recent, ledgerShown, reportOf],
+  );
   const unread = useMemo(() => reports.filter(isUnread), [reports]);
   // 거를 것이 없어지면 거르기를 푼다(빈 목록에 갇히지 않게).
   useEffect(() => {
@@ -318,6 +336,12 @@ export function Files() {
     setPicking(false);
     setPicked(new Set());
     setAsking(false);
+  };
+  // 대장에서 고른 리포트를 다른 프로젝트로 옮긴다(`-` 는 어느 프로젝트에도 넣지 않기).
+  const moveTo = (key: string): void => {
+    const files = reports.filter((r) => picked.has(trashTarget(r.file))).map((r) => r.file);
+    if (files.length > 0) bridge.send({ type: 'file_reports', files, project: key === '-' ? '' : key });
+    stopPicking();
   };
   const rootInfo = roots.find((r) => r.key === root);
   const crumbs = path ? path.split('/') : [];
@@ -500,7 +524,7 @@ export function Files() {
   const monthIndex = months.indexOf(monthAt);
   const compact = narrow || (split && !!file);
   // 카드 목록의 맨 앞(오늘 가장 최근 것)에 사진이 있으면 한 줄을 다 쓰는 큰 카드로 보인다. 좁을 때는 키우지 않는다.
-  const leadFile = shape !== 'month' && !compact && recent[0]?.cover && groupOf(recent[0].modified_ms) === '오늘' ? recent[0].file : null;
+  const leadFile = shape === 'cards' && !compact && recent[0]?.cover && groupOf(recent[0].modified_ms) === '오늘' ? recent[0].file : null;
   const pickShape = (next: Shape): void => {
     setShape(next);
     try {
@@ -573,15 +597,13 @@ export function Files() {
               </div>
             )}
             {feed && (
-              <button
-                type="button"
-                className="fx-action fx-shape"
-                title={shape === 'month' ? '카드로 보기' : '달력으로 보기'}
-                aria-label={shape === 'month' ? '카드로 보기' : '달력으로 보기'}
-                onClick={() => pickShape(shape === 'month' ? 'cards' : 'month')}
-              >
-                <Icon name={shape === 'month' ? 'grid' : 'calendar'} size={14} />
-              </button>
+              <div className="fx-shapes" role="group" aria-label="보는 모양">
+                {SHAPES.map(([key, icon, label]) => (
+                  <button key={key} type="button" className={`fx-action fx-shape ${shape === key ? 'on' : ''}`} title={label} aria-label={label} aria-pressed={shape === key} onClick={() => pickShape(key)}>
+                    <Icon name={icon} size={14} />
+                  </button>
+                ))}
+              </div>
             )}
             {canTrash && !picking && pickable.size > 0 && (
               <button type="button" className="fx-action fx-pick-start" disabled={!connected} title="여러 개를 골라 한 번에 지워요" aria-label="여러 개 고르기" onClick={() => setPicking(true)}>
@@ -638,6 +660,19 @@ export function Files() {
                   <button type="button" className="fx-action" onClick={() => toggle(Array.from(pickable.keys()))}>
                     <span>{pickable.size > 0 && Array.from(pickable.keys()).every((p) => picked.has(p)) ? '전부 풀기' : '보이는 것 전부'}</span>
                   </button>
+                  {feed && shape === 'ledger' && (
+                    <select className="fx-action lg-move" aria-label="고른 것을 다른 프로젝트로 옮기기" disabled={!connected || picked.size === 0} value="" onChange={(e) => moveTo(e.target.value)}>
+                      <option value="" disabled>
+                        프로젝트로 옮기기
+                      </option>
+                      {reportProjects.map((p) => (
+                        <option key={p.key} value={p.key}>
+                          {p.name}
+                        </option>
+                      ))}
+                      <option value="-">기타(프로젝트 없음)</option>
+                    </select>
+                  )}
                   <button type="button" className="fx-action fx-trash" disabled={!connected || picked.size === 0} onClick={() => setAsking(true)}>
                     <Icon name="trash" size={14} />
                     <span>지우기</span>
@@ -655,6 +690,22 @@ export function Files() {
                 <div className="lane-empty fx-wide">불러오는 중</div>
               ) : recent.length === 0 ? (
                 <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 리포트가 없어요. 세션에게 「리포트로 정리해 줘」라고 시켜 보세요.' : '안 읽은 리포트가 없어요.'}</div>
+              ) : shape === 'ledger' ? (
+                <Ledger
+                  all={reports}
+                  reports={recent}
+                  projects={reportProjects}
+                  file={file}
+                  picking={picking}
+                  picked={picked}
+                  compact={compact}
+                  connected={connected}
+                  targetOf={trashTarget}
+                  rowProps={dragProps}
+                  onOpen={setFile}
+                  onToggle={toggle}
+                  onShown={setLedgerShown}
+                />
               ) : shape === 'month' ? (
                 <>
                   <div className="fx-cal-head">

@@ -348,6 +348,19 @@ pub struct ReportInfo {
     /// 정할 것을 사용자가 「정했어요」 로 닫았는가.
     #[serde(default)]
     pub decided: bool,
+    /// 이 리포트가 든 프로젝트(서랍 열쇠). 어느 서랍 것인지 모르면 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    /// 프로젝트 안에서 묶는 주제(보통 쓴 세션의 이름). 쓴 이를 모르면 없다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topic: Option<String>,
+}
+
+/// 리포트를 묶는 프로젝트 하나(서랍).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReportProject {
+    pub key: String,
+    pub name: String,
 }
 
 /// 매뉴얼을 만들거나 고칠 때 화면이 보내는 내용.
@@ -964,8 +977,13 @@ pub enum ServerMsg {
     Memories { folders: Vec<MemoryFolder> },
     /// [`ClientMsg::GetMemory`] 의 답. `file` 이 `MEMORY` 면 목차다.
     Memory { folder: String, file: String, text: String },
-    /// [`ClientMsg::ListReports`] 의 답. `dir` 은 리포트 폴더.
-    Reports { dir: String, reports: Vec<ReportInfo> },
+    /// [`ClientMsg::ListReports`] 의 답. `dir` 은 리포트 폴더, `projects` 는 리포트를 묶을 수 있는 프로젝트(서랍) 전부.
+    Reports {
+        dir: String,
+        reports: Vec<ReportInfo>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        projects: Vec<ReportProject>,
+    },
     /// [`ClientMsg::GetReport`] 의 답.
     Report { file: String, text: String },
     /// [`ClientMsg::ListFiles`] 의 답. `roots` 는 둘러볼 수 있는 뿌리 전부.
@@ -1120,6 +1138,15 @@ pub enum ClientMsg {
         read: Option<bool>,
         #[serde(default)]
         decided: Option<bool>,
+    },
+    /// 리포트를 다른 프로젝트·주제로 옮긴다. `None` 인 것은 그대로 둔다. `project` 가 빈 글이면 어느 프로젝트에도 넣지 않는다.
+    /// 답은 새 [`ServerMsg::Reports`](모든 화면에).
+    FileReports {
+        files: Vec<String>,
+        #[serde(default)]
+        project: Option<String>,
+        #[serde(default)]
+        topic: Option<String>,
     },
     /// 뿌리 `root` 안 `path`(`/` 로 구분, 빈 글이면 뿌리) 폴더의 항목을 달라.
     /// `deep` 이면 아래 폴더의 파일까지 한꺼번에 준다(이름이 `path` 기준 경로가 된다).
