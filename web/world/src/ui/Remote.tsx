@@ -169,9 +169,6 @@ export function RemoteSection() {
         <i aria-hidden="true" />
         {label}
       </div>
-      <span className="dim">
-        아이폰 앱이나 다른 기기의 브라우저에서 이 고담비를 쓰게 해요. 주소는 같은 Tailscale 계정에 로그인한 기기에서만 열려요.
-      </span>
       {info && (
         <ol className="remote-steps">
           <Step n={1} state={at(1)} title="Tailscale 설치">
@@ -200,7 +197,6 @@ export function RemoteSection() {
             {stage === 3 && (
               <div className="engine-actions">
                 <Button label={busy ? '켜는 중' : '켜기'} variant="primary" size="sm" isDisabled={busy || !connected} onClick={() => act('enable')} />
-                <span className="dim">tailscale serve로 고담비를 열고 그 주소를 허용 목록에 넣어요.</span>
               </div>
             )}
             {stage === 4 && info.url && (
@@ -346,7 +342,6 @@ export function PhoneSection() {
         <i aria-hidden="true" />
         {`등록된 기기 ${devices.length}대`}
       </div>
-      <span className="dim">승인을 기다리거나 일이 끝나면 이 기기들의 고담비 앱으로 알림을 보내요.</span>
       <ul className="server-list">
         {devices.map((d) => (
           <DeviceRow key={d.id} device={d} relay={push?.relay ?? false} />
@@ -451,7 +446,6 @@ export function ServerListSection() {
         <h3>서버 목록</h3>
         <span className="dim">이 기기에 저장</span>
       </div>
-      <span className="dim">여러 컴퓨터에서 고담비를 실행하면 여기에 모아 두고 전환해요. 두 개 이상이면 위쪽 줄에 서버 선택이 생겨요.</span>
       <ul className="server-list">
         {shown.map((server) => (
           <ServerRow key={server.url} server={server} current={isCurrent(server, remote)} />
@@ -479,7 +473,6 @@ export function ServerListSection() {
         <div className="server-guess">
           {guesses.length > 0 && (
             <>
-              <span className="dim">같은 Tailscale 네트워크에서 고담비가 열려 있는 컴퓨터예요. 누르면 그 주소로 추가해요.</span>
               <div className="server-guess-list">
                 {guesses.map(({ peer, url }) => (
                   <button key={url} type="button" className="server-guess" title={url} onClick={() => addServer(url, defaultName(url))}>
@@ -489,7 +482,7 @@ export function ServerListSection() {
               </div>
             </>
           )}
-          {searching.length > 0 && <span className="dim">같은 Tailscale 네트워크의 컴퓨터에서 고담비를 찾는 중이에요…</span>}
+          {searching.length > 0 && <span className="dim">고담비를 찾는 중이에요…</span>}
           {missing.length > 0 && (
             <span className="dim">
               {missing.map((p) => p.name || defaultName(`https://${p.host}`)).join(', ')}: 켜져 있지만 고담비 주소를 찾지 못했어요. 그 컴퓨터에서 원격 접속을 켰는지 보고, 켰다면

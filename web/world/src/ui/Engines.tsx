@@ -342,7 +342,7 @@ function SessionSettings() {
       ? 'ChatGPT 계정으로 쓸 수 있는 모델을 Codex에 묻는 중이에요.'
       : sessionEngine === 'codex' && codexList?.problem
         ? `모델 목록을 받지 못했어요: ${codexList.problem}`
-        : '일하는 세션에서 복제한 세션은 원래 세션의 제공업체·모델을 따라요.';
+        : '';
   return (
     <div className="session-set">
       {sessionEngine && (
@@ -369,7 +369,7 @@ function SessionSettings() {
               if (value !== current) bridge.send({ type: 'set_session_model', engine: sessionEngine, model: value === '' ? null : value });
             }}
           />
-          <span className="dim">{hint}</span>
+          {hint && <span className="dim">{hint}</span>}
         </>
       )}
       <Selector
@@ -384,11 +384,7 @@ function SessionSettings() {
           if (value !== settings.session_approval) bridge.send({ type: 'set_session_approval', approval: value });
         }}
       />
-      <span className="dim">
-        {settings.session_approval === 'auto'
-          ? '새 세션이 셸 명령·파일 수정을 확인 없이 바로 해요. 무엇을 했는지는 대화의 도구 카드에 남아요.'
-          : '새 세션이 셸 명령·파일 수정 전에 화면에 승인 창을 열고 답을 기다려요. 읽기만 하는 명령은 묻지 않아요.'}
-      </span>
+      {settings.session_approval === 'auto' && <span className="dim">셸 명령·파일 수정을 확인 없이 실행해요.</span>}
     </div>
   );
 }
@@ -402,11 +398,11 @@ export function openDiskAccessSettings(): void {
 // 권한은 앱이 스스로 켤 수 없다. 데몬이 허용 창을 띄우거나 시스템 설정의 그 칸을 열고, 스위치는 사람이 켠다.
 // 켜고 이 창으로 돌아오면 다시 확인한다.
 const PERM_ROWS: Array<{ id: MacPermission; title: string; why: string }> = [
-  { id: 'folders', title: '문서·데스크탑·다운로드 폴더', why: '이 폴더들의 파일을 읽고 수정할 때 필요해요.' },
-  { id: 'full_disk', title: '전체 디스크 접근', why: '사진·메일처럼 더 깊이 지켜지는 곳까지 읽어요. 켜면 위 폴더도 같이 풀려요.' },
-  { id: 'screen', title: '화면 기록', why: '스크린샷을 찍고 화면을 녹화할 때 필요해요.' },
-  { id: 'accessibility', title: '손쉬운 사용', why: '마우스와 키보드를 대신 움직일 때 필요해요.' },
-  { id: 'automation', title: '다른 앱 조작', why: '크롬 같은 다른 앱을 조작할 때 macOS가 앱마다 처음 한 번 물어요. 미리 켤 수는 없어요.' },
+  { id: 'folders', title: '문서·데스크탑·다운로드 폴더', why: '파일 읽기·수정' },
+  { id: 'full_disk', title: '전체 디스크 접근', why: '사진·메일 등 보호된 폴더. 켜면 위 폴더도 포함돼요.' },
+  { id: 'screen', title: '화면 기록', why: '스크린샷·화면 녹화' },
+  { id: 'accessibility', title: '손쉬운 사용', why: '마우스·키보드 조작' },
+  { id: 'automation', title: '다른 앱 조작', why: 'macOS가 앱마다 처음 한 번 물어요.' },
 ];
 
 function permButton(id: MacPermission, value: boolean | null | undefined): string | null {
@@ -432,7 +428,7 @@ function MacPermissionSettings({ perms }: { perms: MacPermissions }) {
   const away = !isLoopback(window.location.origin);
   return (
     <div className="perm-set">
-      {away && <span className="dim">허용 창과 시스템 설정은 고담비가 실행 중인 컴퓨터 화면에 나타나요. 그 컴퓨터 앞에서 눌러 주세요.</span>}
+      {away && <span className="dim">허용 창은 고담비가 실행 중인 컴퓨터 화면에 열려요.</span>}
       <ul className="perm-list">
         {PERM_ROWS.map((row) => {
           const value = row.id === 'automation' ? undefined : perms[row.id];
@@ -443,7 +439,7 @@ function MacPermissionSettings({ perms }: { perms: MacPermissions }) {
               <span className="perm-dot" aria-hidden="true" />
               <div className="perm-text">
                 <b>{row.title}</b>
-                <span className="dim">{row.id === 'folders' && value === false ? '허용하지 않았어요. 전체 디스크 접근을 켜면 같이 풀려요.' : row.why}</span>
+                <span className="dim">{row.id === 'folders' && value === false ? '허용하지 않았어요. 전체 디스크 접근을 켜면 포함돼요.' : row.why}</span>
               </div>
               <span className="perm-now">{state === 'on' ? '켜짐' : state === 'off' ? '꺼짐' : state === 'unknown' ? '아직 안 물어봄' : '쓸 때 물어봄'}</span>
               {label && (
@@ -463,12 +459,11 @@ function MacPermissionSettings({ perms }: { perms: MacPermissions }) {
         })}
       </ul>
       {perms.in_app ? (
-        <span className="dim">시스템 설정이 열리면 목록에서 「고담비」를 켜 주세요. 켜고 이 창으로 돌아오면 다시 확인해요.</span>
+        <span className="dim">시스템 설정 목록에서 「고담비」를 켜 주세요.</span>
       ) : (
         <>
           <span className="dim">
-            시스템 설정이 열리면 목록에서 아래 파일을 켜 주세요. 목록에 없으면 ＋를 눌러 추가해요(파일 선택 창에서 ⌘⇧G로 경로를 붙여 넣어요). 켜고 이 창으로 돌아오면 다시
-            확인해요.
+            시스템 설정 목록에서 아래 파일을 켜 주세요. 목록에 없으면 ＋로 추가해요(⌘⇧G로 경로 붙여 넣기).
           </span>
           {settings?.daemon_exe && <Command text={settings.daemon_exe} />}
         </>
@@ -537,10 +532,6 @@ function UpdateSettings() {
             isDisabled={!connected}
             onChange={(value) => bridge.send({ type: 'set_auto_update', on: value })}
           />
-          <span className="dim">
-            일하는 세션이 없고 10분 동안 아무것도 시키지 않았을 때만 업데이트해요. 고담비가 잠깐 꺼졌다 켜지고, 세션과 대화는 그대로 남아요.
-            끄면 새 버전이 나왔을 때 알려만 줘요.
-          </span>
         </>
       )}
     </div>
@@ -708,7 +699,7 @@ export function SettingsView() {
         <div className="set-scroll" key={cur}>
           <div className="set-col">
           {cur === 'room' && (
-          <Section id="room" title="방" note="체육관 화면에 어느 방을 표시할지 선택해요. 이 기기에만 저장돼요.">
+          <Section id="room" title="방" note="이 기기에만 저장돼요.">
             <RoomSettings />
           </Section>
           )}
@@ -744,28 +735,28 @@ export function SettingsView() {
           <Section
             id="session"
             title="새 세션"
-            note="「시키기」로 새로 생기는 세션이 쓸 모델과, 일하기 전에 물어볼지 정해요. 이미 있는 세션은 세션 설정에서 각자 정해요."
+            note="「시키기」로 새로 만드는 세션에 적용돼요."
           >
             <SessionSettings />
           </Section>
           )}
           {cur === 'perms' && perms && (
-            <Section id="perms" title="맥 권한" note="세션이 일하다 macOS 허용 창에 막혀 멈추지 않게 미리 켜 둬요. 권한은 고담비가 대신 켤 수 없어서, 하나씩 직접 허용해 주셔야 해요.">
+            <Section id="perms" title="맥 권한" note="세션이 macOS 허용 창에 막히지 않게 미리 켜 둬요.">
               <MacPermissionSettings perms={perms} />
             </Section>
           )}
           {cur === 'avatar' && (
-            <Section id="avatar" title="캐릭터" note="방에 보이는 세션의 모습을 선택해요.">
+            <Section id="avatar" title="캐릭터" note="방에 보이는 세션의 모습이에요.">
               <AvatarSettings />
             </Section>
           )}
           {cur === 'stage' && (
-          <Section id="stage" title="시키기 연출" note={`시킬 때 자동 배정 캐릭터가 방에 들어와 맞는 세션을 찾아 일을 건네줘요. 세션을 직접 선택하면 오지 않아요. 이 기기에만 저장돼요.`}>
+          <Section id="stage" title="시키기 연출" note="시킬 때 캐릭터가 들어와 일을 건네줘요. 이 기기에만 저장돼요.">
             <StageSettings onChange={setStageOn} />
           </Section>
           )}
           {cur === 'remote' && (
-          <Section id="remote" title="다른 기기에서 쓰기" note="휴대폰이나 다른 컴퓨터에서 이 고담비를 열고, 여러 컴퓨터의 고담비를 오가요.">
+          <Section id="remote" title="다른 기기에서 쓰기" note="휴대폰이나 다른 컴퓨터에서 이 고담비를 열어요.">
             <div className="engine-list">
               <RemoteSection />
               <PhoneSection />
@@ -774,7 +765,7 @@ export function SettingsView() {
           </Section>
           )}
           {cur === 'update' && (
-            <Section id="update" title="업데이트" note="새 버전이 나오면 이 컴퓨터의 고담비를 자동으로 업데이트해요.">
+            <Section id="update" title="업데이트" note="이 컴퓨터의 고담비 버전이에요.">
               <UpdateSettings />
             </Section>
           )}
