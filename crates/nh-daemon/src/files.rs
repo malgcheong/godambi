@@ -176,7 +176,7 @@ pub fn trash(data_dir: &Path, reports_dir: &Path, key: &str, path: &str) -> Resu
         bail!("폴더 전체는 지울 수 없어요");
     }
     if parts[0] == TRASH_DIR {
-        bail!("이미 지운 것이에요");
+        bail!("이미 휴지통에 있어요");
     }
     let from = resolve(data_dir, reports_dir, key, path)?;
     let real_root = resolve(data_dir, reports_dir, key, "")?.canonicalize()?;

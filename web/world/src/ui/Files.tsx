@@ -538,7 +538,7 @@ export function Files() {
   const trashLink = trashDir && !picking && (
     <button type="button" className="fx-trash-link" onClick={() => open(trashDir)}>
       <Icon name="trash" size={14} />
-      <span>지운 것 보기</span>
+      <span>휴지통</span>
       <span className="fx-folder-count">{trashDir.items ?? 0}</span>
     </button>
   );
@@ -621,7 +621,7 @@ export function Files() {
               <span key={`${i}-${part}`} className="fx-crumb-step">
                 <Icon name="chevron" size={11} />
                 <button type="button" className="fx-crumb" disabled={i === crumbs.length - 1} onClick={() => go(root, crumbs.slice(0, i + 1).join('/'))}>
-                  {part}
+                  {i === 0 && part === TRASH ? '휴지통' : part}
                 </button>
               </span>
             ))}
@@ -639,7 +639,7 @@ export function Files() {
               </b>
               {asking ? (
                 <div className="report-confirm">
-                  <span>「{TRASH}」 폴더로 옮길까요?</span>
+                  <span>휴지통으로 옮길까요?</span>
                   <button
                     type="button"
                     className="btn danger"
@@ -842,7 +842,7 @@ export function Files() {
               <h3 className="report-heading" title={title}>{title}</h3>
               {confirming ? (
                 <div className="report-confirm">
-                  <span>지운 것 폴더로 옮길까요?</span>
+                  <span>휴지통으로 옮길까요?</span>
                   <button
                     type="button"
                     className="btn danger"
@@ -915,7 +915,7 @@ export function Files() {
                     </button>
                   )}
                   {canTrash && (
-                    <button type="button" className="fx-action" title="삭제(_지운것 폴더로 옮겨요)" aria-label="삭제" disabled={!connected} onClick={() => setConfirming(true)}>
+                    <button type="button" className="fx-action" title="삭제(휴지통으로 옮겨요)" aria-label="삭제" disabled={!connected} onClick={() => setConfirming(true)}>
                       <Icon name="trash" size={15} />
                       <span>삭제</span>
                     </button>

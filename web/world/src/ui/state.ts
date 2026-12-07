@@ -866,7 +866,7 @@ export function apply(raw: unknown): void {
       const moved = (msg.moved as number) ?? 0;
       set({ filesRev: state.filesRev + 1 });
       if (failed.length > 0) notify({ tone: 'bad', title: `${failed.length}개를 옮기지 못했어요`, body: failed.slice(0, 3).join('\n'), memberId: null, taskId: null });
-      else if (moved > 1) notify({ tone: 'ok', title: `${moved}개를 지운 것 폴더로 옮겼어요`, body: '파일은 「_지운것」 폴더에 남아 있어요', memberId: null, taskId: null });
+      else if (moved > 1) notify({ tone: 'ok', title: `${moved}개를 휴지통으로 옮겼어요`, body: '휴지통에서 다시 볼 수 있어요', memberId: null, taskId: null });
       return;
     }
     case 'file_text':
