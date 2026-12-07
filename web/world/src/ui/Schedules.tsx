@@ -169,7 +169,7 @@ export function Schedules() {
         {!loaded ? (
           <div className="lane-empty">불러오는 중</div>
         ) : schedules.length === 0 ? (
-          <div className="lane-empty">아직 예약이 없어요. 매일 아침 정리처럼 되풀이하는 일을 걸어 두세요.</div>
+          <div className="lane-empty">아직 예약이 없어요. 매일 아침 정리처럼 반복하는 일을 등록해 두세요.</div>
         ) : (
           schedules.map((s) => {
             const index = members.findIndex((m) => m.id === s.member_id);
@@ -190,7 +190,7 @@ export function Schedules() {
         )}
       </nav>
       {draft === null ? (
-        <div className="empty">왼쪽에서 고르거나 새로 만들어 보세요.</div>
+        <div className="empty">왼쪽에서 선택하거나 새로 만들어 보세요.</div>
       ) : (
         <div className="schedule-edit editor">
           <Button label="목록으로" size="sm" variant="ghost" icon={<Icon name="back" />} onClick={() => setDraft(null)} />
@@ -211,7 +211,7 @@ export function Schedules() {
               options={[
                 { value: 'weekdays', label: '평일' },
                 { value: 'daily', label: '매일' },
-                { value: 'custom', label: '요일 고르기' },
+                { value: 'custom', label: '요일 선택' },
                 { value: 'once', label: '한 번만' },
               ]}
               onChange={(value) => change({ repeat: value as Repeat, weekdays: value === 'custom' && draft.weekdays.length === 0 ? WEEKDAYS : draft.weekdays })}
@@ -246,7 +246,7 @@ export function Schedules() {
             <textarea
               className="manual-body"
               value={draft.text}
-              placeholder={'예: 어제 커밋과 열린 이슈를 훑고 오늘 할 일을 리포트로 정리해 줘.'}
+              placeholder={'예: 어제 커밋과 열린 이슈를 훑고 오늘 할 일을 보고서로 정리해 줘.'}
               onChange={(e) => change({ text: e.target.value })}
             />
           </label>
@@ -254,11 +254,11 @@ export function Schedules() {
             {draft.id !== null &&
               (confirming ? (
                 <>
-                  <Button label="정말 지우기" variant="destructive" onClick={remove} />
-                  <Button label="그만두기" onClick={() => setConfirming(false)} />
+                  <Button label="정말 삭제" variant="destructive" onClick={remove} />
+                  <Button label="취소" onClick={() => setConfirming(false)} />
                 </>
               ) : (
-                <Button label="지우기" variant="ghost" isDisabled={!connected} onClick={() => setConfirming(true)} />
+                <Button label="삭제" variant="ghost" isDisabled={!connected} onClick={() => setConfirming(true)} />
               ))}
             {draft.id !== null && <Button label="지금 한 번 보내기" variant="ghost" isDisabled={!connected} onClick={runNow} />}
             <span className="manual-note">{note || (saved ? (saved.enabled ? nextLabel(saved.next_run_ms) : '꺼 둔 예약이에요') : '')}</span>

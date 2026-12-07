@@ -53,11 +53,11 @@ const BUS_CAPACITY: usize = 4096;
 
 const USAGE: &str = "사용법: godambi-daemon [--data-dir <폴더>] [--port <번호>] [--web-dir <폴더>]\n        godambi-daemon --version\n\
 \n\
-  --data-dir  설정과 DB 를 둘 폴더 (기본: 플랫폼의 앱 데이터 폴더 아래 godambi)\n\
-  --port      WebSocket 포트 (기본: config.toml 의 port)\n\
+  --data-dir  설정과 DB를 둘 폴더 (기본: 플랫폼의 앱 데이터 폴더 아래 godambi)\n\
+  --port      WebSocket 포트 (기본: config.toml의 port)\n\
   --web-dir   웹 화면의 빌드 폴더 (기본: 실행 파일 위쪽의 web/world/dist)\n\
 \n\
-로그 수준은 환경변수 NH_LOG 로 바꿔요 (예: NH_LOG=debug).";
+로그 수준은 환경변수 NH_LOG로 바꿔요 (예: NH_LOG=debug).";
 
 struct Args {
     data_dir: Option<PathBuf>,
@@ -120,11 +120,11 @@ async fn main() -> Result<()> {
     let port = args.port.unwrap_or(cfg.port);
 
     let store = Arc::new(store::Store::open(&config::db_path(&data_dir))?);
-    let closed = store.close_dangling_tool_calls("데몬이 다시 시작돼서 결과를 받지 못했어요.")?;
+    let closed = store.close_dangling_tool_calls("고담비가 다시 시작돼서 결과를 받지 못했어요.")?;
     if closed > 0 {
         tracing::info!(closed, "끝나지 않은 툴 호출을 닫았어요");
     }
-    let closed = store.close_open_tasks("데몬이 다시 시작돼서 결과를 돌려받지 못했어요.")?;
+    let closed = store.close_open_tasks("고담비가 다시 시작돼서 결과를 돌려받지 못했어요.")?;
     if closed > 0 {
         tracing::info!(closed, "끝나지 않은 넘긴 일을 닫았어요");
     }
@@ -133,8 +133,8 @@ async fn main() -> Result<()> {
     let mut roster = roster::load(&data_dir, &cfg.legacy_members)?;
     manuals::ensure(&data_dir).context("매뉴얼 폴더를 만들지 못했어요")?;
     let reports_dir = cfg.reports_dir.clone().unwrap_or_else(|| data_dir.join("reports"));
-    reports::ensure(&reports_dir).with_context(|| format!("리포트 폴더를 만들지 못했어요: {}", reports_dir.display()))?;
-    manuals::ensure_report_manual(&data_dir, &reports_dir).context("「리포트 쓰기」 매뉴얼을 쓰지 못했어요")?;
+    reports::ensure(&reports_dir).with_context(|| format!("보고서 폴더를 만들지 못했어요: {}", reports_dir.display()))?;
+    manuals::ensure_report_manual(&data_dir, &reports_dir).context("「보고서 쓰기」 매뉴얼을 쓰지 못했어요")?;
     manuals::ensure_photo_manual(&data_dir).context("「화면 고친 일 보고」 매뉴얼을 쓰지 못했어요")?;
     // 기억은 데이터 폴더 아래 `memory/` 에 모은다. 서랍과 구성원의 작업 폴더 것을 먼저 옮겨 온다
     // (노트 화면과 분류기는 세션이 뜨기 전에도 기억을 읽는다).
@@ -171,7 +171,7 @@ async fn main() -> Result<()> {
     // 따로 적은 폴더는 만들지 않는다(오타로 엉뚱한 곳에 폴더가 생기지 않게).
     let session_cwd = cfg.session_cwd.clone().unwrap_or_else(|| data_dir.join("workspace"));
     if cfg.session_cwd.is_none() {
-        std::fs::create_dir_all(&session_cwd).with_context(|| format!("{} 를 만들 수 없어요", session_cwd.display()))?;
+        std::fs::create_dir_all(&session_cwd).with_context(|| format!("{} 폴더를 만들 수 없어요", session_cwd.display()))?;
     } else if !session_cwd.is_dir() {
         tracing::warn!(path = %session_cwd.display(), "config.toml 의 session_cwd 폴더가 없어요. 새 세션이 일을 시작하지 못해요");
     }
@@ -216,7 +216,7 @@ async fn main() -> Result<()> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let listener = TcpListener::bind(addr)
         .await
-        .with_context(|| format!("{addr} 를 열 수 없어요. 데몬이 이미 떠 있는지 확인해 주세요"))?;
+        .with_context(|| format!("{addr} 주소를 열 수 없어요. 고담비가 이미 실행 중인지 확인해 주세요"))?;
 
     let ids = roster.iter().map(|m| m.id.clone()).collect::<Vec<_>>().join(", ");
     for member in roster {

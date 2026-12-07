@@ -98,7 +98,7 @@ fn gather_into(root: &Path, drawers: &Drawers, home: &Path, cwd: &str) -> Result
             if old == new || !std::fs::symlink_metadata(&old).is_ok_and(|m| m.is_dir()) {
                 continue;
             }
-            move_dir(&old, &new).with_context(|| format!("`{}` 을 옮기지 못했어요", old.display()))?;
+            move_dir(&old, &new).with_context(|| format!("`{}` 폴더를 옮기지 못했어요", old.display()))?;
             #[cfg(unix)]
             if !old.exists() && old.starts_with(home) {
                 let _ = std::os::unix::fs::symlink(&new, &old);
@@ -326,14 +326,14 @@ fn mark_via(notes: &mut [MemoryNote]) {
 /// 화면이 가리킨 폴더가 화면에 보이는 폴더(서랍·구성원 작업 폴더·공용 층)인지 확인하고, 파일 경로를 돌려준다.
 fn path_of(home: &Path, readers: &[Reader], drawers: &Drawers, folder: &str, file: &str) -> Result<(PathBuf, PathBuf)> {
     let Some(source) = sources(home, readers, drawers).into_iter().find(|s| s.key == folder) else {
-        bail!("구성원이 읽지 않는 기억 폴더예요");
+        bail!("세션이 읽지 않는 기억 폴더예요");
     };
     if file.is_empty() || file.starts_with('.') || file.contains(['/', '\\']) || file.contains("..") {
         bail!("기억 파일 이름이 올바르지 않아요");
     }
     let path = source.dir.join(format!("{file}.md"));
     if !path.is_file() {
-        bail!("기억 `{file}` 이 없어요");
+        bail!("기억 `{file}` 파일이 없어요");
     }
     Ok((source.dir, path))
 }
@@ -343,22 +343,22 @@ pub fn read(home: &Path, readers: &[Reader], drawers: &Drawers, folder: &str, fi
     let (_, path) = path_of(home, readers, drawers, folder, file)?;
     let size = std::fs::metadata(&path)?.len();
     if size > MAX_BYTES {
-        bail!("기억 `{file}` 이 너무 커서 보여 줄 수 없어요({size} 바이트)");
+        bail!("기억 `{file}` 파일이 너무 커서 보여 줄 수 없어요({size} 바이트)");
     }
-    std::fs::read_to_string(&path).with_context(|| format!("기억 `{file}` 을 읽지 못했어요"))
+    std::fs::read_to_string(&path).with_context(|| format!("기억 `{file}` 파일을 읽지 못했어요"))
 }
 
 /// 기억 하나를 치운다. `<데이터 폴더>/memory-trash/<폴더>/<파일>.<초>.md` 로 옮기고, 목차에서 그 파일을 가리키는 줄을 뺀다.
 /// 목차는 고치기 전 내용을 같은 곳에 `MEMORY.<초>.md` 로 남긴다.
 pub fn remove(home: &Path, data_dir: &Path, readers: &[Reader], drawers: &Drawers, folder: &str, file: &str) -> Result<()> {
     if file == INDEX {
-        bail!("목차는 치울 수 없어요");
+        bail!("목차는 삭제할 수 없어요");
     }
     let (dir, path) = path_of(home, readers, drawers, folder, file)?;
     let trash = data_dir.join("memory-trash").join(folder.replace(':', "-"));
     std::fs::create_dir_all(&trash)?;
     let stamp = std::time::SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    std::fs::rename(&path, trash.join(format!("{file}.{stamp}.md"))).with_context(|| format!("기억 `{file}` 을 치우지 못했어요"))?;
+    std::fs::rename(&path, trash.join(format!("{file}.{stamp}.md"))).with_context(|| format!("기억 `{file}` 파일을 삭제하지 못했어요"))?;
 
     let index = dir.join(format!("{INDEX}.md"));
     if let Ok(text) = std::fs::read_to_string(&index) {
@@ -400,7 +400,7 @@ pub fn sweep_trash(home: &Path, data_dir: &Path, cwd: &str) -> Result<usize> {
             target = to.join(format!("{stem}.{stamp}-{n}{}{ext}", if ext.is_empty() { "" } else { "." }));
             n += 1;
         }
-        std::fs::rename(&path, &target).with_context(|| format!("치운 기억 `{name}` 을 옮기지 못했어요"))?;
+        std::fs::rename(&path, &target).with_context(|| format!("삭제한 기억 `{name}` 파일을 옮기지 못했어요"))?;
         moved += 1;
     }
     // 비었으면 폴더도 지운다(남은 게 있으면 그대로 둔다).

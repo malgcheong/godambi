@@ -146,10 +146,10 @@ pub fn approval_result(method: &str, decision: &PermissionDecision, params: &Val
 impl CodexProcess {
     pub fn spawn(spec: &SpawnSpec) -> Result<(Self, mpsc::UnboundedReceiver<ProcEvent>)> {
         if !spec.cwd.is_dir() {
-            bail!("작업 폴더가 없어요: {} (구성원 편집에서 있는 폴더로 고쳐 주세요)", spec.cwd.display());
+            bail!("작업 폴더가 없어요: {} (세션 편집에서 있는 폴더로 바꿔 주세요)", spec.cwd.display());
         }
         let codex = find_tool("codex").context(
-            "codex 를 찾지 못했어요. Codex CLI 를 깔고(npm install -g @openai/codex) 「AI 연결」 에서 확인해 주세요",
+            "codex를 찾지 못했어요. Codex CLI를 설치하고(npm install -g @openai/codex) 「AI 연결」에서 확인해 주세요",
         )?;
         let instructions = match &spec.persona_file {
             Some(file) => Some(
@@ -170,9 +170,9 @@ impl CodexProcess {
         #[cfg(windows)]
         command.creation_flags(0x0800_0000);
         let mut child = command.spawn().with_context(|| format!("codex 실행 실패: {}", codex.display()))?;
-        let mut stdin = child.stdin.take().context("stdin 을 열지 못했어요")?;
-        let stdout = child.stdout.take().context("stdout 을 열지 못했어요")?;
-        let stderr = child.stderr.take().context("stderr 를 열지 못했어요")?;
+        let mut stdin = child.stdin.take().context("stdin을 열지 못했어요")?;
+        let stdout = child.stdout.take().context("stdout을 열지 못했어요")?;
+        let stderr = child.stderr.take().context("stderr를 열지 못했어요")?;
 
         let tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_TAIL_LINES)));
         let push_tail = {

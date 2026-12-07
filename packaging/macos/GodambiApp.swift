@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
       try process.run()
     } catch {
       DispatchQueue.main.sync {
-        alert("실행기를 열지 못했어요", "\(launcher.path)\n\(error.localizedDescription)")
+        alert("고담비를 시작하지 못했어요", "\(launcher.path)\n\(error.localizedDescription)")
       }
       return nil
     }
@@ -312,7 +312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
       homeURL = local
       loadRetries = 0
       webView.load(URLRequest(url: local))
-      alert("그 PC 의 고담비를 열지 못했어요", "\(home.host ?? home.absoluteString)\n\(error.localizedDescription)\n이 컴퓨터로 돌아왔어요.", critical: false)
+      alert("그 PC의 고담비를 열지 못했어요", "\(home.host ?? home.absoluteString)\n\(error.localizedDescription)\n이 컴퓨터로 돌아왔어요.", critical: false)
       return
     }
     guard loadRetries < 20 else {

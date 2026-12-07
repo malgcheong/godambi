@@ -36,10 +36,10 @@ export function Trash() {
   }, [connected]);
 
   if (!loaded) return <div className="empty">불러오는 중</div>;
-  if (deleted.length === 0) return <div className="lane-empty">휴지통이 비었어요. 지운 업무는 30일 동안 여기서 되살릴 수 있어요.</div>;
+  if (deleted.length === 0) return <div className="lane-empty">휴지통이 비었어요. 삭제한 업무는 30일 동안 여기서 복원할 수 있어요.</div>;
   return (
     <div className="trash-list">
-      <p className="dim">지운 지 30일 안의 업무예요. 되살리면 그 일에서 넘긴 일까지 보드로 돌아가요.</p>
+      <p className="dim">삭제한 지 30일 안의 업무예요. 복원하면 그 일에서 넘긴 일까지 보드로 돌아가요.</p>
       {deleted.map(({ task, deleted_ms, count }) => (
         <div key={task.id} className="trash-row" style={{ '--accent': accentFor(members, task.to) } as CSSProperties}>
           <span className="chip-dot" />
@@ -48,11 +48,11 @@ export function Trash() {
               #{task.id} {titleOf(task.text)}
             </span>
             <span className="trash-meta">
-              {memberName(members, task.to)} · 지운 때 {whenLabel(deleted_ms)}
+              {memberName(members, task.to)} · 삭제 {whenLabel(deleted_ms)}
               {count > 1 ? ` · 넘긴 일 ${count - 1}건 함께` : ''}
             </span>
           </span>
-          <Button label="되살리기" size="sm" isDisabled={!connected} onClick={() => bridge.send({ type: 'restore_task', task_id: task.id })} />
+          <Button label="복원" size="sm" isDisabled={!connected} onClick={() => bridge.send({ type: 'restore_task', task_id: task.id })} />
         </div>
       ))}
     </div>

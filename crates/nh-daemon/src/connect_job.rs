@@ -53,24 +53,24 @@ pub fn act(shared: &Arc<Shared>, engine: &str, action: EngineActionKind) -> Resu
         return Ok(());
     }
     if jobs().get(engine).is_some_and(|s| s.job.state == "running") {
-        bail!("이미 하는 중이에요");
+        bail!("이미 진행 중이에요");
     }
     let (program, args, label): (std::path::PathBuf, Vec<String>, &str) = if engine == crate::remote::JOB_ID {
         // 원격 접속: Tailscale 로그인만 여기서 돌린다(깔기는 운영체제 권한이 필요해 내려받기 주소로 안내한다).
         if action != EngineActionKind::Login {
-            bail!("Tailscale 은 내려받기 주소에서 깔아 주세요");
+            bail!("Tailscale은 다운로드 페이지에서 설치해 주세요");
         }
-        let Some(path) = crate::remote::find_tailscale() else { bail!("Tailscale 이 깔려 있지 않아요") };
+        let Some(path) = crate::remote::find_tailscale() else { bail!("Tailscale이 설치되어 있지 않아요") };
         (path, vec!["login".into()], "login")
     } else {
     let Some(tool) = connect::tool(engine) else { bail!("모르는 AI 도구예요: {engine}") };
     if !tool.supported {
-        bail!("이 도구는 아직 구성원으로 못 써요");
+        bail!("이 도구는 아직 세션에 쓸 수 없어요");
     }
     match action {
         EngineActionKind::Install => {
             let Some(npm) = find_tool("npm") else {
-                bail!("npm 이 없어요. Node.js(https://nodejs.org)를 먼저 깔아 주세요.");
+                bail!("npm이 없어요. Node.js(https://nodejs.org)를 먼저 설치해 주세요.");
             };
             // 이미 깔려 있으면 업데이트가 된다. 버전을 붙이지 않으면 npm 이 옛 버전을 그대로 둘 수 있다.
             let mut args = vec!["install".to_owned(), "-g".to_owned(), format!("{}@latest", tool.package)];
@@ -82,7 +82,7 @@ pub fn act(shared: &Arc<Shared>, engine: &str, action: EngineActionKind) -> Resu
             (npm, args, "install")
         }
         EngineActionKind::Login => {
-            let Some(path) = connect::tool_path(shared, tool) else { bail!("먼저 깔아 주세요") };
+            let Some(path) = connect::tool_path(shared, tool) else { bail!("먼저 설치해 주세요") };
             (path, tool.login_args.iter().map(|a| (*a).to_owned()).collect(), "login")
         }
         EngineActionKind::Cancel => unreachable!(),
@@ -105,7 +105,7 @@ pub fn act(shared: &Arc<Shared>, engine: &str, action: EngineActionKind) -> Resu
         .env("PATH", path_with(&program));
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
-    let mut child = command.spawn().map_err(|e| anyhow::anyhow!("`{shown}` 를 실행하지 못했어요: {e}"))?;
+    let mut child = command.spawn().map_err(|e| anyhow::anyhow!("`{shown}` 명령을 실행하지 못했어요: {e}"))?;
     tracing::info!(engine, command = %shown, "AI 연결: 명령을 돌려요");
 
     let (input_tx, mut input_rx) = mpsc::unbounded_channel::<String>();
@@ -168,7 +168,7 @@ pub fn act(shared: &Arc<Shared>, engine: &str, action: EngineActionKind) -> Resu
                 },
                 status = child.wait(), if !out_open => break match status {
                     Ok(s) if s.success() => ("done", None),
-                    Ok(s) => ("failed", Some(format!("명령이 실패했어요(끝 코드 {})", s.code().unwrap_or(-1)))),
+                    Ok(s) => ("failed", Some(format!("명령이 실패했어요(종료 코드 {})", s.code().unwrap_or(-1)))),
                     Err(e) => ("failed", Some(format!("명령을 기다리지 못했어요: {e}"))),
                 },
                 _ = &mut cancel_rx => {
@@ -177,7 +177,7 @@ pub fn act(shared: &Arc<Shared>, engine: &str, action: EngineActionKind) -> Resu
                 }
                 _ = &mut deadline => {
                     let _ = child.kill().await;
-                    break ("failed", Some(format!("{}분 안에 끝나지 않아 그만뒀어요", JOB_TIMEOUT.as_secs() / 60)));
+                    break ("failed", Some(format!("{}분 안에 끝나지 않아 중단했어요", JOB_TIMEOUT.as_secs() / 60)));
                 }
             }
         };
@@ -191,7 +191,7 @@ pub fn act(shared: &Arc<Shared>, engine: &str, action: EngineActionKind) -> Resu
             job.state = state.into();
             job.wants_code = false;
             job.message = match state {
-                "done" => Some(if job.action == "install" { "깔았어요".into() } else { "로그인했어요".into() }),
+                "done" => Some(if job.action == "install" { "설치했어요".into() } else { "로그인했어요".into() }),
                 _ => message,
             };
         });
@@ -215,7 +215,7 @@ pub fn send_code(engine: &str, code: &str) -> Result<()> {
     }
     let mut jobs = jobs();
     let Some(slot) = jobs.get_mut(engine).filter(|s| s.job.state == "running" && s.job.action == "login") else {
-        bail!("로그인 중이 아니에요. 「로그인」 을 다시 눌러 주세요.");
+        bail!("로그인 중이 아니에요. 「로그인」을 다시 눌러 주세요.");
     };
     let Some(input) = &slot.input else { bail!("로그인 명령이 이미 끝났어요") };
     input.send(code.to_owned()).map_err(|_| anyhow::anyhow!("로그인 명령이 이미 끝났어요"))?;

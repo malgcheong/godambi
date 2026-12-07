@@ -33,7 +33,7 @@ function closeOnboarding(): void {
 
 const EXAMPLES = [
   '이 폴더에 뭐가 있는지 훑어보고 한 문단으로 정리해 줘',
-  '오늘 할 일 목록을 마크다운 리포트로 만들어 줘',
+  '오늘 할 일 목록을 마크다운 보고서로 만들어 줘',
   '간단한 할 일 웹 페이지를 만들어 줘',
 ];
 
@@ -42,10 +42,10 @@ type Step = 'done' | 'now';
 function claudeState(engines: EngineInfo[] | null): { step: Step; text: string } {
   if (engines === null) return { step: 'now', text: '확인하는 중이에요.' };
   const claude = engines.find((e) => e.id === 'claude');
-  if (!claude || !claude.path) return { step: 'now', text: 'Claude Code 가 깔려 있지 않아요. 「설정」 에서 설치 버튼을 눌러 주세요.' };
+  if (!claude || !claude.path) return { step: 'now', text: 'Claude Code가 설치되어 있지 않아요. 「설정」에서 설치 버튼을 눌러 주세요.' };
   if (claude.logged_in === true) return { step: 'done', text: claude.login_method ? `Claude Code 연결됨 · ${claude.login_method}` : 'Claude Code 연결됨' };
-  if (claude.logged_in === false) return { step: 'now', text: 'Claude Code 가 깔려 있지만 로그인이 필요해요.' };
-  return { step: 'now', text: 'Claude Code 에 로그인했는지 알 수 없어요. 「설정」 에서 확인해 주세요.' };
+  if (claude.logged_in === false) return { step: 'now', text: 'Claude Code가 설치되어 있지만 로그인이 필요해요.' };
+  return { step: 'now', text: 'Claude Code에 로그인했는지 알 수 없어요. 「설정」에서 확인해 주세요.' };
 }
 
 export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => void; onClose: () => void }) {
@@ -82,25 +82,25 @@ export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => vo
 
   // 이 화면은 서버가 내주므로, 주소가 이 컴퓨터가 아니면 다른 기기에서 붙은 것이다.
   const away = !isLoopback(window.location.origin);
-  const sendKey = isTouchDevice() ? '보내기 단추를' : 'Enter 를';
+  const sendKey = isTouchDevice() ? '보내기 버튼을' : 'Enter를';
 
   return (
     <section className={`onboarding ${away ? 'away' : ''}`} aria-label="처음 쓰는 법">
       <div className="onb-side">
         <img className="onb-dambi" src="./icon-512.png" alt="" />
         <div>
-          <b className="onb-hi">{away ? 'PC 와 이어졌어요!' : '어서 와요!'}</b>
-          <span className="onb-sub">{away ? '여기서 시키면 PC 가 일해요.' : '저는 담비예요. 일을 주면 알맞은 친구를 불러 올게요.'}</span>
+          <b className="onb-hi">{away ? 'PC와 연결됐어요!' : '어서 와요!'}</b>
+          <span className="onb-sub">{away ? '여기서 시키면 PC가 일해요.' : '저는 담비예요. 일을 주면 알맞은 세션에 맡길게요.'}</span>
         </div>
       </div>
       <div className="onb-main">
         <b className="onb-title">뭐부터 시켜 볼까요?</b>
         {ready ? (
-          <span className="onb-lead">{picked ? `아래 칸에 넣었어요. 고쳐 쓰고 ${sendKey} 누르면 보내요.` : '하나 고르면 아래 칸에 채워 드려요. 직접 써도 돼요.'}</span>
+          <span className="onb-lead">{picked ? `아래 입력창에 넣었어요. 수정하고 ${sendKey} 누르면 보내요.` : '하나 고르면 아래 입력창에 채워 드려요. 직접 써도 돼요.'}</span>
         ) : (
           <div className="onb-need">
             <span>
-              <b>먼저 AI 를 이어 주세요.</b> {ai.text}
+              <b>먼저 AI를 연결해 주세요.</b> {ai.text}
             </span>
             <button type="button" className="onb-action" onClick={onOpenEngines}>
               설정 열기
@@ -132,7 +132,7 @@ export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => vo
               <span>
                 <i className="on" />
                 {ai.text}
-                {codexOn ? ' · Codex 도 연결됨' : ''}
+                {codexOn ? ' · Codex도 연결됨' : ''}
               </span>
             )}
             {permNow && permNow.on === permNow.total && (
@@ -143,12 +143,12 @@ export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => vo
             <button
               type="button"
               onClick={() => openSection('session')}
-              title={settings?.session_approval === 'auto' ? '세션이 명령과 파일 고치기를 묻지 않고 해요. 누르면 바꿀 수 있어요.' : '세션이 명령을 실행하거나 파일을 고치기 전에 대화 판에 승인 카드가 떠요. 누르면 바꿀 수 있어요.'}
+              title={settings?.session_approval === 'auto' ? '세션이 명령 실행과 파일 수정을 묻지 않고 해요. 누르면 바꿀 수 있어요.' : '세션이 명령을 실행하거나 파일을 수정하기 전에 대화 창에 승인 카드가 떠요. 누르면 바꿀 수 있어요.'}
             >
               <i />
               {settings?.session_approval === 'auto' ? '명령은 묻지 않고 해요' : '명령 전에는 먼저 물어봐요'}
             </button>
-            <button type="button" onClick={onOpenEngines} title={remote.stage === 4 ? '「설정」 에서 휴대폰용 QR 을 볼 수 있어요.' : `Tailscale 을 깔고 「설정」 에서 원격 접속을 켜면 돼요. 지금: ${remote.label}.`}>
+            <button type="button" onClick={onOpenEngines} title={remote.stage === 4 ? '「설정」에서 휴대폰용 QR을 볼 수 있어요.' : `Tailscale을 설치하고 「설정」에서 원격 접속을 켜면 돼요. 지금: ${remote.label}.`}>
               <i className={remote.stage === 4 ? 'on' : ''} />
               {remote.stage === 4 ? '휴대폰 연결 켜짐' : '휴대폰에서도 쓰기'}
             </button>
@@ -159,7 +159,7 @@ export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => vo
         type="button"
         className="onb-close"
         aria-label="안내 닫기"
-        title="닫기(이 기기에서는 다시 띄우지 않아요)"
+        title="닫기(이 기기에서는 다시 표시하지 않아요)"
         onClick={() => {
           closeOnboarding();
           onClose();

@@ -116,7 +116,7 @@ enum PermissionAnswer {
     // 알림에는 어느 맥이 보냈는지 실려 있지 않다. 기억한 맥 모두에 보낸다(요청 번호를 모르는 맥은 그냥 넘긴다).
     let servers = AppModel.savedServers()
     if servers.isEmpty {
-      failure = "이 앱이 이어진 맥이 없어요"
+      failure = "이 앱에 연결된 맥이 없어요"
     } else {
       let text = try? JSONSerialization.data(withJSONObject: msg)
       let problems = await withTaskGroup(of: String?.self) { group -> [String] in
@@ -145,7 +145,7 @@ enum PermissionAnswer {
     NSLog("고담비 승인 답 실패: %@", failure)
     let content = UNMutableNotificationContent()
     content.title = allow ? "허용을 보내지 못했어요" : "거절을 보내지 못했어요"
-    content.body = "맥에 닿지 못했어요. 앱을 열어 답해 주세요. 아이폰의 Tailscale 이 켜져 있는지도 봐 주세요."
+    content.body = "맥에 연결하지 못했어요. 앱을 열어 답해 주세요. 아이폰의 Tailscale이 켜져 있는지도 확인해 주세요."
     content.userInfo = userInfo
     content.sound = .default
     let request = UNNotificationRequest(identifier: "answer-failed-\(requestId)", content: content, trigger: nil)
@@ -245,9 +245,9 @@ enum PushError: LocalizedError {
 
   var errorDescription: String? {
     switch self {
-    case .relay(let status, let why): return "알림 중계기가 표를 주지 않았어요(\(status)\(why.map { " \($0)" } ?? ""))"
+    case .relay(let status, let why): return "알림 서버가 표를 주지 않았어요(\(status)\(why.map { " \($0)" } ?? ""))"
     case .daemon(let message): return message
-    case .timeout: return "맥이 답하지 않았어요"
+    case .timeout: return "맥이 응답하지 않았어요"
     }
   }
 }

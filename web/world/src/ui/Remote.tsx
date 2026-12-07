@@ -35,12 +35,12 @@ type QrFor = 'app' | 'browser';
 // 원격 접속이 어디까지 됐는지: 1 깔기, 2 로그인, 3 켜기, 4 끝.
 export function remoteStage(info: RemoteInfo | null): { stage: 0 | 1 | 2 | 3 | 4; tone: Tone; label: string } {
   if (!info) return { stage: 0, tone: 'warn', label: '확인하는 중이에요' };
-  if (!info.installed) return { stage: 1, tone: 'off', label: 'Tailscale 이 깔려 있지 않아요' };
+  if (!info.installed) return { stage: 1, tone: 'off', label: 'Tailscale이 설치되어 있지 않아요' };
   if (info.logged_in !== true) {
-    return { stage: 2, tone: 'warn', label: info.state === 'Stopped' ? 'Tailscale 이 꺼져 있어요' : 'Tailscale 에 로그인이 필요해요' };
+    return { stage: 2, tone: 'warn', label: info.state === 'Stopped' ? 'Tailscale이 꺼져 있어요' : 'Tailscale에 로그인이 필요해요' };
   }
   if (!info.url) return { stage: 3, tone: 'warn', label: '원격 접속이 꺼져 있어요' };
-  if (!info.allowed) return { stage: 3, tone: 'warn', label: '주소는 열렸지만 이 데몬이 아직 받아 주지 않아요' };
+  if (!info.allowed) return { stage: 3, tone: 'warn', label: '주소는 열렸지만 고담비가 아직 접속을 허용하지 않아요' };
   return { stage: 4, tone: 'ok', label: '켜짐' };
 }
 
@@ -90,7 +90,7 @@ function Qr({ text }: { text: string }) {
     return { d, size: n + 4 };
   }, [text]);
   return (
-    <svg className="remote-qr" viewBox={`0 0 ${path.size} ${path.size}`} role="img" aria-label={`${text} 로 가는 QR 코드`} shapeRendering="crispEdges">
+    <svg className="remote-qr" viewBox={`0 0 ${path.size} ${path.size}`} role="img" aria-label={`${text} 주소의 QR 코드`} shapeRendering="crispEdges">
       <rect width={path.size} height={path.size} fill="#fff" />
       <path d={path.d} fill="#000" />
     </svg>
@@ -174,10 +174,10 @@ export function RemoteSection() {
       </span>
       {info && (
         <ol className="remote-steps">
-          <Step n={1} state={at(1)} title="Tailscale 깔기">
+          <Step n={1} state={at(1)} title="Tailscale 설치">
             {stage === 1 ? (
               <>
-                <span>데몬이 도는 컴퓨터에 Tailscale 을 깔아 주세요. 다 깔면 위의 새로고침 단추를 눌러요.</span>
+                <span>고담비가 실행 중인 컴퓨터에 Tailscale을 설치해 주세요. 설치가 끝나면 위의 「다시 확인」 버튼을 눌러 주세요.</span>
                 <a className="engine-link" href={info.install_url} target="_blank" rel="noreferrer">
                   {info.install_url}
                 </a>
@@ -200,14 +200,14 @@ export function RemoteSection() {
             {stage === 3 && (
               <div className="engine-actions">
                 <Button label={busy ? '켜는 중' : '켜기'} variant="primary" size="sm" isDisabled={busy || !connected} onClick={() => act('enable')} />
-                <span className="dim">tailscale serve 로 이 데몬을 열고 그 주소를 허용 목록에 넣어요.</span>
+                <span className="dim">tailscale serve로 고담비를 열고 그 주소를 허용 목록에 넣어요.</span>
               </div>
             )}
             {stage === 4 && info.url && (
               <>
                 {!IN_APP && (
                   <div className="remote-pick">
-                    <SegmentedControl label="QR 로 열 곳" size="sm" value={qrFor} onChange={(next) => setQrFor(next as QrFor)}>
+                    <SegmentedControl label="QR로 열 곳" size="sm" value={qrFor} onChange={(next) => setQrFor(next as QrFor)}>
                       <SegmentedControlItem value="app" label="아이폰 앱" />
                       <SegmentedControlItem value="browser" label="브라우저" />
                     </SegmentedControl>
@@ -217,11 +217,11 @@ export function RemoteSection() {
                   {!IN_APP && <Qr text={qrFor === 'app' ? pairLink(info.url) : info.url} />}
                   <div className="remote-open-text">
                     {IN_APP ? (
-                      <span>이 앱이 지금 이 주소로 맥에 이어져 있어요.</span>
+                      <span>이 앱이 지금 이 주소로 맥에 연결되어 있어요.</span>
                     ) : qrFor === 'app' ? (
                       <>
-                        <span>아이폰 카메라로 찍으면 고담비 앱이 열리고 이 맥과 이어져요. 앱의 「QR로 맥과 연결」 로 찍어도 돼요.</span>
-                        <span className="dim">앱이 없으면 「브라우저」 QR 을 찍어 Safari 로 열어요.</span>
+                        <span>아이폰 카메라로 찍으면 고담비 앱이 열리고 이 맥과 연결돼요. 앱의 「QR로 맥과 연결」로 찍어도 돼요.</span>
+                        <span className="dim">앱이 없으면 「브라우저」 QR을 찍어 Safari로 열어요.</span>
                       </>
                     ) : (
                       <span>휴대폰 카메라로 찍거나 아래 주소를 열어요.</span>
@@ -248,10 +248,10 @@ const DAY = 24 * 60 * 60 * 1000;
 
 function addedLabel(ms: number): string {
   const days = Math.floor((Date.now() - ms) / DAY);
-  if (days <= 0) return '오늘 짝지음';
-  if (days < 30) return `${days}일 전 짝지음`;
+  if (days <= 0) return '오늘 등록';
+  if (days < 30) return `${days}일 전 등록`;
   const d = new Date(ms);
-  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} 짝지음`;
+  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} 등록`;
 }
 
 // 짝지은 기기 한 줄: 이름, 짝지은 때, 시험 알림·지우기.
@@ -293,13 +293,13 @@ function DeviceRow({ device, relay }: { device: PushDevice; relay: boolean }) {
       <div className="server-text">
         <b className="push-name">{device.name || '이름 없는 기기'}</b>
         <span className="dim">
-          {result === 'sent' ? '시험 알림을 보냈어요. 아이폰을 확인해 주세요.' : result === 'failed' ? '시험 알림을 보내지 못했어요(아래 오류 줄).' : addedLabel(device.added_ms)}
+          {result === 'sent' ? '테스트 알림을 보냈어요. 아이폰을 확인해 주세요.' : result === 'failed' ? '테스트 알림을 보내지 못했어요(아래 오류 줄).' : addedLabel(device.added_ms)}
         </span>
       </div>
       {confirm ? (
         <>
           <Button
-            label="지우기"
+            label="삭제"
             variant="primary"
             size="sm"
             isDisabled={!connected}
@@ -308,18 +308,18 @@ function DeviceRow({ device, relay }: { device: PushDevice; relay: boolean }) {
               bridge.send({ type: 'remove_push_device', id: device.id });
             }}
           />
-          <Button label="그대로 두기" variant="ghost" size="sm" onClick={() => setConfirm(false)} />
+          <Button label="취소" variant="ghost" size="sm" onClick={() => setConfirm(false)} />
         </>
       ) : (
         <>
           <Button
-            label={sentAt !== null ? '보내는 중' : '시험 알림'}
+            label={sentAt !== null ? '보내는 중' : '테스트 알림'}
             variant="ghost"
             size="sm"
             isDisabled={!connected || !relay || sentAt !== null}
             onClick={test}
           />
-          <Button label="지우기" variant="ghost" size="sm" isDisabled={!connected} onClick={() => setConfirm(true)} />
+          <Button label="삭제" variant="ghost" size="sm" isDisabled={!connected} onClick={() => setConfirm(true)} />
         </>
       )}
     </li>
@@ -344,7 +344,7 @@ export function PhoneSection() {
       </div>
       <div className="engine-state ok">
         <i aria-hidden="true" />
-        {`짝지은 기기 ${devices.length}대`}
+        {`등록된 기기 ${devices.length}대`}
       </div>
       <span className="dim">승인을 기다리거나 일이 끝나면 이 기기들의 고담비 앱으로 알림을 보내요.</span>
       <ul className="server-list">
@@ -353,7 +353,7 @@ export function PhoneSection() {
         ))}
       </ul>
       {push && !push.relay && (
-        <span className="dim">알림 중계기 주소(config.toml 의 push_relay)가 없어서 아직 알림은 보내지 않아요. 화면 보기는 그대로 돼요.</span>
+        <span className="dim">알림 서버 주소(config.toml의 push_relay)가 없어서 아직 알림은 보내지 않아요. 화면 보기는 그대로 돼요.</span>
       )}
     </section>
   );
@@ -373,7 +373,7 @@ function ServerRow({ server, current }: { server: Server; current: boolean }) {
       live = false;
     };
   }, [server.url, current]);
-  const state = alive === null ? '확인 중' : alive ? '고담비가 답해요' : '고담비가 답하지 않아요';
+  const state = alive === null ? '확인 중' : alive ? '연결 가능' : '응답 없음';
   return (
     <li className={`server-row ${current ? 'current' : ''}`}>
       <i className={`server-dot ${alive === null ? '' : alive ? 'ok' : 'bad'}`} title={state} aria-label={state} />
@@ -397,8 +397,8 @@ function ServerRow({ server, current }: { server: Server; current: boolean }) {
         <span className="server-here">지금 여기</span>
       ) : (
         <>
-          <Button label="옮겨 가기" variant="primary" size="sm" onClick={() => switchTo(server.url)} />
-          <Button label="빼기" variant="ghost" size="sm" onClick={() => removeServer(server.url)} />
+          <Button label="전환" variant="primary" size="sm" onClick={() => switchTo(server.url)} />
+          <Button label="삭제" variant="ghost" size="sm" onClick={() => removeServer(server.url)} />
         </>
       )}
     </li>
@@ -451,7 +451,7 @@ export function ServerListSection() {
         <h3>서버 목록</h3>
         <span className="dim">이 기기에 저장</span>
       </div>
-      <span className="dim">여러 컴퓨터에서 고담비를 돌리면 여기에 모아 두고 옮겨 다녀요. 두 개 이상이면 위쪽 줄에 서버 고르기가 생겨요.</span>
+      <span className="dim">여러 컴퓨터에서 고담비를 실행하면 여기에 모아 두고 전환해요. 두 개 이상이면 위쪽 줄에 서버 선택이 생겨요.</span>
       <ul className="server-list">
         {shown.map((server) => (
           <ServerRow key={server.url} server={server} current={isCurrent(server, remote)} />
@@ -479,7 +479,7 @@ export function ServerListSection() {
         <div className="server-guess">
           {guesses.length > 0 && (
             <>
-              <span className="dim">같은 Tailscale 망에서 고담비가 열려 있는 컴퓨터예요. 누르면 그 주소로 추가해요.</span>
+              <span className="dim">같은 Tailscale 네트워크에서 고담비가 열려 있는 컴퓨터예요. 누르면 그 주소로 추가해요.</span>
               <div className="server-guess-list">
                 {guesses.map(({ peer, url }) => (
                   <button key={url} type="button" className="server-guess" title={url} onClick={() => addServer(url, defaultName(url))}>
@@ -489,7 +489,7 @@ export function ServerListSection() {
               </div>
             </>
           )}
-          {searching.length > 0 && <span className="dim">같은 Tailscale 망의 컴퓨터에서 고담비를 찾는 중이에요…</span>}
+          {searching.length > 0 && <span className="dim">같은 Tailscale 네트워크의 컴퓨터에서 고담비를 찾는 중이에요…</span>}
           {missing.length > 0 && (
             <span className="dim">
               {missing.map((p) => p.name || defaultName(`https://${p.host}`)).join(', ')}: 켜져 있지만 고담비 주소를 찾지 못했어요. 그 컴퓨터에서 원격 접속을 켰는지 보고, 켰다면
@@ -516,18 +516,18 @@ export function ServerSwitch() {
   if (APP) return <AppServerSwitch app={APP} />;
   if (IN_APP || others.length === 0) return null;
   return (
-    <label className="usage server-switch" title="다른 컴퓨터의 고담비로 옮겨 가요">
+    <label className="usage server-switch" title="다른 컴퓨터의 고담비로 전환해요">
       <span className="server-switch-name">{current?.name ?? defaultName(location.origin)}</span>
       <span aria-hidden="true">▾</span>
       <select
-        aria-label="서버 고르기"
+        aria-label="서버 선택"
         value=""
         onChange={(e) => {
           if (e.target.value) switchTo(e.target.value);
         }}
       >
         <option value="" disabled>
-          옮겨 갈 서버
+          전환할 서버
         </option>
         {others.map((s) => (
           <option key={s.url} value={s.url}>
@@ -549,15 +549,15 @@ function AppServerSwitch({ app }: { app: AppInfo }) {
     else if (value === 'reload') location.reload();
     else if (value === 'exit') tellApp('exit_demo');
     else if (value === 'forget') {
-      if (app.current && window.confirm(`${here?.name ?? '이 PC'}를 목록에서 뺄까요? 다시 쓰려면 QR 을 새로 찍어야 해요.`)) tellApp('forget', app.current);
+      if (app.current && window.confirm(`${here ? `「${here.name}」 PC` : '이 PC'}를 목록에서 삭제할까요? 다시 쓰려면 QR을 새로 찍어야 해요.`)) tellApp('forget', app.current);
     } else if (value.startsWith('go:')) tellApp('switch', value.slice(3));
   };
   return (
-    <label className="usage server-switch" title="다른 PC 의 고담비로 옮겨 가요">
+    <label className="usage server-switch" title="다른 PC의 고담비로 전환해요">
       <span className="server-switch-name">{app.demo ? '둘러보기' : (here?.name ?? 'PC')}</span>
       <span aria-hidden="true">▾</span>
       <select
-        aria-label="PC 고르기"
+        aria-label="PC 선택"
         value=""
         onChange={(e) => {
           const value = e.target.value;
@@ -569,7 +569,7 @@ function AppServerSwitch({ app }: { app: AppInfo }) {
           {app.demo ? '둘러보기 · PC 없이 보는 예시' : `지금: ${here?.name ?? 'PC'}`}
         </option>
         {others.length > 0 && (
-          <optgroup label={app.demo ? '내 PC 로 가기' : '옮겨 갈 PC'}>
+          <optgroup label={app.demo ? '내 PC로 가기' : '전환할 PC'}>
             {others.map((s) => (
               <option key={s.url} value={`go:${s.url}`}>
                 {s.name}
@@ -579,8 +579,8 @@ function AppServerSwitch({ app }: { app: AppInfo }) {
         )}
         <optgroup label="관리">
           <option value="add">＋ PC 추가</option>
-          <option value="reload">새로 고침</option>
-          {app.demo ? <option value="exit">둘러보기 끝내기</option> : <option value="forget">이 PC 빼기</option>}
+          <option value="reload">새로고침</option>
+          {app.demo ? <option value="exit">둘러보기 끝내기</option> : <option value="forget">이 PC 삭제</option>}
         </optgroup>
       </select>
     </label>

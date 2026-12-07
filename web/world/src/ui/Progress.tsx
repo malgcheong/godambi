@@ -36,7 +36,7 @@ export function ProgressLine({ memberId, tasks, compact = false, diagram = false
   const line = (
     <span
       className={`prog-line ${tone} ${compact ? 'compact' : ''}`}
-      title="남은 시간은 세션이 스스로 어림한 값이에요(정확하지 않아요). 승인·백그라운드 작업을 기다리는 동안은 시계가 멈춰요."
+      title="남은 시간은 세션이 스스로 추정한 값이에요(정확하지 않아요). 승인·백그라운드 작업을 기다리는 동안은 시계가 멈춰요."
     >
       <span className="prog-text">{etaLine(view, new Date(), !showSteps)}</span>
     </span>

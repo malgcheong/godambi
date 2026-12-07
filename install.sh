@@ -44,8 +44,8 @@ ART
     printf '%s\n  Claude Code 세션 여럿을 한 화면에서%s   %s · %s%s\n\n' "$off" "$dim" "$1" "$2" "$off"
   }
 
-  command -v curl >/dev/null 2>&1 || die "curl 이 없어요."
-  command -v tar >/dev/null 2>&1 || die "tar 가 없어요."
+  command -v curl >/dev/null 2>&1 || die "curl이 없어요."
+  command -v tar >/dev/null 2>&1 || die "tar가 없어요."
 
   # --- 이 컴퓨터에 맞는 묶음 ---------------------------------------------------
   local os arch target
@@ -55,7 +55,7 @@ ART
     Darwin/arm64) target=aarch64-apple-darwin ;;
     Darwin/x86_64) target=x86_64-apple-darwin ;;
     Linux/x86_64 | Linux/amd64) target=x86_64-unknown-linux-gnu ;;
-    *) die "$os $arch 용 묶음은 아직 없어요. 소스에서 빌드해 주세요: https://github.com/malgcheong/godambi#실행" ;;
+    *) die "$os $arch용 설치 파일은 아직 없어요. 소스에서 빌드해 주세요: https://github.com/malgcheong/godambi#실행" ;;
   esac
 
   # --- 버전 --------------------------------------------------------------------
@@ -81,30 +81,30 @@ ART
 
   # --- 받기 --------------------------------------------------------------------
   curl -fSL --progress-bar -o "$tmp/$file" "$releases/download/$version/$file" ||
-    die "묶음을 받지 못했어요: $releases/download/$version/$file"
+    die "설치 파일을 다운로드하지 못했어요: $releases/download/$version/$file"
   local size
   size="$(wc -c <"$tmp/$file" | awk '{ printf "%.1f MB", $1 / 1048576 }')"
-  step "받기       " "$file  ($size)"
+  step "다운로드   " "$file  ($size)"
 
   # 릴리스에 같이 올라온 SHA256SUMS.txt 와 맞는지 본다.
   if curl -fsSL -o "$tmp/SHA256SUMS.txt" "$releases/download/$version/SHA256SUMS.txt" 2>/dev/null; then
     local want got
     want="$(awk -v f="$file" '{ n = $2; sub(/^\*/, "", n); if (n == f) print $1 }' "$tmp/SHA256SUMS.txt" | head -n1)"
-    [ -n "$want" ] || die "SHA256SUMS.txt 에 $file 이 없어요."
+    [ -n "$want" ] || die "SHA256SUMS.txt에 $file 항목이 없어요."
     if command -v sha256sum >/dev/null 2>&1; then
       got="$(sha256sum "$tmp/$file" | awk '{print $1}')"
     else
       got="$(shasum -a 256 "$tmp/$file" | awk '{print $1}')"
     fi
-    [ "$want" = "$got" ] || die "받은 파일이 릴리스의 체크섬과 달라요. 다시 받아 주세요."
+    [ "$want" = "$got" ] || die "다운로드한 파일이 릴리스의 체크섬과 달라요. 다시 시도해 주세요."
     step "체크섬     " "릴리스에 올라온 값과 같아요"
   else
-    say "주의: SHA256SUMS.txt 가 없어 체크섬은 확인하지 못했어요." >&2
+    say "주의: SHA256SUMS.txt가 없어 체크섬은 확인하지 못했어요." >&2
   fi
 
   # --- 풀기 --------------------------------------------------------------------
   tar -xzf "$tmp/$file" -C "$tmp"
-  [ -x "$tmp/$name/godambi-daemon" ] && [ -f "$tmp/$name/run.sh" ] || die "묶음 안이 예상과 달라요 ($file)."
+  [ -x "$tmp/$name/godambi-daemon" ] && [ -f "$tmp/$name/run.sh" ] || die "설치 파일 구성이 예상과 달라요 ($file)."
   # macOS: 브라우저로 받은 파일에 붙는 격리 표시가 있으면 지운다(curl 로 받으면 보통 없다).
   if [ "$os" = Darwin ]; then xattr -dr com.apple.quarantine "$tmp/$name" 2>/dev/null || true; fi
 
@@ -113,7 +113,7 @@ ART
   local upgrade=0
   mkdir -p "$(dirname "$home")"
   if [ -e "$home" ]; then
-    [ -f "$home/run.sh" ] || die "$home 이 이미 있는데 고담비 폴더가 아니에요. GODAMBI_HOME 으로 다른 폴더를 정해 주세요."
+    [ -f "$home/run.sh" ] || die "$home 폴더가 이미 있는데 고담비 폴더가 아니에요. GODAMBI_HOME으로 다른 폴더를 정해 주세요."
     upgrade=1
     [ -d "$home/logs" ] && mv "$home/logs" "$tmp/$name/logs"
     mv "$home" "$tmp/old"
@@ -125,20 +125,20 @@ ART
   # --- 띄우기 ------------------------------------------------------------------
   say ""
   if [ "${GODAMBI_NO_RUN:-0}" = 1 ]; then
-    say "  ${yellow}다 됐어요.${off}"
-    say "  ${dim}띄우려면: $home/run.sh${off}"
+    say "  ${yellow}설치가 끝났어요.${off}"
+    say "  ${dim}실행하려면: $home/run.sh${off}"
     say ""
     return 0
   fi
-  say "  ${yellow}다 됐어요. 고담비를 띄울게요.${off}"
+  say "  ${yellow}설치가 끝났어요. 고담비를 실행할게요.${off}"
   say "  ${dim}다음부터는: $home/run.sh${off}"
   say ""
   "$home/run.sh" "$@"
   if [ "$upgrade" = 1 ]; then
     say ""
-    say "  ${yellow}●${off} 데몬이 떠 있었다면 옛 버전 그대로예요(화면만 새 버전). 새 버전으로 바꾸려면:"
+    say "  ${yellow}●${off} 고담비가 실행 중이었다면 이전 버전 그대로예요(화면만 새 버전). 새 버전으로 바꾸려면:"
     say "    ${dim}$home/run.sh --restart${off}"
-    say "    ${dim}(주의: 돌던 구성원 세션이 끊겨요.)${off}"
+    say "    ${dim}(주의: 실행 중인 세션이 끊겨요.)${off}"
   fi
 }
 

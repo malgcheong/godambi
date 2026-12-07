@@ -315,7 +315,7 @@ async fn respond(head: &str, config: &WebConfig) -> Reply {
     let mut request = lines.next().unwrap_or("").split(' ');
     let (method, target) = (request.next().unwrap_or(""), request.next().unwrap_or(""));
     if method != "GET" && method != "HEAD" {
-        return Reply::text("405 Method Not Allowed", "GET 만 받아요");
+        return Reply::text("405 Method Not Allowed", "GET만 받아요");
     }
     // 다른 이름으로 이 주소를 가리키게 만든 접속(DNS 리바인딩)은 받지 않는다.
     let host = lines
@@ -366,7 +366,7 @@ async fn respond(head: &str, config: &WebConfig) -> Reply {
     let Some(root) = &config.root else {
         return Reply::text(
             "404 Not Found",
-            "웹 화면이 아직 빌드되지 않았어요. web/world 에서 npm run build 를 실행해 주세요.",
+            "웹 화면이 아직 빌드되지 않았어요. web/world에서 npm run build를 실행해 주세요.",
         );
     };
     let Some(path) = resolve(root, target) else {

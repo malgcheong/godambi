@@ -115,7 +115,7 @@ function RouteCard() {
           <span className="route-spinner" />
         </span>
         <span className="route-card-main">
-          <b>어느 세션에 맡길지 고르는 중</b>
+          <b>어느 세션에 맡길지 선택하는 중</b>
           <span className="route-card-text">{line}</span>
         </span>
         <span className="route-card-time">{seconds}초</span>
@@ -125,14 +125,14 @@ function RouteCard() {
   if (ask) {
     const line = messageLine(ask.text);
     return (
-      <div className="route-card ask" role="group" aria-label="어느 세션에 보낼지 고르기">
+      <div className="route-card ask" role="group" aria-label="어느 세션에 보낼지 선택">
         <div className="route-ask-head">
           <span className="route-badge" aria-hidden="true">?</span>
           <span className="route-card-main">
             <b>어느 세션에 보낼까요?</b>
             <span className="route-card-text">{line}</span>
           </span>
-          <button type="button" className="route-close" aria-label="그만두고 칸에 돌려놓기" title="그만두기(쓴 말은 칸에 돌려놓아요)" onClick={cancelRouteAsk}>
+          <button type="button" className="route-close" aria-label="취소하고 입력창에 돌려놓기" title="취소(쓴 글은 입력창에 돌려놓아요)" onClick={cancelRouteAsk}>
             ×
           </button>
         </div>
@@ -176,7 +176,7 @@ function RouteCard() {
         <span className="route-card-main">
           <b>
             {flash.fork
-              ? `갈래 「${flash.name}」를 만들었어요`
+              ? `세션을 복제했어요 · 「${flash.name}」`
               : flash.created
                 ? `새 세션을 만들었어요 · 「${flash.name}」`
                 : `「${flash.name}」에 보냈어요`}
@@ -273,7 +273,7 @@ export function RouteBar({ empty }: { empty: boolean }) {
           event.target.value = '';
         }}
       />
-      <button type="button" className="route-attach" aria-label="파일 붙이기" title="파일·캡처 붙이기" onClick={() => picker.current?.click()}>
+      <button type="button" className="route-attach" aria-label="파일 첨부" title="파일·캡처 첨부" onClick={() => picker.current?.click()}>
         <Icon name="clip" size={18} />
       </button>
       <ChipEditor

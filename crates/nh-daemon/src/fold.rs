@@ -148,13 +148,13 @@ async fn merge_blocker(shared: &Shared, from: &str, into: &str, items: &[ChatIte
     let members = shared.members();
     let Some(source) = members.iter().find(|m| m.id == from) else { bail!("세션 `{from}` 를 찾을 수 없어요") };
     if !members.iter().any(|m| m.id == into) {
-        bail!("세션 `{into}` 를 찾을 수 없어요");
+        bail!("`{into}` 세션을 찾을 수 없어요");
     }
     if from == into {
         return Ok(Some("같은 세션끼리는 합칠 수 없어요".into()));
     }
     if !matches!(source.status, MemberStatus::Idle | MemberStatus::Offline | MemberStatus::Failed { .. }) {
-        return Ok(Some(format!("「{}」 이 일하는 중이에요. 끝난 뒤에 합쳐 주세요", source.name)));
+        return Ok(Some(format!("「{}」 세션이 일하는 중이에요. 끝난 뒤에 합쳐 주세요", source.name)));
     }
     blocker(shared, from, &source.cwd, items).await
 }
@@ -292,11 +292,11 @@ fn fold(
         }
     }
     if let Some(route) = shared.route(root) {
-        let ask = if bundle.contains(ASKED_LINE) { " 그 세션이 물은 「정할 것」 은 이 세션에 답하면 돼요." } else { "" };
+        let ask = if bundle.contains(ASKED_LINE) { " 그 세션이 물은 「정할 것」은 이 세션에 답하면 돼요." } else { "" };
         let why = if title.starts_with("### 갈래") {
-            format!("갈래 「{name}」 가 {}분 넘게 쉬어서 이 세션으로 합쳤어요.", IDLE.as_secs() / 60)
+            format!("「{name}」 세션(복제한 세션)이 {}분 넘게 쉬어서 이 세션으로 합쳤어요.", IDLE.as_secs() / 60)
         } else {
-            format!("「{name}」 을 이 세션으로 합쳤어요.")
+            format!("「{name}」 세션을 이 세션으로 합쳤어요.")
         };
         let _ = route.send(Cmd::Note {
             text: format!("{why} 받은 일과 마지막 보고는 다음 일을 시킬 때 함께 넘겨요.{extra}{ask}"),
@@ -355,7 +355,7 @@ pub fn unmerge(shared: &Arc<Shared>, from: &str) -> Result<(String, String)> {
     if home.exists() || shared.members().iter().any(|m| m.id == from) {
         bail!("같은 id(`{from}`)의 세션이 다시 생겨 되돌릴 수 없어요");
     }
-    std::fs::rename(&trash, &home).with_context(|| format!("{} 를 되돌려 놓지 못했어요", trash.display()))?;
+    std::fs::rename(&trash, &home).with_context(|| format!("{} 폴더를 되돌려 놓지 못했어요", trash.display()))?;
     let cfg = match roster::read_member(data_dir, from) {
         Ok(cfg) => cfg,
         Err(e) => {

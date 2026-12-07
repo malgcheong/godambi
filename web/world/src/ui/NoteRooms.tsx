@@ -115,7 +115,7 @@ export function NoteRooms() {
           <div className="rooms-h">세션 {sessions.length}</div>
           {sessions.map((m) => {
             const home = homeOf(m.id);
-            const sub = home ? `${label(home)} 방` : m.engine && m.engine !== 'claude' ? `${m.engine} 로 돌아서 기억을 쓰지 않아요` : '방 없음';
+            const sub = home ? `${label(home)} 주제` : m.engine && m.engine !== 'claude' ? `${m.engine} 세션은 기억을 쓰지 않아요` : '주제 없음';
             const k = `s:${m.id}`;
             return (
               <button
@@ -144,8 +144,8 @@ export function NoteRooms() {
         </aside>
         <div className="rooms-main">
           <div className="rooms-h">
-            서랍 {folders.length} · 기억 {total}
-            <span className="rooms-hint">세션을 누르면 그 세션이 읽는 방만 밝아져요</span>
+            주제 {folders.length} · 기억 {total}
+            <span className="rooms-hint">세션을 누르면 그 세션이 읽는 주제만 밝아져요</span>
           </div>
       <div className="rooms-grid">
         {rooms.map((f) => (
@@ -160,8 +160,8 @@ export function NoteRooms() {
               {f.layer
                 ? `같이 읽는 세션: ${f.members.map((id) => memberName(members, id)).join(', ') || '없음'}`
                 : f.members.length
-                  ? `${f.members.map((id) => memberName(members, id)).join(', ')}이 쌓고 읽어요`
-                  : '지금 붙은 세션 없음 · 이 주제를 다시 꺼내면 이어 읽어요'}
+                  ? `쓰는 세션: ${f.members.map((id) => memberName(members, id)).join(', ')}`
+                  : '지금 연결된 세션 없음 · 이 주제를 다시 열면 이어 읽어요'}
             </div>
             <div className="rooms-words">
               {f.notes.map((n) => (
@@ -170,13 +170,13 @@ export function NoteRooms() {
                   type="button"
                   className={`rooms-word ${isOpen(f.key, n.file) ? 'on' : ''} ${linked.has(`${f.key}/${n.file}`) ? 'linked' : ''} ${n.replaced_by ? 'replaced' : !n.indexed && !n.via ? 'orphan' : ''}`}
                   aria-pressed={isOpen(f.key, n.file)}
-                  title={linked.has(`${f.key}/${n.file}`) ? `고른 기억과 이어져 있어요${n.description ? ` · ${n.description}` : ''}` : n.replaced_by ? `새 기억으로 바뀐 옛 기억이에요${n.description ? ` · ${n.description}` : ''}` : n.description || undefined}
+                  title={linked.has(`${f.key}/${n.file}`) ? `선택한 기억과 연결되어 있어요${n.description ? ` · ${n.description}` : ''}` : n.replaced_by ? `새 기억으로 바뀐 옛 기억이에요${n.description ? ` · ${n.description}` : ''}` : n.description || undefined}
                   onClick={() => pick(f.key, n.file)}
                 >
                   {n.name}
                 </button>
               ))}
-              {f.notes.length === 0 && <span className="dim">아직 배운 것이 없어요.</span>}
+              {f.notes.length === 0 && <span className="dim">아직 기억이 없어요.</span>}
               <button type="button" className={`rooms-word index ${isOpen(f.key, INDEX) ? 'on' : ''}`} aria-pressed={isOpen(f.key, INDEX)} title="MEMORY.md · 세션이 늘 읽는 한 줄 요약들" onClick={() => pick(f.key, INDEX)}>
                 목차
               </button>
@@ -184,7 +184,7 @@ export function NoteRooms() {
           </section>
         ))}
       </div>
-      {loaded && folders.length === 0 && <div className="lane-empty">Claude Code 로 도는 세션이 없어서 볼 기억이 없어요.</div>}
+      {loaded && folders.length === 0 && <div className="lane-empty">Claude Code로 실행 중인 세션이 없어서 볼 기억이 없어요.</div>}
       {open && openFolder ? (
         <div className="rooms-pop">
           <div className="rooms-pop-head">
@@ -194,7 +194,7 @@ export function NoteRooms() {
               {open.file === INDEX
                 ? ' · MEMORY.md · 세션이 늘 읽는 한 줄 요약들'
                 : note
-                  ? `${note.kind ? ` · ${KIND_LABEL[note.kind] ?? note.kind}` : ''} · ${dayLabel(note.modified_ms)} ${timeLabel(note.modified_ms)} 고침`
+                  ? `${note.kind ? ` · ${KIND_LABEL[note.kind] ?? note.kind}` : ''} · ${dayLabel(note.modified_ms)} ${timeLabel(note.modified_ms)} 수정`
                   : ''}
             </span>
             <span className="grow" />
@@ -228,18 +228,18 @@ export function NoteRooms() {
             <div className="nm-foot">
               {confirming ? (
                 <>
-                  <Button label="정말 치우기" variant="destructive" onClick={remove} />
-                  <Button label="그만두기" onClick={() => setConfirming(false)} />
-                  <span className="manual-note">목차에서도 빠져요. 파일은 데이터 폴더의 memory-trash 에 남아요.</span>
+                  <Button label="정말 삭제" variant="destructive" onClick={remove} />
+                  <Button label="취소" onClick={() => setConfirming(false)} />
+                  <span className="manual-note">목차에서도 빠져요. 파일은 데이터 폴더의 memory-trash에 남아요.</span>
                 </>
               ) : (
-                <Button label="치우기" variant="ghost" isDisabled={!connected} onClick={() => setConfirming(true)} />
+                <Button label="삭제" variant="ghost" isDisabled={!connected} onClick={() => setConfirming(true)} />
               )}
             </div>
           )}
         </div>
       ) : (
-        folders.length > 0 && <div className="rooms-pop empty dim">서랍 안의 기억 이름을 누르면 여기에 사람용 요약이 떠요. 틀린 기억은 치워 두세요.</div>
+        folders.length > 0 && <div className="rooms-pop empty dim">기억 이름을 누르면 여기에 요약이 표시돼요. 틀린 기억은 삭제해 두세요.</div>
       )}
         </div>
       </div>

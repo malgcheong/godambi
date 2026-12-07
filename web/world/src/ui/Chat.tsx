@@ -85,7 +85,7 @@ const ToolCard = memo(function ToolCard({ kind }: { kind: Extract<Item['kind'], 
       </button>
       {kind.result && blockedByMac(kind.result.text) && (
         <div className="tool-tcc">
-          <span>macOS 권한에 막혔어요. 데몬에 「전체 디스크 접근 권한」 을 주면 읽을 수 있어요.</span>
+          <span>macOS 권한에 막혔어요. 고담비에 「전체 디스크 접근 권한」을 주면 읽을 수 있어요.</span>
           <Button label="권한 설정 열기" size="sm" variant="secondary" onClick={openDiskAccessSettings} />
         </div>
       )}
@@ -223,7 +223,7 @@ function DecisionCard({ text, memberId, latest }: { text: string; memberId: stri
               추천대로 가
             </button>
           )}
-          <span className="decide-hint">누르면 입력 칸에 들어가요</span>
+          <span className="decide-hint">누르면 입력창에 들어가요</span>
         </div>
       )}
     </div>
@@ -345,7 +345,7 @@ function QueuedTail({ texts, onGrow, onCancel }: { texts: string[]; onGrow: () =
           <span className="queued-note">
             {i === 0 ? '지금 일이 끝나면 이어서 해요' : `${i + 1}번째로 기다려요`}
             {onCancel && (
-              <button type="button" className="queued-cancel" title="시작하기 전에 거둬요" onClick={() => onCancel(text)}>
+              <button type="button" className="queued-cancel" title="시작하기 전에 취소해요" onClick={() => onCancel(text)}>
                 취소
               </button>
             )}
@@ -434,8 +434,8 @@ function Composer({ member, connected }: { member: Member; connected: boolean })
         }}
       />
       <IconButton
-        label="파일 붙이기"
-        tooltip={window.matchMedia('(pointer: coarse)').matches ? undefined : '파일·캡처를 붙여요(끌어 놓거나 Ctrl+V 해도 돼요). 세션이 경로로 읽어요'}
+        label="파일 첨부"
+        tooltip={window.matchMedia('(pointer: coarse)').matches ? undefined : '파일·캡처를 첨부해요(끌어 놓거나 Ctrl+V 해도 돼요). 세션이 경로로 읽어요'}
         size="lg"
         variant="secondary"
         icon={<Icon name="clip" size={18} />}
@@ -475,14 +475,14 @@ function Composer({ member, connected }: { member: Member; connected: boolean })
 function turnLabel(chat: Chat | undefined): string | null {
   const turn = chat?.lastTurn;
   if (!turn) return null;
-  const parts = [turn.outcome === 'success' ? '지난 턴 완료' : turn.outcome === 'interrupted' ? '지난 턴 멈춤' : '지난 턴 실패'];
+  const parts = [turn.outcome === 'success' ? '지난 응답 완료' : turn.outcome === 'interrupted' ? '지난 응답 멈춤' : '지난 응답 실패'];
   if (turn.duration_ms !== null) parts.push(`${(turn.duration_ms / 1000).toFixed(1)}초`);
   if (turn.cost_usd !== null) parts.push(`$${turn.cost_usd.toFixed(3)}`);
   return parts.join(' · ');
 }
 
 // 대화창 머리의 엔진 로고에 마우스를 올리면 보이는 이름.
-const ENGINE_NAME: Record<string, string> = { claude: 'Claude Code 로 돌아요', codex: 'Codex 로 돌아요' };
+const ENGINE_NAME: Record<string, string> = { claude: 'Claude Code로 실행해요', codex: 'Codex로 실행해요' };
 
 export function ChatPanel({
   member,
@@ -611,7 +611,7 @@ export function ChatPanel({
             onClick={() => setSettingsOpen(true)}
           />
           <IconButton
-            label="갈래 치기"
+            label="세션 복제"
             tooltip="지금까지의 대화를 그대로 복사한 세션을 하나 더 만들어요(같은 주제 3개까지). 이 세션이 바쁠 때 다른 일을 맡기기 좋아요"
             variant="ghost"
             icon={<Icon name="branch" />}

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# 고담비를 띄운다 (macOS / Linux). 데몬이 안 떠 있으면 띄우고, 화면을 연다.
+# 고담비를 실행한다 (macOS / Linux). 고담비 서버가 실행 중이 아니면 시작하고, 화면을 연다.
 #
-#   ./run.sh                 떠 있는 데몬은 그대로 두고, 없으면 띄운 뒤 화면을 연다
+#   ./run.sh                 실행 중인 서버는 그대로 두고, 없으면 시작한 뒤 화면을 연다
 #   ./run.sh --build         먼저 빌드한다 (처음이거나 코드를 바꿨을 때. 처음에는 10분쯤 걸린다)
-#   ./run.sh --restart       데몬을 내리고 다시 띄운다
-#                            (주의: 데몬 아래에서 돌던 구성원 claude 세션도 같이 끊긴다)
+#   ./run.sh --restart       서버를 종료하고 다시 시작한다
+#                            (주의: 실행 중이던 claude 세션도 같이 끊긴다)
 #   ./run.sh --no-open       화면(브라우저/창)은 열지 않는다
-#   ./run.sh -- <인자...>    "--" 뒤는 데몬에 그대로 넘긴다 (예: -- --port 47611 --data-dir /tmp/nh)
+#   ./run.sh -- <인자...>    "--" 뒤는 고담비 서버에 그대로 넘긴다 (예: -- --port 47611 --data-dir /tmp/nh)
 #
-# 저장소에서 빌드했으면 target/release 나 target/debug 중 더 최근 것을, 릴리스 묶음을 풀었으면
-# 이 스크립트 옆의 실행 파일을 쓴다. 데몬 로그는 logs/godambi-daemon.log 에 쌓인다.
+# 저장소에서 빌드했으면 target/release 나 target/debug 중 더 최근 것을, 릴리스 설치 파일을 풀었으면
+# 이 스크립트 옆의 실행 파일을 쓴다. 서버 로그는 logs/godambi-daemon.log 에 쌓인다.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
     --no-open) OPEN=0 ;;
     --) shift; DAEMON_ARGS=("$@"); break ;;
     -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "모르는 인자예요: $1 (./run.sh --help)" >&2; exit 2 ;;
+    *) echo "알 수 없는 인자예요: $1 (./run.sh --help)" >&2; exit 2 ;;
   esac
   shift
 done
@@ -41,18 +41,18 @@ MIN_CLAUDE=2.1.280
 if command -v claude >/dev/null 2>&1; then
   claude_ver="$(claude --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
   if [ -n "$claude_ver" ] && ! version_ge "$claude_ver" "$MIN_CLAUDE"; then
-    warn "Claude Code $claude_ver 가 깔려 있어요. $MIN_CLAUDE 이상이어야 기본 모델 목록이 동작해요 (claude update)."
+    warn "설치된 Claude Code는 $claude_ver 버전이에요. $MIN_CLAUDE 이상이어야 기본 모델 목록이 동작해요 (claude update)."
   fi
 else
-  warn "claude 명령을 PATH 에서 못 찾았어요. Claude Code 를 설치하거나 config.toml 에 claude_path 를 적어 주세요."
+  warn "claude 명령을 PATH에서 찾지 못했어요. Claude Code를 설치하거나 config.toml에 claude_path를 적어 주세요."
 fi
 
 # --- 빌드 --------------------------------------------------------------------
 if [ "$BUILD" = 1 ]; then
-  [ -f "$ROOT/Cargo.toml" ] || die "--build 는 저장소에서만 돼요."
+  [ -f "$ROOT/Cargo.toml" ] || die "--build는 저장소에서만 쓸 수 있어요."
   [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
-  command -v cargo >/dev/null 2>&1 || die "Rust 가 없어요. https://rustup.rs 로 설치해 주세요 (1.85 이상)."
-  command -v npm >/dev/null 2>&1 || die "Node.js(npm) 가 없어요. Node 20 이상을 설치해 주세요."
+  command -v cargo >/dev/null 2>&1 || die "Rust가 없어요. https://rustup.rs 로 설치해 주세요 (1.85 이상)."
+  command -v npm >/dev/null 2>&1 || die "Node.js(npm)가 없어요. Node 20 이상을 설치해 주세요."
   (cd "$ROOT" && cargo build --release -p nh-daemon -p nh-cli)
   (cd "$ROOT/web/world" && npm install && npm run build)
 fi
@@ -70,9 +70,9 @@ else
   done
 fi
 [ -n "$BIN_DIR" ] || die "빌드한 실행 파일이 없어요. ./run.sh --build 로 먼저 빌드하세요."
-[ -x "$BIN_DIR/dambi" ] || warn "$BIN_DIR/dambi 가 없어요. 구성원끼리 일 넘기기(dambi assign)가 안 돼요 (cargo build -p nh-cli)."
+[ -x "$BIN_DIR/dambi" ] || warn "$BIN_DIR/dambi 파일이 없어요. 세션끼리 일 넘기기(dambi assign)가 안 돼요 (cargo build -p nh-cli)."
 if [ ! -f "$ROOT/web/world/dist/index.html" ]; then
-  warn "web/world/dist 가 없어요. 화면이 안 떠요 (cd web/world && npm install && npm run build)."
+  warn "web/world/dist 폴더가 없어요. 화면이 열리지 않아요 (cd web/world && npm install && npm run build)."
 fi
 
 # --- 포트 (화면 주소용) ---------------------------------------------------------
@@ -108,15 +108,15 @@ URL="http://127.0.0.1:$port/"
 running() { curl -fsS -o /dev/null --max-time 2 "$URL" 2>/dev/null; }
 
 if [ "$RESTART" = 1 ] && running; then
-  warn "데몬을 내려요. 돌던 구성원 세션도 끊겨요."
+  warn "고담비를 종료해요. 실행 중인 세션도 끊겨요."
   pids="$(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)"
   if [ -n "$pids" ]; then kill $pids || true; else pkill -x godambi-daemon || true; fi
   for _ in $(seq 1 30); do running || break; sleep 0.2; done
-  running && die "데몬이 안 내려가요. launchd/systemd 가 다시 띄우고 있는지 확인하세요."
+  running && die "고담비가 종료되지 않아요. launchd/systemd가 다시 시작하고 있는지 확인하세요."
 fi
 
 if running; then
-  say "데몬이 이미 떠 있어요."
+  say "고담비가 이미 실행 중이에요."
 else
   mkdir -p "$ROOT/logs"
   LOG="$ROOT/logs/godambi-daemon.log"
@@ -127,13 +127,13 @@ else
   for _ in $(seq 1 50); do
     if ! kill -0 "$pid" 2>/dev/null; then
       tail -n 20 "$LOG" >&2
-      die "데몬이 바로 꺼졌어요. 위 로그를 보세요 ($LOG)."
+      die "고담비가 시작하자마자 종료됐어요. 위 로그를 확인하세요 ($LOG)."
     fi
     if running; then up=1; break; fi
     sleep 0.2
   done
-  [ "$up" = 1 ] || warn "10초 안에 $URL 이 응답하지 않았어요. 로그: $LOG"
-  say "데몬을 띄웠어요 (pid $pid, 로그 $LOG)."
+  [ "$up" = 1 ] || warn "10초 안에 $URL 주소가 응답하지 않았어요. 로그: $LOG"
+  say "고담비를 시작했어요 (pid $pid, 로그 $LOG)."
 fi
 
 # --- 화면 ---------------------------------------------------------------------

@@ -10,7 +10,7 @@
 
 #[cfg(not(unix))]
 fn main() {
-    eprintln!("godambi 실행기는 macOS 앱 묶음용이에요. Windows 에서는 run.ps1 을 쓰세요.");
+    eprintln!("godambi 실행 프로그램은 macOS 앱 전용이에요. Windows에서는 run.ps1을 쓰세요.");
 }
 
 #[cfg(unix)]
@@ -45,7 +45,7 @@ mod unix {
     pub fn run() -> Result<(), String> {
         let exe = std::env::current_exe().map_err(|e| format!("실행 파일 위치를 알 수 없어요: {e}"))?;
         let bin = exe.parent().ok_or("실행 파일 폴더를 알 수 없어요")?;
-        let home = std::env::var_os("HOME").map(PathBuf::from).ok_or("HOME 을 알 수 없어요")?;
+        let home = std::env::var_os("HOME").map(PathBuf::from).ok_or("HOME을 알 수 없어요")?;
         let port = port(&data_dir(&home));
         let url = format!("http://127.0.0.1:{port}/");
 
@@ -122,15 +122,15 @@ mod unix {
         match busy_members(port) {
             Some(0) => {}
             Some(n) => {
-                eprintln!("데몬이 옛 판이지만 일하는 세션이 {n}개 있어 그대로 둬요.");
+                eprintln!("고담비 서버가 이전 버전이지만 일하는 세션이 {n}개 있어 그대로 둬요.");
                 return;
             }
             None => {
-                eprintln!("데몬이 옛 판이지만 쉬는지 알 수 없어 그대로 둬요.");
+                eprintln!("고담비 서버가 이전 버전이지만 대기 중인지 알 수 없어 그대로 둬요.");
                 return;
             }
         }
-        eprintln!("옛 판 데몬({pid})을 내리고 새 판으로 띄워요.");
+        eprintln!("이전 버전 고담비 서버({pid})를 종료하고 새 버전으로 시작해요.");
         let pid = pid.to_string();
         let _ = Command::new("/bin/kill").args(["-TERM", &pid]).status();
         if !wait_stopped(port, Duration::from_secs(8)) {
@@ -231,7 +231,7 @@ mod unix {
     fn start_daemon(bin: &Path, home: &Path, port: u16) -> Result<(), String> {
         let daemon = bin.join("godambi-daemon");
         if !daemon.is_file() {
-            return Err(format!("데몬 실행 파일이 없어요: {}", daemon.display()));
+            return Err(format!("고담비 서버 실행 파일이 없어요: {}", daemon.display()));
         }
         let logs = home.join("Library").join("Logs").join("Godambi");
         std::fs::create_dir_all(&logs).map_err(|e| format!("로그 폴더를 만들지 못했어요: {e}"))?;
@@ -258,7 +258,7 @@ mod unix {
             // 이 프로그램과 다른 프로세스 그룹: 실행기가 끝나도, Dock 에서 끝내도 데몬은 남는다.
             .process_group(0)
             .spawn()
-            .map_err(|e| format!("데몬을 띄우지 못했어요: {e}"))?;
+            .map_err(|e| format!("고담비 서버를 시작하지 못했어요: {e}"))?;
 
         let started = Instant::now();
         while started.elapsed() < START_TIMEOUT {
@@ -266,11 +266,11 @@ mod unix {
                 return Ok(());
             }
             if let Ok(Some(status)) = child.try_wait() {
-                return Err(format!("데몬이 바로 꺼졌어요({status}). 로그: {}", log_path.display()));
+                return Err(format!("고담비 서버가 바로 종료됐어요({status}). 로그: {}", log_path.display()));
             }
             sleep(Duration::from_millis(200));
         }
-        Err(format!("데몬이 {}초 안에 응답하지 않았어요. 로그: {}", START_TIMEOUT.as_secs(), log_path.display()))
+        Err(format!("고담비 서버가 {}초 안에 응답하지 않았어요. 로그: {}", START_TIMEOUT.as_secs(), log_path.display()))
     }
 
     /// 데몬에 넘길 PATH: 로그인 셸의 PATH, 그 뒤에 흔한 설치 위치와 지금의 PATH.

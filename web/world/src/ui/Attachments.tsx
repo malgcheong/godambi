@@ -175,7 +175,7 @@ function numberChip(chip: HTMLElement, label: string): void {
   const b = chip.querySelector('b');
   if (b && b.textContent !== label) b.textContent = label;
   const x = chip.querySelector('.tok-x');
-  if (x && x.getAttribute('aria-label') !== `${label} 빼기`) x.setAttribute('aria-label', `${label} 빼기`);
+  if (x && x.getAttribute('aria-label') !== `${label} 삭제`) x.setAttribute('aria-label', `${label} 삭제`);
 }
 
 // 칸 안을 글로 읽는다. 표는 놓인 차례대로 번호를 다시 매긴다(빼거나 옮기면 번호가 당겨진다).
@@ -297,7 +297,7 @@ function PolaroidTray({
           type="button"
           className="polaroid-x"
           tabIndex={-1}
-          aria-label={`${label} 빼기`}
+          aria-label={`${label} 삭제`}
           onClick={(event) => {
             event.stopPropagation();
             onRemove(label);

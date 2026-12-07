@@ -395,7 +395,7 @@ export class Decorator {
         break;
       case 'export':
         downloadRoom(this.custom());
-        this.notice = { text: '지금 꾸민 배치를 파일로 내려받았어요(저장하지 않은 것도 들어가요)', bad: false };
+        this.notice = { text: '지금 꾸민 배치를 파일로 다운로드했어요(저장하지 않은 것도 들어가요)', bad: false };
         break;
       case 'import':
         this.import(cmd.text);

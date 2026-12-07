@@ -38,8 +38,8 @@ export function EngineLogo({ id, small = false }: { id: string; small?: boolean 
 }
 
 function stateOf(engine: EngineInfo): { tone: Tone; label: string } {
-  if (!engine.path) return { tone: 'off', label: '깔려 있지 않아요' };
-  if (!engine.supported) return { tone: 'off', label: '깔려 있음' };
+  if (!engine.path) return { tone: 'off', label: '설치되어 있지 않아요' };
+  if (!engine.supported) return { tone: 'off', label: '설치됨' };
   if (engine.logged_in === true) return { tone: 'ok', label: engine.login_method ? `연결됨 · ${engine.login_method}` : '연결됨' };
   if (engine.logged_in === false) return { tone: 'warn', label: '로그인이 필요해요' };
   return { tone: 'warn', label: '로그인했는지 알 수 없어요' };
@@ -80,15 +80,15 @@ export function JobPanel({ job }: { job: EngineJob }) {
     bridge.send({ type: 'engine_login_code', engine: job.engine, code: text });
     setCode('');
   };
-  const title = job.action === 'install' ? '깔기' : '로그인';
-  const status = running ? `${title} 하는 중` : job.state === 'done' ? `${title} 끝` : job.state === 'cancelled' ? '그만뒀어요' : `${title} 실패`;
+  const title = job.action === 'install' ? '설치' : '로그인';
+  const status = running ? `${title}하는 중` : job.state === 'done' ? `${title} 완료` : job.state === 'cancelled' ? '취소했어요' : `${title} 실패`;
   return (
     <div className={`engine-job ${job.state}`}>
       <div className="engine-job-head">
         <strong>{status}</strong>
         <span className="grow" />
         {running && (
-          <Button label="그만" variant="ghost" size="sm" onClick={() => bridge.send({ type: 'engine_action', engine: job.engine, action: 'cancel' })} />
+          <Button label="취소" variant="ghost" size="sm" onClick={() => bridge.send({ type: 'engine_action', engine: job.engine, action: 'cancel' })} />
         )}
       </div>
       {job.message && <div className="dim engine-job-msg">{job.message}</div>}
@@ -148,7 +148,7 @@ function EngineCard({ engine, job }: { engine: EngineInfo; job: EngineJob | unde
         <h3>{engine.name}</h3>
         <span className="dim">{engine.vendor}</span>
         <span className="grow" />
-        {!engine.supported && <span className="engine-soon">구성원으로는 아직 못 써요</span>}
+        {!engine.supported && <span className="engine-soon">세션에는 아직 쓸 수 없어요</span>}
       </div>
       <div className={`engine-state ${tone}`}>
         <i aria-hidden="true" />
@@ -163,7 +163,7 @@ function EngineCard({ engine, job }: { engine: EngineInfo; job: EngineJob | unde
       {engine.supported && engine.outdated && !running && (
         // 옛 버전은 새 모델을 몰라 모델 목록이 옛것으로 나오고, 새 설정 값을 못 읽어 멈추기도 한다.
         <div className="engine-step">
-          <span>옛 버전이에요. 새 모델이 안 보이거나 설정을 못 읽어 멈출 수 있어요.</span>
+          <span>이전 버전이에요. 새 모델이 안 보이거나 설정을 못 읽어 멈출 수 있어요.</span>
           <div className="engine-actions">
             <Button label="업데이트" variant="primary" size="sm" onClick={() => act('install')} />
             <span className="dim">{engine.path}</span>
@@ -187,7 +187,7 @@ function EngineCard({ engine, job }: { engine: EngineInfo; job: EngineJob | unde
       )}
       {!engine.supported && !engine.path && (
         <div className="engine-step">
-          <span>데몬이 도는 컴퓨터의 터미널에서 깔 수 있어요.</span>
+          <span>고담비가 실행 중인 컴퓨터의 터미널에서 설치할 수 있어요.</span>
           <Command text={engine.install} />
         </div>
       )}
@@ -254,12 +254,12 @@ function SessionSettings() {
   const engineName = sessionEngine === 'codex' ? 'Codex' : 'Claude Code';
   const notReady = engine !== undefined && (!engine.path || engine.logged_in === false);
   const hint = notReady
-    ? `${engineName} 가 ${engine?.path ? '로그인돼 있지 않아요' : '깔려 있지 않아요'}. 위 「AI 연결」 에서 먼저 연결해 주세요.`
+    ? `${engineName}가 ${engine?.path ? '로그인돼 있지 않아요' : '설치되어 있지 않아요'}. 위 「AI 연결」에서 먼저 연결해 주세요.`
     : sessionEngine === 'codex' && !codexList
-      ? 'ChatGPT 계정으로 쓸 수 있는 모델을 Codex 에 묻는 중이에요.'
+      ? 'ChatGPT 계정으로 쓸 수 있는 모델을 Codex에 묻는 중이에요.'
       : sessionEngine === 'codex' && codexList?.problem
         ? `모델 목록을 받지 못했어요: ${codexList.problem}`
-        : '일하는 세션에서 갈라져 나오는 세션은 원래 세션의 제공업체·모델을 따라요.';
+        : '일하는 세션에서 복제한 세션은 원래 세션의 제공업체·모델을 따라요.';
   return (
     <div className="session-set">
       {sessionEngine && (
@@ -303,8 +303,8 @@ function SessionSettings() {
       />
       <span className="dim">
         {settings.session_approval === 'auto'
-          ? '새 세션이 셸 명령·파일 고치기를 확인 없이 바로 해요. 무엇을 했는지는 대화의 툴 카드에 남아요.'
-          : '새 세션이 셸 명령·파일 고치기 전에 화면에 승인 창을 띄우고 답을 기다려요. 읽기만 하는 명령은 묻지 않아요.'}
+          ? '새 세션이 셸 명령·파일 수정을 확인 없이 바로 해요. 무엇을 했는지는 대화의 도구 카드에 남아요.'
+          : '새 세션이 셸 명령·파일 수정 전에 화면에 승인 창을 열고 답을 기다려요. 읽기만 하는 명령은 묻지 않아요.'}
       </span>
     </div>
   );
@@ -319,17 +319,17 @@ export function openDiskAccessSettings(): void {
 // 권한은 앱이 스스로 켤 수 없다. 데몬이 허용 창을 띄우거나 시스템 설정의 그 칸을 열고, 스위치는 사람이 켠다.
 // 켜고 이 창으로 돌아오면 다시 확인한다.
 const PERM_ROWS: Array<{ id: MacPermission; title: string; why: string }> = [
-  { id: 'folders', title: '문서·데스크탑·다운로드 폴더', why: '이 폴더들의 파일을 읽고 고칠 때 필요해요.' },
+  { id: 'folders', title: '문서·데스크탑·다운로드 폴더', why: '이 폴더들의 파일을 읽고 수정할 때 필요해요.' },
   { id: 'full_disk', title: '전체 디스크 접근', why: '사진·메일처럼 더 깊이 지켜지는 곳까지 읽어요. 켜면 위 폴더도 같이 풀려요.' },
   { id: 'screen', title: '화면 기록', why: '스크린샷을 찍고 화면을 녹화할 때 필요해요.' },
   { id: 'accessibility', title: '손쉬운 사용', why: '마우스와 키보드를 대신 움직일 때 필요해요.' },
-  { id: 'automation', title: '다른 앱 조작', why: '크롬 같은 다른 앱을 부릴 때 macOS 가 앱마다 처음 한 번 물어요. 미리 켤 수는 없어요.' },
+  { id: 'automation', title: '다른 앱 조작', why: '크롬 같은 다른 앱을 조작할 때 macOS가 앱마다 처음 한 번 물어요. 미리 켤 수는 없어요.' },
 ];
 
 function permButton(id: MacPermission, value: boolean | null | undefined): string | null {
   if (id === 'automation') return '목록 보기';
   if (value === true) return null;
-  if (id === 'folders') return value === false ? null : '허용 창 띄우기';
+  if (id === 'folders') return value === false ? null : '허용 창 열기';
   return '시스템 설정 열기';
 }
 
@@ -349,7 +349,7 @@ function MacPermissionSettings({ perms }: { perms: MacPermissions }) {
   const away = !isLoopback(window.location.origin);
   return (
     <div className="perm-set">
-      {away && <span className="dim">허용 창과 시스템 설정은 고담비가 도는 컴퓨터 화면에 떠요. 그 컴퓨터 앞에서 눌러 주세요.</span>}
+      {away && <span className="dim">허용 창과 시스템 설정은 고담비가 실행 중인 컴퓨터 화면에 나타나요. 그 컴퓨터 앞에서 눌러 주세요.</span>}
       <ul className="perm-list">
         {PERM_ROWS.map((row) => {
           const value = row.id === 'automation' ? undefined : perms[row.id];
@@ -365,7 +365,7 @@ function MacPermissionSettings({ perms }: { perms: MacPermissions }) {
               <span className="perm-now">{state === 'on' ? '켜짐' : state === 'off' ? '꺼짐' : state === 'unknown' ? '아직 안 물어봄' : '쓸 때 물어봄'}</span>
               {label && (
                 <Button
-                  label={asking === row.id ? '답을 기다려요' : label}
+                  label={asking === row.id ? '답변 대기 중' : label}
                   size="sm"
                   variant="secondary"
                   isDisabled={!connected || asking === row.id}
@@ -380,11 +380,11 @@ function MacPermissionSettings({ perms }: { perms: MacPermissions }) {
         })}
       </ul>
       {perms.in_app ? (
-        <span className="dim">시스템 설정이 열리면 목록에서 「고담비」 를 켜 주세요. 켜고 이 창으로 돌아오면 다시 확인해요.</span>
+        <span className="dim">시스템 설정이 열리면 목록에서 「고담비」를 켜 주세요. 켜고 이 창으로 돌아오면 다시 확인해요.</span>
       ) : (
         <>
           <span className="dim">
-            시스템 설정이 열리면 목록에서 아래 파일을 켜 주세요. 목록에 없으면 ＋ 를 눌러 더해요(파일 고르기 창에서 ⌘⇧G 로 경로를 붙여 넣어요). 켜고 이 창으로 돌아오면 다시
+            시스템 설정이 열리면 목록에서 아래 파일을 켜 주세요. 목록에 없으면 ＋를 눌러 추가해요(파일 선택 창에서 ⌘⇧G로 경로를 붙여 넣어요). 켜고 이 창으로 돌아오면 다시
             확인해요.
           </span>
           {settings?.daemon_exe && <Command text={settings.daemon_exe} />}
@@ -406,21 +406,21 @@ function updateLine(update: UpdateInfo): string {
     case 'off':
       return update.message ?? '';
     case 'checking':
-      return '새 판이 있는지 확인하는 중이에요.';
+      return '새 버전이 있는지 확인하는 중이에요.';
     case 'available':
-      return `새 판(${tag})이 나왔어요.`;
+      return `새 버전(${tag})이 나왔어요.`;
     case 'downloading':
-      return `새 판(${tag})을 받는 중이에요.`;
+      return `새 버전(${tag})을 받는 중이에요.`;
     case 'ready':
-      return update.auto ? `새 판(${tag})을 받아 두었어요. 모두 쉬면 알아서 올려요.` : `새 판(${tag})을 받아 두었어요.`;
+      return update.auto ? `새 버전(${tag})을 받아 두었어요. 모두 쉬면 자동으로 업데이트해요.` : `새 버전(${tag})을 받아 두었어요.`;
     case 'waiting':
-      return `일하는 세션 ${update.busy ?? 0}개가 끝나면 새 판(${tag})으로 올려요.`;
+      return `일하는 세션 ${update.busy ?? 0}개가 끝나면 새 버전(${tag})으로 업데이트해요.`;
     case 'applying':
-      return '새 판으로 바꿔 끼우는 중이에요. 곧 다시 켜져요.';
+      return '업데이트를 설치하는 중이에요. 곧 다시 켜져요.';
     case 'failed':
-      return `새 판(${tag})으로 올리지 못했어요.`;
+      return `새 버전(${tag})으로 업데이트하지 못했어요.`;
     default:
-      return update.checked_ms ? '최신 판이에요.' : '아직 새 판을 확인하지 않았어요.';
+      return update.checked_ms ? '최신 버전이에요.' : '아직 새 버전을 확인하지 않았어요.';
   }
 }
 
@@ -443,20 +443,20 @@ function UpdateSettings() {
       {state !== 'off' && (
         <>
           <div className="update-acts">
-            {canApply && <Button label={state === 'failed' ? '다시 올리기' : '지금 올리기'} size="sm" isDisabled={!connected} onClick={() => sendUpdate('apply')} />}
-            {state === 'waiting' && <Button label="그만두기" size="sm" variant="secondary" isDisabled={!connected} onClick={() => sendUpdate('cancel')} />}
+            {canApply && <Button label={state === 'failed' ? '다시 업데이트' : '지금 업데이트'} size="sm" isDisabled={!connected} onClick={() => sendUpdate('apply')} />}
+            {state === 'waiting' && <Button label="취소" size="sm" variant="secondary" isDisabled={!connected} onClick={() => sendUpdate('cancel')} />}
             {canCheck && <Button label="지금 확인" size="sm" variant="secondary" isDisabled={!connected} onClick={() => sendUpdate('check')} />}
           </div>
           <Switch
             size="sm"
-            label="모두 쉴 때 알아서 올리기"
+            label="모두 쉴 때 자동으로 업데이트"
             value={update.auto}
             isDisabled={!connected}
             onChange={(value) => bridge.send({ type: 'set_auto_update', on: value })}
           />
           <span className="dim">
-            일하는 세션이 없고 10분 동안 아무것도 시키지 않았을 때만 바꿔 끼워요. 고담비가 잠깐 꺼졌다 켜지고, 세션과 대화는 그대로 남아요.
-            끄면 새 판이 나왔을 때 알려만 줘요.
+            일하는 세션이 없고 10분 동안 아무것도 시키지 않았을 때만 업데이트해요. 고담비가 잠깐 꺼졌다 켜지고, 세션과 대화는 그대로 남아요.
+            끄면 새 버전이 나왔을 때 알려만 줘요.
           </span>
         </>
       )}
@@ -484,10 +484,10 @@ export function UpdateBanner() {
       {label}
     </button>
   );
-  if (update.state === 'waiting') return <div className="banner update">{updateLine(update)}{act('그만두기', 'cancel')}</div>;
+  if (update.state === 'waiting') return <div className="banner update">{updateLine(update)}{act('취소', 'cancel')}</div>;
   if (update.state === 'applying') return <div className="banner update">{updateLine(update)}</div>;
-  if (!update.auto && update.state === 'available') return <div className="banner update">새 판({tag})이 나왔어요.{act('올리기', 'apply')}</div>;
-  if (!update.auto && update.state === 'ready') return <div className="banner update">새 판({tag})을 받아 두었어요.{act('지금 올리기', 'apply')}</div>;
+  if (!update.auto && update.state === 'available') return <div className="banner update">새 버전({tag})이 나왔어요.{act('업데이트', 'apply')}</div>;
+  if (!update.auto && update.state === 'ready') return <div className="banner update">새 버전({tag})을 받아 두었어요.{act('지금 업데이트', 'apply')}</div>;
   if (update.updated_from && update.current && seen !== update.current) {
     const close = (): void => {
       try {
@@ -499,7 +499,7 @@ export function UpdateBanner() {
     };
     return (
       <div className="banner update">
-        고담비를 {update.current} 판으로 올렸어요.
+        고담비를 {update.current} 버전으로 업데이트했어요.
         <button type="button" className="banner-act" onClick={close}>
           확인
         </button>
@@ -527,7 +527,7 @@ function StageSettings({ onChange }: { onChange?: (on: boolean) => void }) {
         }}
       />
       <Button label="미리 보기" size="sm" variant="secondary" onClick={previewStage} />
-      {reduced && <span className="dim">이 기기의 「동작 줄이기」 가 켜져 있어 연출을 띄우지 않아요.</span>}
+      {reduced && <span className="dim">이 기기의 「동작 줄이기」가 켜져 있어 연출을 보여 주지 않아요.</span>}
     </div>
   );
 }
@@ -588,9 +588,9 @@ export function SettingsView() {
   const updateNow = !update
     ? ''
     : update.state === 'available' || update.state === 'ready' || update.state === 'waiting'
-      ? `새 판 ${update.latest ?? ''}`.trim()
+      ? `새 버전 ${update.latest ?? ''}`.trim()
       : update.state === 'failed'
-        ? '올리지 못함'
+        ? '업데이트 실패'
         : (update.current ?? '');
   // [id, 이름, 지금 값]. 값을 아직 모르면 빈 글이다.
   const sections: Array<[string, string, string]> = [
@@ -625,7 +625,7 @@ export function SettingsView() {
         <div className="set-scroll" key={cur}>
           <div className="set-col">
           {cur === 'room' && (
-          <Section id="room" title="방" note="체육관 화면에 어느 방을 띄울지 골라요. 이 기기에만 저장돼요.">
+          <Section id="room" title="방" note="체육관 화면에 어느 방을 표시할지 선택해요. 이 기기에만 저장돼요.">
             <RoomSettings />
           </Section>
           )}
@@ -633,7 +633,7 @@ export function SettingsView() {
           <Section
             id="ai"
             title="AI 연결"
-            note="구성원을 돌릴 AI 도구를 데몬이 도는 컴퓨터에 깔고 로그인해요. 터미널은 필요 없어요."
+            note="세션을 실행할 AI 도구를 고담비가 실행 중인 컴퓨터에 설치하고 로그인해요. 터미널은 필요 없어요."
             action={
               <IconButton
                 label={checking ? '확인하는 중' : '다시 확인'}
@@ -661,7 +661,7 @@ export function SettingsView() {
           <Section
             id="session"
             title="새 세션"
-            note="「시키기」 로 새로 생기는 세션이 쓸 모델과, 일하기 전에 물어볼지 정해요. 이미 있는 구성원은 구성원 고치기에서 각자 정해요."
+            note="「시키기」로 새로 생기는 세션이 쓸 모델과, 일하기 전에 물어볼지 정해요. 이미 있는 세션은 세션 설정에서 각자 정해요."
           >
             <SessionSettings />
           </Section>
@@ -672,12 +672,12 @@ export function SettingsView() {
             </Section>
           )}
           {cur === 'avatar' && (
-            <Section id="avatar" title="캐릭터" note="방에 보이는 구성원의 모습을 골라요.">
+            <Section id="avatar" title="캐릭터" note="방에 보이는 세션의 모습을 선택해요.">
               <AvatarSettings />
             </Section>
           )}
           {cur === 'stage' && (
-          <Section id="stage" title="시키기 연출" note={`시킬 때 배달꾼이 방에 들어와 맞는 세션을 골라 일을 건네줘요. 세션을 직접 고르면 오지 않아요. 이 기기에만 저장돼요.`}>
+          <Section id="stage" title="시키기 연출" note={`시킬 때 자동 배정 캐릭터가 방에 들어와 맞는 세션을 찾아 일을 건네줘요. 세션을 직접 선택하면 오지 않아요. 이 기기에만 저장돼요.`}>
             <StageSettings onChange={setStageOn} />
           </Section>
           )}
@@ -691,7 +691,7 @@ export function SettingsView() {
           </Section>
           )}
           {cur === 'update' && (
-            <Section id="update" title="업데이트" note="새 판이 나오면 이 컴퓨터의 고담비를 스스로 올려요.">
+            <Section id="update" title="업데이트" note="새 버전이 나오면 이 컴퓨터의 고담비를 자동으로 업데이트해요.">
               <UpdateSettings />
             </Section>
           )}

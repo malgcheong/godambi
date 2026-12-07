@@ -98,10 +98,10 @@ pub fn remove_member(shared: &Arc<Shared>, member_id: &str) -> Result<()> {
     {
         let mut members = lock(&shared.members);
         let Some(position) = members.iter().position(|m| m.id == member_id) else {
-            bail!("구성원 `{member_id}` 를 찾을 수 없어요");
+            bail!("`{member_id}` 세션을 찾을 수 없어요");
         };
         if members.len() == 1 {
-            bail!("마지막 한 명은 없앨 수 없어요");
+            bail!("마지막 세션은 삭제할 수 없어요");
         }
         members.remove(position);
     }
@@ -123,7 +123,7 @@ pub fn restore_member(shared: &Arc<Shared>, cfg: MemberConfig, position: usize) 
     {
         let mut members = lock(&shared.members);
         if members.iter().any(|m| m.id == cfg.id) {
-            bail!("세션 `{}` 가 이미 있어요", cfg.id);
+            bail!("`{}` 세션이 이미 있어요", cfg.id);
         }
         let state = shared.store.load_member_state(&cfg.id).unwrap_or_default();
         let at = position.min(members.len());
@@ -166,11 +166,11 @@ pub async fn assign(
     if text.is_empty() {
         bail!("넘길 일의 내용이 비어 있어요");
     }
-    let Some(target) = shared.route(&to) else { bail!("구성원 `{to}` 를 찾을 수 없어요. `dambi team` 으로 id 를 확인하세요") };
+    let Some(target) = shared.route(&to) else { bail!("`{to}` 세션을 찾을 수 없어요. `dambi team`으로 id를 확인하세요") };
     let from_name = match &from {
         None => "사용자".to_owned(),
         Some(id) if *id == to => bail!("자기 자신에게는 넘길 수 없어요"),
-        Some(id) => shared.member_name(id).with_context(|| format!("넘기는 사람 `{id}` 를 찾을 수 없어요"))?,
+        Some(id) => shared.member_name(id).with_context(|| format!("넘기는 쪽 `{id}` 세션을 찾을 수 없어요"))?,
     };
     if shared.store.open_task_count()? >= MAX_OPEN_TASKS {
         bail!("끝나지 않은 넘긴 일이 {MAX_OPEN_TASKS}개예요. 더 넘기지 말고 지금 있는 일의 결과를 기다리세요");
@@ -198,9 +198,9 @@ pub async fn assign(
                 worktree = Some(path);
             }
             Err(e) => {
-                shared.store.finish_task(task_id, "failed", &format!("worktree 를 만들지 못했어요: {e:#}"))?;
+                shared.store.finish_task(task_id, "failed", &format!("worktree를 만들지 못했어요: {e:#}"))?;
                 shared.task_changed(task_id);
-                return Err(e.context("worktree 를 만들지 못해서 일을 넘기지 않았어요"));
+                return Err(e.context("worktree를 만들지 못해서 일을 넘기지 않았어요"));
             }
         }
     }
@@ -236,8 +236,8 @@ async fn make_worktree(repo: &std::path::Path, base: &std::path::Path, task_id: 
     command.creation_flags(0x0800_0000);
     let output = tokio::time::timeout(Duration::from_secs(120), command.output())
         .await
-        .context("git worktree add 가 2분 안에 끝나지 않았어요")?
-        .context("git 을 실행하지 못했어요")?;
+        .context("git worktree add가 2분 안에 끝나지 않았어요")?
+        .context("git을 실행하지 못했어요")?;
     if !output.status.success() {
         bail!("git worktree add 실패: {}", String::from_utf8_lossy(&output.stderr).trim());
     }

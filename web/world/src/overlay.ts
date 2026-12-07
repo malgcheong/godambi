@@ -119,7 +119,7 @@ export class Overlay {
       if (text === entry.grow.textContent) continue;
       entry.grow.textContent = text;
       entry.grow.hidden = text === '';
-      entry.grow.title = g ? `일하는 서랍에 쌓인 기억 ${g.memories}개${g.manuals ? ` · 맡은 매뉴얼 ${g.manuals}편` : ''}` : '';
+      entry.grow.title = g ? `일하는 주제에 쌓인 기억 ${g.memories}개${g.manuals ? ` · 맡은 매뉴얼 ${g.manuals}편` : ''}` : '';
       entry.measure = true;
     }
   }

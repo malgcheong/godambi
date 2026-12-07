@@ -100,7 +100,7 @@ export function ledgerHtml(project: LedgerProject, at: Date = new Date()): strin
         .join('')}</ol></section>`,
     )
     .join('');
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(project.name)} 대장</title><style>
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(project.name)} 목차</title><style>
 body{margin:0;background:#fffaf1;color:#2b2530;font:14px/1.55 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif}
 main{max-width:860px;margin:0 auto;padding:28px 16px 56px}
 h1{margin:0;font-size:26px}h1 small{font-size:14px;color:#675c63;margin-left:8px}
@@ -111,7 +111,7 @@ ol{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:3em 
 .ix{color:#675c63;font-size:12px;padding-top:2px}p{margin:0}.t{display:flex;gap:10px;justify-content:space-between;align-items:baseline}.w{flex:none;color:#675c63;font-size:12px}
 .s{color:#675c63;font-size:13px}
 .f{font:11px Consolas,monospace;color:#8a7f85;overflow-wrap:anywhere}
-</style></head><body><main><h1>${esc(project.name)}<small>대장</small></h1><p class="facts">리포트 ${project.count}개 · 주제 ${project.topics.length}개 · ${day.slice(0, 10)} 기준</p>${topics}</main></body></html>`;
+</style></head><body><main><h1>${esc(project.name)}<small>목차</small></h1><p class="facts">보고서 ${project.count}개 · 주제 ${project.topics.length}개 · ${day.slice(0, 10)} 기준</p>${topics}</main></body></html>`;
 }
 
 function download(name: string, html: string): void {
@@ -199,7 +199,7 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownKey]);
 
-  if (!current) return <div className="lane-empty fx-wide">아직 리포트가 없어요.</div>;
+  if (!current) return <div className="lane-empty fx-wide">아직 보고서가 없어요.</div>;
 
   const last = current.topics[0]?.rows[0]?.stamp ?? '';
   const toggleShut = (name: string): void => {
@@ -236,16 +236,16 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
         <div className="lg-head">
           <h3>
             {current.name}
-            <small>대장</small>
+            <small>목차</small>
           </h3>
           <span className="lg-facts">
-            리포트 <b>{current.count}</b>개 · 주제 <b>{current.topics.length}</b>개{last ? ` · 마지막 ${last.slice(5, 16)}` : ''}
+            보고서 <b>{current.count}</b>개 · 주제 <b>{current.topics.length}</b>개{last ? ` · 마지막 ${last.slice(5, 16)}` : ''}
           </span>
           <button
             type="button"
             className="fx-action lg-export"
-            title="이 대장을 HTML 한 장으로 내려받아요"
-            onClick={() => download(`${current.name}-대장-${stampOf({ modified_ms: Date.now() } as ReportInfo).slice(0, 10)}.html`.replace(/[\\/:*?"<>|]/g, '-'), ledgerHtml(current))}
+            title="이 목차를 HTML 파일 하나로 다운로드해요"
+            onClick={() => download(`${current.name}-목차-${stampOf({ modified_ms: Date.now() } as ReportInfo).slice(0, 10)}.html`.replace(/[\\/:*?"<>|]/g, '-'), ledgerHtml(current))}
           >
             <Icon name="down" size={14} />
             <span>내보내기</span>
@@ -267,7 +267,7 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
             ))}
           </div>
         )}
-        {topics.length === 0 && <div className="lane-empty">여기에 맞는 리포트가 없어요.</div>}
+        {topics.length === 0 && <div className="lane-empty">여기에 맞는 보고서가 없어요.</div>}
         {topics.map((t) => {
           const targets = t.rows.map((row) => targetOf(row.report.file));
           const allOn = picking && targets.every((target) => picked.has(target));
@@ -300,13 +300,13 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
                   </button>
                 )}
                 {!picking && !renaming && t.name !== NO_TOPIC && (
-                  <button type="button" className="lg-edit" disabled={!connected} title="주제 이름 고치기(같은 이름으로 고치면 합쳐져요)" aria-label={`${t.name} 이름 고치기`} onClick={() => setRenaming({ topic: t.name, text: t.name })}>
+                  <button type="button" className="lg-edit" disabled={!connected} title="주제 이름 수정(같은 이름으로 바꾸면 합쳐져요)" aria-label={`${t.name} 이름 수정`} onClick={() => setRenaming({ topic: t.name, text: t.name })}>
                     <Icon name="edit" size={13} />
                   </button>
                 )}
                 {picking && (
-                  <button type="button" className="fx-day-all" aria-label={`${t.name} ${allOn ? '전부 풀기' : '전부 고르기'}`} onClick={() => onToggle(targets)}>
-                    {allOn ? '전부 풀기' : '전부 고르기'}
+                  <button type="button" className="fx-day-all" aria-label={`${t.name} ${allOn ? '전체 해제' : '전체 선택'}`} onClick={() => onToggle(targets)}>
+                    {allOn ? '전체 해제' : '전체 선택'}
                   </button>
                 )}
                 <span className="lg-span">

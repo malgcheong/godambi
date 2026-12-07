@@ -24,7 +24,7 @@ const TRASHABLE: [&str; 2] = ["reports", "inbox"];
 /// 둘러볼 수 있는 뿌리 폴더들: (열쇠, 화면 이름, 폴더).
 pub fn roots(data_dir: &Path, reports_dir: &Path) -> Vec<(&'static str, &'static str, PathBuf)> {
     vec![
-        ("reports", "작업물", reports_dir.to_path_buf()),
+        ("reports", "보고서", reports_dir.to_path_buf()),
         ("inbox", "받은 파일", crate::inbox::dir(data_dir)),
         ("memory", "기억", data_dir.join("memory")),
         ("manuals", "매뉴얼", data_dir.join("manuals")),
@@ -216,7 +216,7 @@ pub fn read(data_dir: &Path, reports_dir: &Path, key: &str, path: &str) -> Resul
         bail!("파일이 아니에요: `{path}`");
     }
     if meta.len() > MAX_BYTES {
-        bail!("너무 커서 보여 줄 수 없어요({} 바이트). 내려받아서 보세요", meta.len());
+        bail!("너무 커서 보여 줄 수 없어요({} 바이트). 다운로드해서 보세요", meta.len());
     }
     Ok(String::from_utf8_lossy(&std::fs::read(&file)?).into_owned())
 }

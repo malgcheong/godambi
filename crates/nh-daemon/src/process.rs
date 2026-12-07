@@ -114,7 +114,7 @@ impl ClaudeProcess {
     pub fn spawn(spec: &SpawnSpec) -> Result<(Self, mpsc::UnboundedReceiver<ProcEvent>)> {
         // 작업 폴더가 없어도 spawn 은 "No such file" 로 실패해서, claude 가 없는 것처럼 보인다. 먼저 가른다.
         if !spec.cwd.is_dir() {
-            bail!("작업 폴더가 없어요: {} (구성원 편집에서 있는 폴더로 고쳐 주세요)", spec.cwd.display());
+            bail!("작업 폴더가 없어요: {} (세션 편집에서 있는 폴더로 바꿔 주세요)", spec.cwd.display());
         }
         let mut command = Command::new(&spec.claude);
         command
@@ -140,13 +140,13 @@ impl ClaudeProcess {
             .spawn()
             .with_context(|| {
                 format!(
-                    "claude 실행 실패: {} (Claude Code 가 설치돼 있는지, PATH 나 config.toml 의 claude_path 로 찾을 수 있는지 확인해 주세요)",
+                    "claude 실행 실패: {} (Claude Code가 설치돼 있는지, PATH나 config.toml의 claude_path로 찾을 수 있는지 확인해 주세요)",
                     spec.claude.display()
                 )
             })?;
-        let stdin = child.stdin.take().context("stdin 을 열지 못했어요")?;
-        let stdout = child.stdout.take().context("stdout 을 열지 못했어요")?;
-        let stderr = child.stderr.take().context("stderr 를 열지 못했어요")?;
+        let stdin = child.stdin.take().context("stdin을 열지 못했어요")?;
+        let stdout = child.stdout.take().context("stdout을 열지 못했어요")?;
+        let stderr = child.stderr.take().context("stderr를 열지 못했어요")?;
 
         let tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_TAIL_LINES)));
         let stderr_task = tokio::spawn({

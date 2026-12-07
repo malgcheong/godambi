@@ -27,14 +27,14 @@ pub fn save(data_dir: &Path, layout: Option<&str>) -> Result<()> {
     if text.len() > MAX_BYTES {
         bail!("방 배치가 너무 커요({}KB, 최대 {}KB)", text.len() / 1024, MAX_BYTES / 1024);
     }
-    let value: serde_json::Value = serde_json::from_str(text).context("방 배치가 JSON 이 아니에요")?;
+    let value: serde_json::Value = serde_json::from_str(text).context("방 배치가 JSON이 아니에요")?;
     if !value.is_object() {
         bail!("방 배치는 JSON 객체여야 해요");
     }
     // 쓰다 끊겨도 반쪽 파일이 남지 않게 옆에 쓰고 바꿔 끼운다.
     let temp = target.with_extension("json.tmp");
     std::fs::write(&temp, serde_json::to_vec_pretty(&value)?).context("방 배치를 쓰지 못했어요")?;
-    std::fs::rename(&temp, &target).context("방 배치를 바꿔 끼우지 못했어요")?;
+    std::fs::rename(&temp, &target).context("방 배치를 저장하지 못했어요")?;
     Ok(())
 }
 

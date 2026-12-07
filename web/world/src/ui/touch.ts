@@ -19,5 +19,5 @@ export function isSendKey(event: KeyboardEvent<HTMLElement>): boolean {
 
 /** 입력 칸 도움말. */
 export function sendHint(): string {
-  return isTouchDevice() ? 'Enter 는 줄바꿈이에요. 보내기 단추로 보내요' : 'Enter 로 보내고 Shift+Enter 로 줄을 바꿔요';
+  return isTouchDevice() ? 'Enter는 줄바꿈이에요. 보내기 버튼으로 보내요' : 'Enter로 보내고 Shift+Enter로 줄을 바꿔요';
 }

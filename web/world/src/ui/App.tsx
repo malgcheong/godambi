@@ -112,7 +112,7 @@ function FirstHint() {
   return (
     <div className="first-hint">
       <b>{received ? '아직 세션이 없어요' : '세션 목록을 받는 중이에요'}</b>
-      {received && <span>아래 칸에 일을 쓰면 주제별 세션이 생기고, 그 세션이 혼자 끝까지 맡아요.</span>}
+      {received && <span>아래 입력창에 일을 쓰면 주제별 세션이 생기고, 그 세션이 혼자 끝까지 맡아요.</span>}
       {/* 진단 줄은 목록이 안 올 때(붙었는데 멈춘 것처럼 보일 때)만 보인다. */}
       {!received && <small className="first-hint-diag">{diagnosis()}</small>}
     </div>
@@ -131,9 +131,9 @@ function inkOn(color: string): string {
 const BELL_STATE: Record<NotifyMode, string> = {
   on: '알림 켜짐',
   off: '알림 꺼짐',
-  ask: '알림 꺼짐(켜면 브라우저가 허락을 물어요)',
+  ask: '알림 꺼짐(켜면 브라우저가 권한을 물어요)',
   blocked: '브라우저 설정에서 알림이 막혀 있어요',
-  unsupported: '이 브라우저는 알림을 띄울 수 없어요(https 로 열어야 해요)',
+  unsupported: '이 브라우저는 알림을 표시할 수 없어요(https로 열어야 해요)',
 };
 
 // 알림이 온 때. 오늘이면 시각만, 아니면 날짜도.
@@ -206,7 +206,7 @@ function Bell({ onOpenChat }: { onOpenChat: (memberId: string) => void }) {
             </button>
             {notices.length > 0 && (
               <button type="button" className="alog-clear" onClick={clearNotices}>
-                모두 지우기
+                모두 삭제
               </button>
             )}
           </div>
@@ -858,7 +858,7 @@ export function App() {
             </button>
           )}
         </div>
-        {!connected && <div className="banner">{everConnected ? '데몬과 끊겼어요. 다시 붙는 중이에요.' : '데몬을 기다리는 중이에요.'}</div>}
+        {!connected && <div className="banner">{everConnected ? '고담비와 연결이 끊겼어요. 다시 연결하는 중이에요.' : '고담비 연결을 기다리는 중이에요.'}</div>}
         {mismatch && <div className="banner bad">{mismatch}</div>}
         <UpdateBanner />
         {error && <div className="banner bad">{error.text}</div>}
@@ -913,7 +913,7 @@ export function App() {
               className="panel-resize"
               role="separator"
               aria-orientation="vertical"
-              aria-label="대화 판 폭 바꾸기"
+              aria-label="대화 창 폭 바꾸기"
               title="끌어서 폭 바꾸기 · 오른쪽으로 끝까지 밀면 닫기 · 두 번 누르면 원래 폭"
               onPointerDown={startResize}
               onDoubleClick={resetWidth}
@@ -923,7 +923,7 @@ export function App() {
             <ChatPanel member={selected} phone={phone} onClose={() => setOpen(false)} />
           ) : (
             <section className="chat">
-              <div className="empty">{connected ? '세션을 골라 주세요.' : '데몬을 기다리는 중이에요.'}</div>
+              <div className="empty">{connected ? '세션을 선택해 주세요.' : '고담비 연결을 기다리는 중이에요.'}</div>
             </section>
           )}
         </aside>

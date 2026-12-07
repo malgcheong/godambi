@@ -16,7 +16,7 @@ const sideOf = (label: string): Side => {
 };
 
 const MODEL_CHANGE = /^모델 설정 변경: (.+?) → ([^\n]+)(?:\n([\s\S]*))?$/;
-const ERROR_HEAD = /^(Codex 오류|API 오류|턴이 오류로 끝났어요|턴이 오류로 끝났습니다): ([\s\S]+)$/;
+const ERROR_HEAD = /^(Codex 오류|API 오류|턴이 오류로 끝났어요|턴이 오류로 끝났습니다|응답이 오류로 끝났어요|응답이 오류로 끝났습니다): ([\s\S]+)$/;
 const URL_IN_TEXT = /https?:\/\/[^\s<>"'`]+/g;
 const SHORT = 64;
 

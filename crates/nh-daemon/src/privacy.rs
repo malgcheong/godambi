@@ -29,7 +29,7 @@ pub fn daemon_exe() -> Option<String> {
 /// 데몬 컴퓨터에서 시스템 설정 → 개인정보 보호 및 보안 → 전체 디스크 접근 권한 화면을 연다.
 pub fn open_disk_access_settings() -> Result<()> {
     if !cfg!(target_os = "macos") {
-        anyhow::bail!("이 설정은 macOS 에만 있어요");
+        anyhow::bail!("이 설정은 macOS에만 있어요");
     }
     std::process::Command::new("open")
         .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
@@ -226,7 +226,7 @@ fn open_privacy_pane(anchor: &str) -> Result<()> {
 /// 권한 하나를 받아 낸다. 폴더는 허용 창에 답할 때까지 돌아오지 않으니 막혀도 되는 곳에서 부른다.
 pub fn request(data_dir: &Path, what: MacPermission) -> Result<()> {
     if !cfg!(target_os = "macos") {
-        anyhow::bail!("이 설정은 macOS 에만 있어요");
+        anyhow::bail!("이 설정은 macOS에만 있어요");
     }
     match what {
         MacPermission::Folders => {

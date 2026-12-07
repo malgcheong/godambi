@@ -62,7 +62,7 @@ fn daemon_url() -> String {
 fn connect() -> Result<(Socket, ServerMsg), String> {
     let url = daemon_url();
     let (mut socket, _) =
-        tungstenite::connect(&url).map_err(|e| format!("데몬({url})에 붙지 못했어요: {e}"))?;
+        tungstenite::connect(&url).map_err(|e| format!("고담비({url})에 연결하지 못했어요: {e}"))?;
     if let MaybeTlsStream::Plain(stream) = socket.get_ref() {
         let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     }
@@ -72,11 +72,11 @@ fn connect() -> Result<(Socket, ServerMsg), String> {
 
 fn read_msg(socket: &mut Socket) -> Result<ServerMsg, String> {
     loop {
-        match socket.read().map_err(|e| format!("데몬의 답을 받지 못했어요: {e}"))? {
+        match socket.read().map_err(|e| format!("고담비의 답을 받지 못했어요: {e}"))? {
             Message::Text(body) => {
-                return serde_json::from_str(body.as_str()).map_err(|e| format!("데몬의 답을 읽지 못했어요: {e}"));
+                return serde_json::from_str(body.as_str()).map_err(|e| format!("고담비의 답을 읽지 못했어요: {e}"));
             }
-            Message::Close(_) => return Err("데몬이 접속을 끊었어요".into()),
+            Message::Close(_) => return Err("고담비가 접속을 끊었어요".into()),
             _ => {}
         }
     }
@@ -84,7 +84,7 @@ fn read_msg(socket: &mut Socket) -> Result<ServerMsg, String> {
 
 fn send(socket: &mut Socket, msg: &ClientMsg) -> Result<(), String> {
     let body = serde_json::to_string(msg).map_err(|e| e.to_string())?;
-    socket.send(Message::Text(body.into())).map_err(|e| format!("데몬에 보내지 못했어요: {e}"))
+    socket.send(Message::Text(body.into())).map_err(|e| format!("고담비에 보내지 못했어요: {e}"))
 }
 
 /// 내 요청의 답이 올 때까지 다른 소식은 흘려보낸다.
@@ -102,15 +102,15 @@ fn wait_for<T>(socket: &mut Socket, mut pick: impl FnMut(ServerMsg) -> Option<Re
             Err(e) => return Err(e),
         }
     }
-    Err("데몬이 답하지 않아요".into())
+    Err("고담비가 답하지 않아요".into())
 }
 
 fn status_label(status: &MemberStatus) -> String {
     match status {
         MemberStatus::Offline => "쉬는 중(일을 주면 깨어남)".into(),
         MemberStatus::Starting => "깨어나는 중".into(),
-        MemberStatus::Idle => "한가함".into(),
-        MemberStatus::Background { count } => format!("뒤에서 일하는 중({count}건)"),
+        MemberStatus::Idle => "대기 중".into(),
+        MemberStatus::Background { count } => format!("백그라운드에서 일하는 중({count}건)"),
         MemberStatus::Thinking => "생각 중".into(),
         MemberStatus::Responding => "답하는 중".into(),
         MemberStatus::UsingTool { tool } => format!("일하는 중({tool})"),
@@ -121,7 +121,7 @@ fn status_label(status: &MemberStatus) -> String {
 
 fn team() -> Result<String, String> {
     let (_, hello) = connect()?;
-    let ServerMsg::Hello { members, .. } = hello else { return Err("데몬이 인사를 하지 않았어요".into()) };
+    let ServerMsg::Hello { members, .. } = hello else { return Err("고담비에서 세션 목록을 받지 못했어요".into()) };
     let me = std::env::var("NH_MEMBER_ID").ok();
     let lines: Vec<String> = members
         .iter()
@@ -145,7 +145,7 @@ fn assign(args: &[String]) -> Result<String, String> {
             _ => words.push(arg.clone()),
         }
     }
-    let to = to.ok_or_else(|| format!("받을 사람의 id 가 필요해요\n\n{USAGE}"))?;
+    let to = to.ok_or_else(|| format!("받을 세션의 id가 필요해요\n\n{USAGE}"))?;
     let mut text = words.join(" ");
     if text.trim().is_empty() && !std::io::stdin().is_terminal() {
         let mut bytes = Vec::new();
@@ -161,7 +161,7 @@ fn assign(args: &[String]) -> Result<String, String> {
     send(&mut socket, &ClientMsg::Assign { from, to: to.clone(), text, repo })?;
     wait_for(&mut socket, |msg| match msg {
         ServerMsg::Assigned { task_id, to, worktree } => {
-            let mut out = format!("업무 #{task_id} 을 `{to}` 에게 넘겼어요.");
+            let mut out = format!("업무 #{task_id}번을 `{to}`에게 넘겼어요.");
             if let Some(path) = worktree {
                 out.push_str(&format!("\n작업 폴더(worktree): {path}"));
             }

@@ -220,7 +220,7 @@ pub fn detect(exe: &Path) -> (Install, Option<String>) {
                 return none(None);
             };
             if app.components().any(|c| c.as_os_str() == "AppTranslocation") {
-                let why = "앱을 「응용 프로그램」 폴더로 옮긴 뒤에 스스로 올릴 수 있어요.";
+                let why = "앱을 「응용 프로그램」 폴더로 옮기면 자동으로 업데이트할 수 있어요.";
                 return (Install::None { why: Some(why.into()) }, Some(tag));
             }
             return (Install::MacApp { app: app.to_owned() }, Some(tag));
@@ -244,7 +244,7 @@ pub fn detect(exe: &Path) -> (Install, Option<String>) {
     }
     let Some(tag) = read_tag(&home.join("VERSION")) else { return none(None) };
     if TARGET.is_none() {
-        return (Install::None { why: Some("이 컴퓨터용 묶음이 릴리스에 없어요.".into()) }, Some(tag));
+        return (Install::None { why: Some("이 컴퓨터용 설치 파일이 릴리스에 없어요.".into()) }, Some(tag));
     }
     (Install::Bundle { home: home.to_owned() }, Some(tag))
 }
@@ -291,10 +291,10 @@ async fn exec(program: &str, args: &[&str], timeout: Duration) -> Result<std::pr
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
-        .with_context(|| format!("{program} 을 띄우지 못했어요"))?;
+        .with_context(|| format!("{program} 명령을 실행하지 못했어요"))?;
     tokio::time::timeout(timeout, child.wait_with_output())
         .await
-        .with_context(|| format!("{program} 이 끝나지 않아요"))?
+        .with_context(|| format!("{program} 명령이 끝나지 않아요"))?
         .with_context(|| format!("{program} 실행 실패"))
 }
 
@@ -327,7 +327,7 @@ async fn latest_tag(releases: &str) -> Result<String> {
     let tag = landed.rsplit_once("/tag/").map(|(_, tag)| tag).context("공개된 릴리스가 아직 없어요")?;
     let tag = tag.trim_end_matches('/');
     if !valid_tag(tag) {
-        bail!("릴리스 이름표를 읽지 못했어요: {tag}");
+        bail!("릴리스 버전을 읽지 못했어요: {tag}");
     }
     Ok(tag.to_owned())
 }
@@ -361,10 +361,10 @@ fn sum_for(sums: &str, file: &str) -> Option<String> {
 
 /// 새 판을 받아 검사하고 놓을 곳을 돌려준다.
 async fn stage(install: &Install, releases: &str, data_dir: &Path, tag: &str) -> Result<PathBuf> {
-    let file = asset_name(install, tag).context("이 컴퓨터용 묶음이 없어요")?;
+    let file = asset_name(install, tag).context("이 컴퓨터용 설치 파일이 없어요")?;
     let dir = updates_dir(data_dir);
     let _ = tokio::fs::remove_dir_all(&dir).await;
-    tokio::fs::create_dir_all(&dir).await.with_context(|| format!("{} 를 만들지 못했어요", dir.display()))?;
+    tokio::fs::create_dir_all(&dir).await.with_context(|| format!("{} 폴더를 만들지 못했어요", dir.display()))?;
     let package = dir.join(&file);
     download(&format!("{releases}/download/{tag}/{file}"), &package).await?;
 
@@ -384,7 +384,7 @@ async fn stage(install: &Install, releases: &str, data_dir: &Path, tag: &str) ->
             }
         }
         (None, Install::MacApp { .. }) => {}
-        (None, _) => bail!("릴리스의 SHA256SUMS.txt 에 {file} 이 없어 확인할 수 없어요"),
+        (None, _) => bail!("릴리스의 SHA256SUMS.txt에 {file} 파일이 없어 확인할 수 없어요"),
     }
 
     let out = dir.join("stage");
@@ -393,9 +393,9 @@ async fn stage(install: &Install, releases: &str, data_dir: &Path, tag: &str) ->
         #[cfg(target_os = "macos")]
         Install::MacApp { app } => stage_mac_app(app, &dir, &package, &out).await?,
         #[cfg(not(target_os = "macos"))]
-        Install::MacApp { .. } => bail!("여기서는 스스로 올릴 수 없어요"),
+        Install::MacApp { .. } => bail!("여기서는 자동으로 업데이트할 수 없어요"),
         Install::Bundle { .. } => stage_bundle(&package, &out, &file).await?,
-        Install::None { .. } => bail!("여기서는 스스로 올릴 수 없어요"),
+        Install::None { .. } => bail!("여기서는 자동으로 업데이트할 수 없어요"),
     };
     let _ = tokio::fs::remove_file(&package).await;
     Ok(staged)
@@ -405,13 +405,13 @@ async fn stage_bundle(package: &Path, out: &Path, file: &str) -> Result<PathBuf>
     let (package_s, out_s) = (package.to_str().context("경로")?, out.to_str().context("경로")?);
     // Windows 10 이상의 tar(bsdtar)는 zip 도 푼다.
     let flag = if cfg!(windows) { "-xf" } else { "-xzf" };
-    run_ok("tar", &[flag, package_s, "-C", out_s], Duration::from_secs(300)).await.context("묶음을 풀지 못했어요")?;
+    run_ok("tar", &[flag, package_s, "-C", out_s], Duration::from_secs(300)).await.context("설치 파일의 압축을 풀지 못했어요")?;
     let name = file.trim_end_matches(".tar.gz").trim_end_matches(".zip");
     let staged = out.join(name);
     let exe = if cfg!(windows) { "godambi-daemon.exe" } else { "godambi-daemon" };
     let runner = if cfg!(windows) { "run.ps1" } else { "run.sh" };
     if !staged.join(exe).is_file() || !staged.join(runner).is_file() {
-        bail!("묶음 안이 예상과 달라요 ({file})");
+        bail!("설치 파일 내용이 예상과 달라요 ({file})");
     }
     Ok(staged)
 }
@@ -430,7 +430,7 @@ async fn signature(path: &Path) -> Result<(Option<String>, Option<String>)> {
 #[cfg(target_os = "macos")]
 async fn stage_mac_app(current: &Path, dir: &Path, package: &Path, out: &Path) -> Result<PathBuf> {
     let (team, ident) = signature(current).await?;
-    let team = team.context("지금 앱이 Apple 개발자 서명이 없는 판이라 스스로 올릴 수 없어요")?;
+    let team = team.context("지금 앱이 Apple 개발자 서명이 없는 버전이라 자동으로 업데이트할 수 없어요")?;
 
     let mount = dir.join("mnt");
     tokio::fs::create_dir_all(&mount).await?;
@@ -476,7 +476,7 @@ async fn stage_mac_app(current: &Path, dir: &Path, package: &Path, out: &Path) -
         .await
         .context("새 앱이 Apple 공증을 통과하지 못했어요")?;
     if read_tag(&staged.join("Contents/Resources/VERSION")).is_none() {
-        bail!("새 앱에 판 이름이 없어요");
+        bail!("새 앱에 버전 정보가 없어요");
     }
     Ok(staged)
 }
@@ -506,7 +506,7 @@ stop "$pid"
 old="$home.old.$$"
 [ -d "$home/logs" ] && mv "$home/logs" "$stage/logs"
 if ! mv "$home" "$old"; then
-  say "옛 묶음을 옮기지 못했어요. 그대로 다시 띄워요."
+  say "이전 버전을 옮기지 못했어요. 그대로 다시 시작해요."
   [ -d "$stage/logs" ] && mv "$stage/logs" "$home/logs"
   start "$@"; exit 1
 fi
@@ -514,21 +514,21 @@ if mv "$stage" "$home"; then
   printf '%s\n' "$version" >"$home/VERSION"
   if start "$@" && wait_up; then
     rm -rf "$old"
-    say "끝: $version 으로 올렸어요."
+    say "끝: $version 버전으로 업데이트했어요."
     exit 0
   fi
-  say "새 판이 뜨지 않아요. 옛 판으로 되돌려요."
+  say "새 버전이 실행되지 않아요. 이전 버전으로 되돌려요."
   for p in $(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null); do stop "$p"; done
   rm -rf "$work/failed"
   [ -d "$home/logs" ] && mv "$home/logs" "$old/logs"
   mv "$home" "$work/failed"
 else
-  say "새 묶음을 놓지 못했어요. 옛 판으로 되돌려요."
+  say "새 버전을 설치하지 못했어요. 이전 버전으로 되돌려요."
   [ -d "$stage/logs" ] && mv "$stage/logs" "$old/logs"
 fi
 mv "$old" "$home"
 start "$@"
-wait_up && say "옛 판으로 다시 떴어요." || say "옛 판도 뜨지 않아요."
+wait_up && say "이전 버전으로 다시 시작했어요." || say "이전 버전도 실행되지 않아요."
 exit 1
 "#;
 
@@ -575,25 +575,25 @@ stop "$pid"
 old="$work/old.app"
 rm -rf "$old"
 if ! mv "$app" "$old"; then
-  say "옛 앱을 옮기지 못했어요. 그대로 다시 띄워요."
+  say "이전 앱을 옮기지 못했어요. 그대로 다시 시작해요."
   start; exit 1
 fi
 if mv "$stage" "$app"; then
   if start && wait_up; then
     rm -rf "$old"
-    say "끝: 새 앱으로 올렸어요."
+    say "끝: 새 앱으로 업데이트했어요."
     exit 0
   fi
-  say "새 앱이 뜨지 않아요. 옛 앱으로 되돌려요."
+  say "새 앱이 실행되지 않아요. 이전 앱으로 되돌려요."
   stop_all
   rm -rf "$work/failed.app"
   mv "$app" "$work/failed.app"
 else
-  say "새 앱을 놓지 못했어요. 옛 앱으로 되돌려요."
+  say "새 앱을 설치하지 못했어요. 이전 앱으로 되돌려요."
 fi
 mv "$old" "$app"
 start
-wait_up && say "옛 앱으로 다시 떴어요." || say "옛 앱도 뜨지 않아요."
+wait_up && say "이전 앱으로 다시 시작했어요." || say "이전 앱도 실행되지 않아요."
 exit 1
 "#;
 
@@ -633,23 +633,23 @@ try {
     Start-Godambi
     $ok = Test-Daemon
 } catch {
-    Say "바꿔 끼우다 실패: $_"
+    Say "업데이트 설치 실패: $_"
 }
 if ($ok) {
     Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue
-    Say "끝: $Version 으로 올렸어요."
+    Say "끝: $Version 버전으로 업데이트했어요."
     exit 0
 }
-Say '새 판이 뜨지 않아요. 옛 판으로 되돌려요.'
+Say '새 버전이 실행되지 않아요. 이전 버전으로 되돌려요.'
 try {
     Get-Process godambi-app, godambi-daemon -ErrorAction SilentlyContinue | Stop-Process -Force -Confirm:$false
     Start-Sleep -Milliseconds 700
     Get-ChildItem -Force $HomeDir | Where-Object { $_.Name -ne 'dist' } | Remove-Item -Recurse -Force
     Get-ChildItem -Force $old | Move-Item -Destination $HomeDir -Force
     Start-Godambi
-    if (Test-Daemon) { Say '옛 판으로 다시 떴어요.' } else { Say '옛 판도 뜨지 않아요.' }
+    if (Test-Daemon) { Say '이전 버전으로 다시 시작했어요.' } else { Say '이전 버전도 실행되지 않아요.' }
 } catch {
-    Say "되돌리다 실패: $_"
+    Say "되돌리기 실패: $_"
 }
 exit 1
 "#;
@@ -671,7 +671,7 @@ fn spawn_apply(install: &Install, data_dir: &Path, staged: &Path, tag: &str, por
                 args.extend(std::env::args_os().skip(1));
                 (APPLY_BUNDLE_SH, args)
             }
-            Install::None { .. } => bail!("여기서는 스스로 올릴 수 없어요"),
+            Install::None { .. } => bail!("여기서는 자동으로 업데이트할 수 없어요"),
         };
         let script = dir.join("apply.sh");
         std::fs::write(&script, text).with_context(|| format!("{} 쓰기 실패", script.display()))?;
@@ -686,14 +686,14 @@ fn spawn_apply(install: &Install, data_dir: &Path, staged: &Path, tag: &str, por
             // 데몬과 다른 프로세스 그룹: 데몬이 내려가도 끝까지 돈다.
             .process_group(0)
             .spawn()
-            .context("바꿔 끼우는 스크립트를 띄우지 못했어요")?;
+            .context("업데이트 스크립트를 실행하지 못했어요")?;
     }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let Install::Bundle { home } = install else { bail!("여기서는 스스로 올릴 수 없어요") };
+        let Install::Bundle { home } = install else { bail!("여기서는 자동으로 업데이트할 수 없어요") };
         let _ = port;
         let script = dir.join("apply.ps1");
         // PowerShell 5 는 BOM 이 없으면 한글을 못 읽는다.
@@ -715,7 +715,7 @@ fn spawn_apply(install: &Install, data_dir: &Path, staged: &Path, tag: &str, por
             .stderr(Stdio::null())
             .creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW)
             .spawn()
-            .context("바꿔 끼우는 스크립트를 띄우지 못했어요")?;
+            .context("업데이트 스크립트를 실행하지 못했어요")?;
     }
     Ok(())
 }
@@ -804,7 +804,7 @@ pub fn init(data_dir: &Path) {
             tracing::warn!(to = %attempted, log = %log.display(), "새 판으로 올리지 못했어요");
             st.phase = Phase::Failed;
             st.latest = Some(attempted.clone());
-            st.message = Some(format!("{attempted} 으로 올리지 못해 옛 판 그대로예요. 기록: {}", log.display()));
+            st.message = Some(format!("{attempted} 버전으로 업데이트하지 못해 이전 버전 그대로예요. 기록: {}", log.display()));
             saved.skip = Some(attempted);
             saved.attempted_from = None;
         }
@@ -832,13 +832,13 @@ pub fn act(shared: &Shared, action: UpdateActionKind) -> Result<()> {
         let mut guard = state();
         let st = guard.as_mut().context("업데이트를 쓸 수 없어요")?;
         if matches!(st.install, Install::None { .. }) {
-            bail!("여기서는 스스로 올릴 수 없어요");
+            bail!("여기서는 자동으로 업데이트할 수 없어요");
         }
         match action {
             UpdateActionKind::Check => st.want_check = true,
             UpdateActionKind::Apply => {
                 if !matches!(st.phase, Phase::Available | Phase::Ready | Phase::Waiting | Phase::Failed | Phase::Downloading) {
-                    bail!("올릴 새 판이 없어요");
+                    bail!("업데이트할 새 버전이 없어요");
                 }
                 if st.phase == Phase::Failed {
                     // 실패한 판을 사람이 다시 시키면 처음부터 다시 받는다.
@@ -931,7 +931,7 @@ async fn step(shared: &Arc<Shared>, next_check: &mut tokio::time::Instant) {
                 Err(e) => {
                     tracing::debug!("새 판 확인: {e:#}");
                     if asked {
-                        st.message = Some(format!("새 판을 확인하지 못했어요. {e:#}"));
+                        st.message = Some(format!("새 버전을 확인하지 못했어요. {e:#}"));
                     }
                 }
             }
@@ -1016,7 +1016,7 @@ async fn step(shared: &Arc<Shared>, next_check: &mut tokio::time::Instant) {
         Ok(()) => {
             // 스크립트가 이 데몬을 내린다. 한참 지나도 살아 있으면 실패한 것이다.
             tokio::time::sleep(Duration::from_secs(120)).await;
-            "바꿔 끼우는 스크립트가 데몬을 내리지 못했어요".to_owned()
+            "업데이트 스크립트가 고담비를 종료하지 못했어요".to_owned()
         }
         Err(e) => format!("{e:#}"),
     };

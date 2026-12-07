@@ -390,7 +390,7 @@ impl Store {
     pub fn set_follows(&self, task_id: i64, follows: Option<i64>) -> Result<()> {
         let changed = self.conn().execute("UPDATE tasks SET follows = ?2 WHERE id = ?1", params![task_id, follows])?;
         if changed == 0 {
-            anyhow::bail!("업무 #{task_id} 를 찾을 수 없어요");
+            anyhow::bail!("업무 #{task_id}번을 찾을 수 없어요");
         }
         Ok(())
     }
@@ -459,10 +459,10 @@ impl Store {
             .query_map(params![task_id], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         if rows.is_empty() {
-            anyhow::bail!("업무 #{task_id} 를 찾을 수 없어요");
+            anyhow::bail!("업무 #{task_id}번을 찾을 수 없어요");
         }
         if let Some((open, _)) = rows.iter().find(|(_, status)| status == "open") {
-            anyhow::bail!("업무 #{open} 이 아직 하는 중이라 지울 수 없어요. 끝난 뒤에 지워 주세요");
+            anyhow::bail!("업무 #{open}번이 아직 진행 중이라 지울 수 없어요. 끝난 뒤에 지워 주세요");
         }
         let now = now_ms();
         for (id, _) in &rows {
@@ -507,7 +507,7 @@ impl Store {
         let ids = statement.query_map(params![task_id], |row| row.get::<_, i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
         drop(statement);
         if ids.is_empty() {
-            anyhow::bail!("업무 #{task_id} 는 휴지통에 없어요");
+            anyhow::bail!("업무 #{task_id}번은 휴지통에 없어요");
         }
         for id in &ids {
             conn.execute("UPDATE tasks SET deleted = 0, deleted_ms = NULL WHERE id = ?1", params![id])?;
@@ -622,7 +622,7 @@ impl Store {
                     params![edit.member_id, edit.text, edit.time, weekdays, edit.once, edit.enabled as i64, now, id],
                 )?;
                 if changed == 0 {
-                    anyhow::bail!("예약 #{id} 를 찾을 수 없어요");
+                    anyhow::bail!("예약 #{id}번을 찾을 수 없어요");
                 }
                 Ok(id)
             }
@@ -665,7 +665,7 @@ impl Store {
 
     pub fn remove_schedule(&self, id: i64) -> Result<()> {
         if self.conn().execute("DELETE FROM schedules WHERE id = ?1", params![id])? == 0 {
-            anyhow::bail!("예약 #{id} 를 찾을 수 없어요");
+            anyhow::bail!("예약 #{id}번을 찾을 수 없어요");
         }
         Ok(())
     }
@@ -1089,7 +1089,7 @@ mod tests {
         // 지우기: 하는 중인 일이 섞여 있으면 거절하고, 끝난 뒤에는 넘긴 일까지 목록에서 빠진다.
         let live = store.create_task(None, "alice", "하는 중", "user", None).unwrap();
         let live_kid = store.create_task(Some("alice"), "bob", "넘긴 일", "handoff", Some(live)).unwrap();
-        assert!(store.delete_task(live).unwrap_err().to_string().contains("하는 중"));
+        assert!(store.delete_task(live).unwrap_err().to_string().contains("진행 중"));
         store.finish_task(live_kid, "done", "끝").unwrap();
         store.finish_task(live, "done", "끝").unwrap();
         let mut gone = store.delete_task(live).unwrap();

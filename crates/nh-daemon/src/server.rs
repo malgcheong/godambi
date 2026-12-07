@@ -175,8 +175,8 @@ fn broadcast_trash(shared: &Shared) {
 
 /// 구성원 작업에 명령을 넘긴다.
 fn to_member(shared: &Shared, member_id: &str, cmd: Cmd) -> Result<(), String> {
-    let route = shared.route(member_id).ok_or_else(|| format!("구성원 `{member_id}` 를 찾을 수 없어요"))?;
-    route.send(cmd).map_err(|_| format!("구성원 `{member_id}` 가 응답하지 않아요"))
+    let route = shared.route(member_id).ok_or_else(|| format!("`{member_id}` 세션을 찾을 수 없어요"))?;
+    route.send(cmd).map_err(|_| format!("`{member_id}` 세션이 응답하지 않아요"))
 }
 
 /// 화면이나 `nh` 명령이 보낸 요청을 처리한다. 처리하지 못하면 사유를 돌려준다.
@@ -215,7 +215,7 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
         }
         ClientMsg::GetMemberProfile { member_id } => {
             if shared.route(&member_id).is_none() {
-                return Err(format!("구성원 `{member_id}` 를 찾을 수 없어요"));
+                return Err(format!("`{member_id}` 세션을 찾을 수 없어요"));
             }
             let persona = roster::read_persona(&shared.data_dir, &member_id);
             shared.send_to(conn_id, ServerMsg::MemberProfile { member_id, persona });
@@ -513,7 +513,7 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
         }
         ClientMsg::RunSchedule { id } => {
             let found = shared.store.schedules().map_err(explain)?.into_iter().find(|(s, _)| s.id == id);
-            let (found, _) = found.ok_or_else(|| format!("예약 #{id} 를 찾을 수 없어요"))?;
+            let (found, _) = found.ok_or_else(|| format!("예약 #{id}번을 찾을 수 없어요"))?;
             schedule::send(shared, &found).map_err(explain)
         }
         ClientMsg::DeleteReport { file } => {

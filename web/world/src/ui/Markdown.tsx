@@ -115,7 +115,7 @@ function linkReports(html: string): string {
     el.dataset.report = file;
     el.setAttribute('role', 'link');
     el.tabIndex = 0;
-    el.title = '리포트 화면에서 열기';
+    el.title = '보고서 화면에서 열기';
   };
   for (const code of Array.from(box.content.querySelectorAll('code'))) {
     if (code.closest('pre')) continue;

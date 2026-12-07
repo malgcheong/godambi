@@ -110,7 +110,7 @@ function monthCells(month: string): (string | null)[] {
 type Shape = 'cards' | 'ledger' | 'month';
 const SHAPES = [
   ['cards', 'grid', '카드로 보기'],
-  ['ledger', 'book', '대장으로 보기(프로젝트별 목차)'],
+  ['ledger', 'book', '프로젝트별 보기'],
   ['month', 'calendar', '달력으로 보기'],
 ] as const;
 const SHAPE_KEY = 'nh.files.shape';
@@ -415,7 +415,7 @@ export function Files() {
         key={entry.name}
         type="button"
         className={`fx-tile ${entry.dir ? 'fx-dir' : ''} ${picking && picked.has(entryPath) ? 'picked' : ''} ${!picking && file !== null && (entryPath === file || (entry.report && `${entryPath}/index.html` === file)) ? 'current' : ''}`}
-        title={inInbox && !entry.dir ? `${entry.name.split('/').pop()}${fromOf(entry) ? ` · ${fromOf(entry)}에 붙임` : ''}` : entry.name}
+        title={inInbox && !entry.dir ? `${entry.name.split('/').pop()}${fromOf(entry) ? ` · ${fromOf(entry)}에 첨부` : ''}` : entry.name}
         aria-pressed={picking ? picked.has(entryPath) : undefined}
         data-current={!picking && file !== null && (entryPath === file || (entry.report && `${entryPath}/index.html` === file)) ? 'true' : undefined}
         onClick={() => (picking ? toggle([entryPath]) : open(entry))}
@@ -440,7 +440,7 @@ export function Files() {
         </span>
         <span className="fx-name">{rep?.title ?? (inInbox && !entry.dir ? inboxName(entry.name) : entry.name)}</span>
         <span className="fx-meta">
-          <span className="fx-by">{rep ? (rep.author ?? '리포트') : entry.dir ? (entry.report ? '리포트' : `${entry.items ?? 0}개`) : (fromOf(entry) ?? sizeLabel(entry.size))}</span>
+          <span className="fx-by">{rep ? (rep.author ?? '보고서') : entry.dir ? (entry.report ? '보고서' : `${entry.items ?? 0}개`) : (fromOf(entry) ?? sizeLabel(entry.size))}</span>
           <span className="fx-when">{flat ? (inboxTime(entry.name) ?? dayLabel(entry.modified_ms).slice(11, 16)) : dayLabel(entry.modified_ms).slice(5, 10)}</span>
         </span>
       </button>
@@ -466,13 +466,13 @@ export function Files() {
             type="button"
             className="fx-day-all"
             disabled={!connected}
-            aria-label={`${label} ${allOn ? '전부 풀기' : '전부 고르기'}`}
+            aria-label={`${label} ${allOn ? '전체 해제' : '전체 선택'}`}
             onClick={() => {
               setPicking(true);
               toggle(targets);
             }}
           >
-            {allOn ? '전부 풀기' : '전부 고르기'}
+            {allOn ? '전체 해제' : '전체 선택'}
           </button>
         )}
       </div>
@@ -493,7 +493,7 @@ export function Files() {
         type="button"
         className={`report-row ${r.cover ? 'has-cover' : ''} ${lead ? 'lead' : ''} ${on ? 'picked' : ''} ${!picking && file === r.file ? 'selected' : ''} ${isUnread(r) ? 'unread' : ''}`}
         data-current={!picking && file === r.file ? 'true' : undefined}
-        title={picking ? r.title : '끌어서 채팅이나 세션 칸에 놓으면 이어서 시킬 글이 채워져요'}
+        title={picking ? r.title : '끌어서 채팅이나 세션에 놓으면 이어서 시킬 글이 채워져요'}
         aria-pressed={picking ? on : undefined}
         onClick={() => (picking ? toggle([target]) : setFile(r.file))}
         {...(picking ? {} : dragProps(r))}
@@ -575,14 +575,14 @@ export function Files() {
         <>
           <div className="fx-top">
             {inInbox && (
-              <button type="button" className="fx-action fx-home" title="작업물로 돌아가기" onClick={() => go('reports', '')}>
+              <button type="button" className="fx-action fx-home" title="보고서로 돌아가기" onClick={() => go('reports', '')}>
                 <Icon name="back" size={14} />
-                <span>작업물</span>
+                <span>보고서</span>
               </button>
             )}
             {inInbox && <b className="fx-here">받은 파일</b>}
             {feed && (unread.length > 0 || only) && (
-              <div className="fx-only" role="group" aria-label="골라 보기">
+              <div className="fx-only" role="group" aria-label="필터">
                 {(unread.length > 0 || only === 'unread') && (
                   <button type="button" className={`filter-chip ${only === 'unread' ? 'on' : ''}`} aria-pressed={only === 'unread'} onClick={() => setOnly(only === 'unread' ? null : 'unread')}>
                     <span className="fx-dot" aria-hidden="true" />
@@ -597,7 +597,7 @@ export function Files() {
               </div>
             )}
             {feed && (
-              <div className="fx-shapes" role="group" aria-label="보는 모양">
+              <div className="fx-shapes" role="group" aria-label="보기 방식">
                 {SHAPES.map(([key, icon, label]) => (
                   <button key={key} type="button" className={`fx-action fx-shape ${shape === key ? 'on' : ''}`} title={label} aria-label={label} aria-pressed={shape === key} onClick={() => pickShape(key)}>
                     <Icon name={icon} size={14} />
@@ -606,9 +606,9 @@ export function Files() {
               </div>
             )}
             {canTrash && !picking && pickable.size > 0 && (
-              <button type="button" className="fx-action fx-pick-start" disabled={!connected} title="여러 개를 골라 한 번에 지워요" aria-label="여러 개 고르기" onClick={() => setPicking(true)}>
+              <button type="button" className="fx-action fx-pick-start" disabled={!connected} title="여러 개를 선택해 한 번에 삭제해요" aria-label="여러 개 선택" onClick={() => setPicking(true)}>
                 <Icon name="check" size={14} />
-                <span>여러 개 고르기</span>
+                <span>여러 개 선택</span>
               </button>
             )}
           </div>
@@ -633,9 +633,9 @@ export function Files() {
           </div>
           )}
           {picking && (
-            <div className="fx-pickbar" role="group" aria-label="고른 것">
+            <div className="fx-pickbar" role="group" aria-label="선택한 항목">
               <b className="fx-picked-count">
-                {picked.size}개 골랐어요{pickedSize > 0 ? ` · ${sizeLabel(pickedSize)}` : ''}
+                {picked.size}개 선택했어요{pickedSize > 0 ? ` · ${sizeLabel(pickedSize)}` : ''}
               </b>
               {asking ? (
                 <div className="report-confirm">
@@ -658,10 +658,10 @@ export function Files() {
               ) : (
                 <>
                   <button type="button" className="fx-action" onClick={() => toggle(Array.from(pickable.keys()))}>
-                    <span>{pickable.size > 0 && Array.from(pickable.keys()).every((p) => picked.has(p)) ? '전부 풀기' : '보이는 것 전부'}</span>
+                    <span>{pickable.size > 0 && Array.from(pickable.keys()).every((p) => picked.has(p)) ? '전체 해제' : '보이는 것 전체'}</span>
                   </button>
                   {feed && shape === 'ledger' && (
-                    <select className="fx-action lg-move" aria-label="고른 것을 다른 프로젝트로 옮기기" disabled={!connected || picked.size === 0} value="" onChange={(e) => moveTo(e.target.value)}>
+                    <select className="fx-action lg-move" aria-label="선택한 항목을 다른 프로젝트로 옮기기" disabled={!connected || picked.size === 0} value="" onChange={(e) => moveTo(e.target.value)}>
                       <option value="" disabled>
                         프로젝트로 옮기기
                       </option>
@@ -675,10 +675,10 @@ export function Files() {
                   )}
                   <button type="button" className="fx-action fx-trash" disabled={!connected || picked.size === 0} onClick={() => setAsking(true)}>
                     <Icon name="trash" size={14} />
-                    <span>지우기</span>
+                    <span>삭제</span>
                   </button>
                   <button type="button" className="fx-action" onClick={stopPicking}>
-                    <span>그만</span>
+                    <span>취소</span>
                   </button>
                 </>
               )}
@@ -689,7 +689,7 @@ export function Files() {
               {!reportsLoaded ? (
                 <div className="lane-empty fx-wide">불러오는 중</div>
               ) : recent.length === 0 ? (
-                <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 리포트가 없어요. 세션에게 「리포트로 정리해 줘」라고 시켜 보세요.' : '안 읽은 리포트가 없어요.'}</div>
+                <div className="lane-empty fx-wide">{reports.length === 0 ? '아직 보고서가 없어요. 세션에게 「보고서로 정리해 줘」라고 시켜 보세요.' : '안 읽은 보고서가 없어요.'}</div>
               ) : shape === 'ledger' ? (
                 <Ledger
                   all={reports}
@@ -709,7 +709,7 @@ export function Files() {
               ) : shape === 'month' ? (
                 <>
                   <div className="fx-cal-head">
-                    <button type="button" className="fx-action fx-flip" aria-label="앞 달" title="앞 달" disabled={monthIndex >= months.length - 1} onClick={() => (setMonth(months[monthIndex + 1]), setDayPick(null))}>
+                    <button type="button" className="fx-action fx-flip" aria-label="이전 달" title="이전 달" disabled={monthIndex >= months.length - 1} onClick={() => (setMonth(months[monthIndex + 1]), setDayPick(null))}>
                       <Icon name="chevron" size={13} />
                     </button>
                     <b>
@@ -779,7 +779,7 @@ export function Files() {
               )}
               <div className="fx-foot">
                 {!picking && roots.some((r) => r.key === 'inbox') && (
-                  <button type="button" className="fx-trash-link" title="채팅에 붙여 보낸 사진과 파일" onClick={() => go('inbox', '')}>
+                  <button type="button" className="fx-trash-link" title="채팅에 첨부해 보낸 사진과 파일" onClick={() => go('inbox', '')}>
                     <Icon name="clip" size={14} />
                     <span>받은 파일</span>
                     {inboxCount !== null && <span className="fx-folder-count">{inboxCount}</span>}
@@ -875,7 +875,7 @@ export function Files() {
                     </button>
                   )}
                   {writer && (
-                    <button type="button" className="fx-action" title={`이 리포트를 쓴 「${writer.name}」 와 대화 열기`} aria-label={`${writer.name}과 대화`} onClick={() => openChatWith(writer.id)}>
+                    <button type="button" className="fx-action" title={`이 보고서를 쓴 「${writer.name}」 세션과 대화 열기`} aria-label={`${writer.name} 세션과 대화`} onClick={() => openChatWith(writer.id)}>
                       <Icon name="chat" size={15} />
                       <span>대화</span>
                     </button>
@@ -886,9 +886,9 @@ export function Files() {
                       <span>폴더 안 보기</span>
                     </button>
                   )}
-                  <a className="fx-action" href={fileUrl(root, file)} download={name} title="내려받기" aria-label="내려받기">
+                  <a className="fx-action" href={fileUrl(root, file)} download={name} title="다운로드" aria-label="다운로드">
                     <Icon name="down" size={15} />
-                    <span>내려받기</span>
+                    <span>다운로드</span>
                   </a>
                   <button
                     type="button"
@@ -915,9 +915,9 @@ export function Files() {
                     </button>
                   )}
                   {canTrash && (
-                    <button type="button" className="fx-action" title="지우기(_지운것 폴더로 옮겨요)" aria-label="지우기" disabled={!connected} onClick={() => setConfirming(true)}>
+                    <button type="button" className="fx-action" title="삭제(_지운것 폴더로 옮겨요)" aria-label="삭제" disabled={!connected} onClick={() => setConfirming(true)}>
                       <Icon name="trash" size={15} />
-                      <span>지우기</span>
+                      <span>삭제</span>
                     </button>
                   )}
                 </div>
@@ -927,7 +927,7 @@ export function Files() {
               {report?.author && <span className="report-author">{report.author}</span>}
               {report ? <span>{whenLabel(report)}</span> : current && <span>{dayLabel(current.modified_ms)}</span>}
               {!report && current && <span>{sizeLabel(current.size)}</span>}
-              {inInbox && current && <span>{fromOf(current) ? `${fromOf(current)}에 붙임` : '받은 곳 모름'}</span>}
+              {inInbox && current && <span>{fromOf(current) ? `${fromOf(current)}에 첨부` : '받은 곳 모름'}</span>}
               <button type="button" className="report-info-toggle" aria-expanded={info} onClick={() => setInfo(!info)}>
                 {info ? '정보 접기' : '정보'}
                 <Icon name="chevron" size={14} />
@@ -977,7 +977,7 @@ export function Files() {
             <div className="fx-stage">
               <div className="fx-none">
                 <span className="fx-ext">{extOf(name) || '파일'}</span>
-                <span>이 화면에서 미리 볼 수 없는 파일이에요. 내려받아서 여세요.</span>
+                <span>이 화면에서 미리 볼 수 없는 파일이에요. 다운로드해서 여세요.</span>
               </div>
             </div>
           )}

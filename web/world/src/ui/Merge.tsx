@@ -36,8 +36,8 @@ export function MergeLayer() {
     return (
       <Dialog isOpen onOpenChange={close} purpose="info" width={420} maxHeight="80dvh">
         <DialogHeader
-          title={`「${memberName(members, pickFrom)}」 를 어디로 합칠까요?`}
-          subtitle="고른 세션이 이 세션의 받은 일과 마지막 보고를 넘겨받고, 이 세션은 닫혀요."
+          title={`「${memberName(members, pickFrom)}」 세션을 어디로 합칠까요?`}
+          subtitle="선택한 세션이 이 세션의 받은 일과 마지막 보고를 넘겨받고, 이 세션은 닫혀요."
           onOpenChange={close}
         />
         <div className="merge-pick">
@@ -75,20 +75,20 @@ export function MergeLayer() {
   const what = plan === null ? '받은 일과 마지막 보고' : plan.requests > 0 ? `받은 일 ${plan.requests}개와 마지막 보고` : '마지막 보고';
   return (
     <Dialog isOpen onOpenChange={close} purpose="info" width={440}>
-      <DialogHeader title={`「${from}」 를 「${into}」 로 합칠까요?`} onOpenChange={close} />
+      <DialogHeader title={`「${from}」 세션을 「${into}」 세션으로 합칠까요?`} onOpenChange={close} />
       <div className="merge-card">
         <p>
-          「{from}」 의 {what}가 「{into}」 로 넘어가고, 「{from}」 은 닫혀요. 대화 기록은 남아요.
-          「{into}」 는 다음 일을 시킬 때 그 내용을 같이 받아요.
+          「{from}」 세션의 {what}가 「{into}」 세션으로 넘어가고, 「{from}」 세션은 닫혀요. 대화 기록은 남아요.
+          「{into}」 세션은 다음 일을 시킬 때 그 내용을 같이 받아요.
         </p>
         {plan === null && !merge.error && <p className="hint">확인하는 중…</p>}
         {plan && !plan.sameTopic && !blocked && (
-          <p className="merge-warn">서로 다른 주제예요. 「{from}」 이 맡던 일도 「{into}」 가 이어 맡아요.</p>
+          <p className="merge-warn">서로 다른 주제예요. 「{from}」 세션이 맡던 일도 「{into}」 세션이 이어 맡아요.</p>
         )}
         {blocked && <p className="merge-bad">지금은 합칠 수 없어요: {blocked}</p>}
         {merge.error && <p className="merge-bad">{merge.error}</p>}
         <div className="merge-actions">
-          <Button label="반대로" variant="ghost" tooltip={`「${into}」 를 「${from}」 로 합치기`} isDisabled={merge.sending} onClick={flipMerge} />
+          <Button label="반대로" variant="ghost" tooltip={`「${into}」 세션을 「${from}」 세션으로 합치기`} isDisabled={merge.sending} onClick={flipMerge} />
           <span className="grow" />
           <Button label="취소" isDisabled={merge.sending} onClick={cancelMerge} />
           <Button
@@ -117,14 +117,14 @@ export function RemoveLayer() {
       onOpenChange={(open) => {
         if (!open && !ask.sending) cancelRemove();
       }}
-      title={`「${name}」 세션을 지울까요?`}
+      title={`「${name}」 세션을 삭제할까요?`}
       description={
         ask.error
-          ? `지우지 못했어요: ${ask.error}`
-          : '문 밖으로 나가요. 목록과 방에서 빠지고, 돌던 작업은 멈춰요. 대화 기록과 성격 글은 데이터 폴더에 남아요.'
+          ? `삭제하지 못했어요: ${ask.error}`
+          : '목록과 방에서 빠지고, 실행 중이던 작업은 멈춰요. 대화 기록과 성격 글은 데이터 폴더에 남아요.'
       }
       cancelLabel="취소"
-      actionLabel={ask.sending ? '지우는 중' : '삭제'}
+      actionLabel={ask.sending ? '삭제하는 중' : '삭제'}
       isActionLoading={ask.sending}
       onAction={() => {
         if (connected) confirmRemove();
@@ -154,7 +154,7 @@ export function MergeUndoNote({ memberId }: { memberId: string }) {
         <div key={u.from} className="route-note-line">
           <Icon name="merge" size={14} />
           <span>
-            「{u.name}」 를 이 세션으로 합쳤어요{' '}
+            「{u.name}」 세션을 이 세션으로 합쳤어요{' '}
             <span className="dim">· {Math.max(1, Math.ceil((u.untilMs - Date.now()) / 60_000))}분 안에 되돌릴 수 있어요</span>
           </span>
           <span className="grow" />

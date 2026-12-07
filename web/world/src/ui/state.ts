@@ -757,7 +757,7 @@ export function apply(raw: unknown): void {
           members: [],
           chats: {},
           selectedId: null,
-          protocolMismatch: `데몬과 화면의 버전이 달라요 (데몬 ${protocol}, 화면 ${PROTOCOL_VERSION}). 둘을 같은 판으로 다시 띄워 주세요.`,
+          protocolMismatch: `고담비와 화면의 버전이 달라요(고담비 ${protocol}, 화면 ${PROTOCOL_VERSION}). 둘을 같은 버전으로 다시 실행해 주세요.`,
         });
         return;
       }
@@ -1038,7 +1038,7 @@ export function apply(raw: unknown): void {
         routeFlash: {
           name: msg.name as string,
           created: Boolean(msg.created),
-          fork: String(msg.how ?? '').includes('갈래'),
+          fork: /갈래|복제/.test(String(msg.how ?? '')),
           at: Date.now(),
         },
         lastRoute: {
@@ -1316,7 +1316,7 @@ export function uploadFiles(files: File[], memberId: string): void {
   const ok = files.filter((f) => f.size > 0 && f.size <= MAX_UPLOAD);
   const tooBig = files.filter((f) => f.size > MAX_UPLOAD);
   for (const f of tooBig) {
-    notify({ tone: 'warn', title: '파일이 너무 커요', body: `${f.name} — 10MB 까지 올릴 수 있어요.`, memberId: null, taskId: null });
+    notify({ tone: 'warn', title: '파일이 너무 커요', body: `${f.name} — 10MB까지 첨부할 수 있어요.`, memberId: null, taskId: null });
   }
   if (ok.length === 0) return;
   uploadBatch = { memberId, expected: (uploadBatch?.memberId === memberId ? uploadBatch.expected : 0) + ok.length, paths: uploadBatch?.memberId === memberId ? uploadBatch.paths : [] };
@@ -1355,7 +1355,7 @@ function flushUploads(): void {
 export function reportPreText(report: ReportInfo): string {
   const path = (state.reportsDir ? `${state.reportsDir}/${report.file}` : report.file).replace(/\\/g, '/');
   const task = taskOfReport(state.tasks, report, state.members);
-  const about = `리포트 「${report.title}」(${path})를 보고`;
+  const about = `보고서 「${report.title}」(${path})를 보고`;
   if (!task) return `${about} `;
   const line = (task.text.split('\n').find((l) => l.trim()) ?? '').trim().replace(/^목표:\s*/, '');
   const short = Array.from(line).length > 30 ? `${Array.from(line).slice(0, 29).join('')}…` : line;
@@ -1386,7 +1386,7 @@ export function routeText(text: string, target?: string, fromBar = !target, mode
   bridge.send({ type: 'route', text, ...(target ? { target } : {}), ...(model ? { model } : {}) });
   // 답이 끝내 오지 않아도 칸이 잠겨 있지 않게(분류기 상한 120초 + 여유).
   window.clearTimeout(routeTimer);
-  routeTimer = window.setTimeout(() => routeFailed('분류가 너무 오래 걸려요. 다시 시켜 주세요.'), 150_000);
+  routeTimer = window.setTimeout(() => routeFailed('세션 자동 선택이 너무 오래 걸려요. 다시 시켜 주세요.'), 150_000);
 }
 
 function routeFailed(message: string): void {
@@ -1493,13 +1493,13 @@ function onTaskEnded(task: Task): void {
   const ok = task.status === 'done';
   const stillWorking = ok && state.members.find((m) => m.id === task.to)?.status.state === 'background';
   if (stillWorking) {
-    notify({ tone: 'ok', title: `${name} · 뒤에서 계속 일해요`, body: `#${task.id} ${firstLine(task.text)}\n끝나면 이어서 알려 줘요.`, memberId: task.to, taskId: task.id });
+    notify({ tone: 'ok', title: `${name} · 백그라운드에서 계속 일해요`, body: `#${task.id} ${firstLine(task.text)}\n끝나면 이어서 알려 줘요.`, memberId: task.to, taskId: task.id });
     return;
   }
   const asking = ok && asksUser(task.result);
   notify({
     tone: ok ? (asking ? 'warn' : 'ok') : 'bad',
-    title: `${name} · ${asking ? '네 답을 기다려요' : ok ? '일을 끝냈어요' : '일이 멈췄어요'}`,
+    title: `${name} · ${asking ? '답변을 기다리고 있어요' : ok ? '일을 끝냈어요' : '일이 멈췄어요'}`,
     body: `#${task.id} ${firstLine(task.text)}${!ok && task.result ? `\n${firstLine(task.result)}` : ''}`,
     memberId: task.to,
     taskId: task.id,
@@ -1571,7 +1571,7 @@ export function statusLabel(status: Status): string {
     case 'starting':
       return '깨어나는 중';
     case 'idle':
-      return '한가함';
+      return '대기 중';
     case 'thinking':
       return '생각 중';
     case 'responding':
@@ -1581,7 +1581,7 @@ export function statusLabel(status: Status): string {
     case 'waiting_permission':
       return '승인 기다림';
     case 'background':
-      return status.count > 1 ? `뒤에서 일하는 중 · ${status.count}건` : '뒤에서 일하는 중';
+      return status.count > 1 ? `백그라운드 작업 중 · ${status.count}건` : '백그라운드 작업 중';
     case 'failed':
       return '멈춤';
   }
@@ -1614,13 +1614,13 @@ export function contextRatio(member: Member): number | null {
 // 게이지에 올렸을 때 보이는 글.
 export function contextLabel(member: Member): string {
   const context = member.context;
-  if (!context) return '컨텍스트 사용량을 아직 몰라요';
+  if (!context) return '대화 길이를 아직 몰라요';
   const man = (n: number): string => `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)}만`;
   if (state.rotateTokens > 0) {
     const left = Math.max(0, state.rotateTokens - context.used_tokens);
-    return `대화 기억 ${man(context.used_tokens)} / ${man(state.rotateTokens)} · 새 세션으로 넘어가기까지 약 ${man(left)}`;
+    return `대화 길이 ${man(context.used_tokens)} / ${man(state.rotateTokens)} · 새 세션으로 넘어가기까지 약 ${man(left)}`;
   }
-  return `대화 기억 ${man(context.used_tokens)} / ${man(context.window_tokens)}`;
+  return `대화 길이 ${man(context.used_tokens)} / ${man(context.window_tokens)}`;
 }
 
 export function modelLabel(models: ModelOption[], id: string | null): string {

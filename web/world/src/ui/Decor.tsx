@@ -76,7 +76,7 @@ function SpeciesRows({ animal }: { animal: boolean }) {
   if (available.length === 0 || members.length === 0) return null;
   return (
     <div className="decor-species">
-      <div className="decor-label">구성원마다 동물 종류{animal ? '' : ' (동물 모습일 때 보여요)'} · 고르면 바로 저장돼요</div>
+      <div className="decor-label">세션마다 동물 종류{animal ? '' : ' (동물 모습일 때 보여요)'} · 선택하면 바로 저장돼요</div>
       <div className="decor-species-grid">
       {members.map((member) => {
         const wanted = member.look?.species;
@@ -130,7 +130,7 @@ export function AvatarSettings() {
       <div className="avatar-row">
         <div className="avatar-row-text">
           <b>모습</b>
-          <span className="dim">{asked ? '바꾸는 중이에요' : !connected ? '데몬에 붙으면 바꿀 수 있어요' : '바꾸면 화면이 한 번 새로 열려요'}</span>
+          <span className="dim">{asked ? '바꾸는 중이에요' : !connected ? '고담비에 연결되면 바꿀 수 있어요' : '바꾸면 화면이 한 번 새로 열려요'}</span>
         </div>
       </div>
       <div className="pick-kinds" role="radiogroup" aria-label="캐릭터 모습">
@@ -163,7 +163,7 @@ export function DecorPanel({ state }: { state: DecorState }) {
     );
   };
   const cancel = (): void => {
-    if (state.dirty && !window.confirm('바꾼 것을 저장하지 않고 그만둘까요?')) return;
+    if (state.dirty && !window.confirm('바꾼 것을 저장하지 않고 취소할까요?')) return;
     send({ type: 'cancel' });
   };
   const reset = (): void => {
@@ -173,7 +173,7 @@ export function DecorPanel({ state }: { state: DecorState }) {
     <section className="decor" aria-label="방 꾸미기">
       <header className="decor-head">
         <b>방 꾸미기</b>
-        <span className="decor-tip">가구를 끌어 옮겨요 · R 돌리기 · Delete 빼기</span>
+        <span className="decor-tip">가구를 끌어 옮겨요 · R 회전 · Delete 삭제</span>
       </header>
 
       {selected ? (
@@ -187,13 +187,13 @@ export function DecorPanel({ state }: { state: DecorState }) {
               <input type="color" value={selected.color ?? '#5fa39b'} onChange={(e) => send({ type: 'color', color: e.target.value })} />
             </label>
           )}
-          <Button size="sm" label="빼기" variant="ghost" onClick={() => send({ type: 'remove' })} />
+          <Button size="sm" label="삭제" variant="ghost" onClick={() => send({ type: 'remove' })} />
         </div>
       ) : (
-        <div className="decor-row decor-hint">가구를 누르면 돌리거나 뺄 수 있어요.</div>
+        <div className="decor-row decor-hint">가구를 누르면 회전하거나 삭제할 수 있어요.</div>
       )}
 
-      <div className="decor-label">더하기</div>
+      <div className="decor-label">추가</div>
       <div className="decor-add">
         {ADDABLE.map((item) => (
           <button key={item.kind} type="button" className="decor-chip" onClick={() => send({ type: 'add', kind: item.kind })}>

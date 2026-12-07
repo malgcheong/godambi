@@ -520,7 +520,7 @@ pub fn mark(dir: &Path, files: &[String], read: Option<bool>, decided: Option<bo
     // 지워진 리포트의 표시는 버린다.
     seen.read.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
     seen.decided.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
-    save_seen(dir, &seen).context("리포트 표시를 적지 못했어요")
+    save_seen(dir, &seen).context("보고서 읽음 표시를 저장하지 못했어요")
 }
 
 /// 리포트마다 프로젝트·주제를 적어 두는 파일(리포트 폴더 바로 아래). 숨은 파일이라 목록에는 나오지 않는다.
@@ -561,7 +561,7 @@ pub fn file(dir: &Path, shelf: &Shelf, files: &[String], project: Option<&str>, 
         bail!("한 번에 1~{MAX_MARK}개까지 옮길 수 있어요");
     }
     if project.is_none() && topic.is_none() {
-        bail!("옮길 프로젝트나 주제를 정해 주세요");
+        bail!("옮길 프로젝트나 주제를 선택해 주세요");
     }
     if let Some(key) = project.filter(|key| !key.is_empty())
         && !shelf.projects.iter().any(|(k, _)| k == key)
@@ -588,7 +588,7 @@ pub fn file(dir: &Path, shelf: &Shelf, files: &[String], project: Option<&str>, 
     }
     // 지워진 리포트의 자리는 버린다.
     filed.files.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
-    save_filed(dir, &filed).context("리포트의 프로젝트를 적지 못했어요")
+    save_filed(dir, &filed).context("보고서의 프로젝트를 저장하지 못했어요")
 }
 
 fn read_head(path: &Path, limit: usize) -> String {
@@ -693,7 +693,7 @@ pub fn resolve(dir: &Path, file: &str) -> Result<PathBuf> {
         && report_kind(relative) != Kind::None
         && relative.components().all(|c| matches!(c, Component::Normal(_)));
     if !safe {
-        bail!("리포트 파일 이름이 올바르지 않아요: `{file}`");
+        bail!("보고서 파일 이름이 올바르지 않아요: `{file}`");
     }
     // 조각마다 붙여서 이 OS 의 구분자로 맞춘다(탐색기는 `/` 섞인 경로를 못 고른다).
     let mut path = dir.to_path_buf();
@@ -710,7 +710,7 @@ pub const TRASH_DIR: &str = "_지운것";
 pub fn trash(dir: &Path, file: &str) -> Result<PathBuf> {
     let mut from = resolve(dir, file)?;
     if !from.is_file() {
-        bail!("리포트가 없어요: `{file}`");
+        bail!("보고서가 없어요: `{file}`");
     }
     let mut to = resolve(&dir.join(TRASH_DIR), file)?;
     // `<연-월>/<폴더>/index.html` 은 폴더째 옮긴다(그림·자료가 함께 있다).
@@ -741,7 +741,7 @@ pub fn open_in_explorer(dir: &Path, file: Option<&str>) -> Result<()> {
         Some(file) => {
             let path = resolve(dir, file)?;
             if !path.is_file() {
-                bail!("리포트 `{file}` 이 없어요");
+                bail!("보고서 `{file}` 파일이 없어요");
             }
             // explorer 는 `/select,` 와 경로를 한 인자로 받는다.
             command.arg(format!("/select,{}", path.display()));
@@ -751,18 +751,18 @@ pub fn open_in_explorer(dir: &Path, file: Option<&str>) -> Result<()> {
         }
     }
     // explorer 는 창을 띄운 뒤 곧 1 로 끝나기도 한다. 띄우는 데 성공했는지만 본다.
-    command.spawn().context("탐색기를 띄우지 못했어요")?;
+    command.spawn().context("폴더를 열지 못했어요")?;
     Ok(())
 }
 
 /// 리포트 폴더 안의 파일 하나를 읽는다. 폴더 밖을 가리키면 거절한다.
 pub fn read(dir: &Path, file: &str) -> Result<String> {
     let path = resolve(dir, file)?;
-    let meta = std::fs::metadata(&path).with_context(|| format!("리포트 `{file}` 이 없어요"))?;
+    let meta = std::fs::metadata(&path).with_context(|| format!("보고서 `{file}` 파일이 없어요"))?;
     if meta.len() > MAX_BYTES {
-        bail!("리포트 `{file}` 이 너무 커요({} KB). 탐색기에서 열어 주세요", meta.len() / 1024);
+        bail!("보고서 `{file}` 파일이 너무 커요({} KB). 폴더에서 직접 열어 주세요", meta.len() / 1024);
     }
-    let bytes = std::fs::read(&path).with_context(|| format!("리포트 `{file}` 을 읽지 못했어요"))?;
+    let bytes = std::fs::read(&path).with_context(|| format!("보고서 `{file}` 파일을 읽지 못했어요"))?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
@@ -972,7 +972,7 @@ mod tests {
         let text = manual(Path::new("D:\\workspace_idle\\reports"));
         assert!(text.contains("`D:/workspace_idle/reports/<연-월>/`"));
         assert!(text.contains("## 확인 못 한 것 · 추정"));
-        assert!(text.starts_with("---\nname: 리포트 쓰기\n"));
+        assert!(text.starts_with("---\nname: 보고서 쓰기\n"));
         assert!(text.contains("\n## 절차\n\n1. 결과물 하나 고르기"));
         // 글 양식이 통째로 들어가고, 채우는 자리 표시는 남지 않는다.
         assert!(text.contains(&format!("```markdown\n{TEMPLATE}```")));

@@ -29,7 +29,7 @@ struct ConnectView: View {
           .shadow(color: ink.opacity(0.18), radius: 10, y: 6)
         VStack(spacing: 8) {
           Text("고담비").font(.system(size: 40, weight: .heavy, design: .rounded))
-          Text("맥에서 일하는 AI 세션들을\n아이폰에서 보고 챙겨요")
+          Text("맥에서 일하는 AI 세션들을\n아이폰에서 보고 관리해요")
             .font(.headline)
             .multilineTextAlignment(.center)
             .opacity(0.8)
@@ -50,7 +50,7 @@ struct ConnectView: View {
             problem = nil
             typing = true
           } label: {
-            Label("주소 직접 넣기", systemImage: "keyboard").frame(maxWidth: .infinity)
+            Label("주소 직접 입력", systemImage: "keyboard").frame(maxWidth: .infinity)
           }
           .buttonStyle(Chunky(fill: .white, text: ink))
 
@@ -64,7 +64,7 @@ struct ConnectView: View {
           if let problem {
             Text(problem).font(.footnote.weight(.semibold)).foregroundStyle(.red)
           }
-          Text("맥의 고담비 → 설정 → 원격 접속에서 QR을 띄워 주세요.\n아이폰에 Tailscale이 켜져 있어야 맥에 닿아요.")
+          Text("맥의 고담비 → 설정 → 원격 접속에서 QR을 열어 주세요.\n아이폰에 Tailscale이 켜져 있어야 맥에 연결돼요.")
             .font(.footnote)
             .multilineTextAlignment(.center)
             .foregroundStyle(ink.opacity(0.7))
@@ -101,7 +101,7 @@ struct ConnectView: View {
       Button("연결") { use(address) }
       Button("취소", role: .cancel) {}
     } message: {
-      Text("맥의 고담비 원격 접속 주소를 넣어 주세요.")
+      Text("맥의 고담비 원격 접속 주소를 입력해 주세요.")
     }
   }
 
@@ -145,7 +145,7 @@ struct ScannerSheet: View {
       ZStack {
         Color.black.ignoresSafeArea()
         if denied || AVCaptureDevice.default(for: .video) == nil {
-          Text(denied ? "카메라를 쓸 수 없어요.\n설정 → 고담비 → 카메라를 켜 주세요." : "이 기기에는 카메라가 없어요.\n주소를 직접 넣어 주세요.")
+          Text(denied ? "카메라를 쓸 수 없어요.\n설정 → 고담비 → 카메라를 켜 주세요." : "이 기기에는 카메라가 없어요.\n주소를 직접 입력해 주세요.")
             .multilineTextAlignment(.center)
             .foregroundStyle(.white)
             .padding()
@@ -155,7 +155,7 @@ struct ScannerSheet: View {
           RoundedRectangle(cornerRadius: 24).stroke(.white, lineWidth: 3).frame(width: 240, height: 240)
         }
       }
-      .navigationTitle("맥의 QR 찍기")
+      .navigationTitle("맥의 QR 스캔")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("닫기") { dismiss() } } }
     }

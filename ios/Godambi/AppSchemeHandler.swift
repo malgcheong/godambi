@@ -94,7 +94,7 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
             type: http.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream",
             body: data ?? Data())
         } else {
-          let message = error?.localizedDescription ?? "맥에 닿지 못했어요"
+          let message = error?.localizedDescription ?? "맥에 연결하지 못했어요"
           self.finish(task, status: 502, type: "text/plain; charset=utf-8", body: Data(message.utf8))
         }
       }

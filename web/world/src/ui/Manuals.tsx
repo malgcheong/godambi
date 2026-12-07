@@ -59,7 +59,7 @@ const isLong = (text: string): boolean => text.length > 420 || text.includes('``
 
 function ManualRead({ body }: { body: string }) {
   const parts = sections(body);
-  if (!parts.length) return <p className="empty">본문이 비어 있어요. 「고치기」로 절차를 적어 주세요.</p>;
+  if (!parts.length) return <p className="empty">본문이 비어 있어요. 「수정」으로 절차를 적어 주세요.</p>;
   // 이어진 짧은 칸은 한 줄에 나란히, 「절차」와 긴 칸은 한 줄을 다 쓴다.
   const rows: ReactNode[] = [];
   let run: Section[] = [];
@@ -138,7 +138,7 @@ export function Manuals({ switcher, initial }: { switcher?: ReactNode; initial?:
       setDraft(loaded);
       setSaved(loaded);
       setFile(doc.file);
-      if (kind === 'save') setNote('저장했어요. 식구들은 다음에 일을 시작할 때부터 이 매뉴얼을 알아요.');
+      if (kind === 'save') setNote('저장했어요. 세션들은 다음에 일을 시작할 때부터 이 매뉴얼을 알아요.');
     }
     setLoading(false);
   }, [doc]);
@@ -183,7 +183,7 @@ export function Manuals({ switcher, initial }: { switcher?: ReactNode; initial?:
       <div className="sheet-head">
         <h2>{switcher ? '노트' : '매뉴얼'}</h2>
         {switcher}
-        <span className="dim">식구가 일을 받을 때 이 목록을 보고 맞는 매뉴얼을 찾아 읽어요. 같은 일을 두 번째로 하면 남길지 한 번 물어봐요.</span>
+        <span className="dim">세션이 일을 받을 때 이 목록을 보고 맞는 매뉴얼을 찾아 읽어요. 같은 일을 두 번째로 하면 남길지 한 번 물어봐요.</span>
         <span className="grow" />
       </div>
       <div className="manuals">
@@ -206,7 +206,7 @@ export function Manuals({ switcher, initial }: { switcher?: ReactNode; initial?:
           {manuals.length === 0 && <div className="lane-empty">아직 매뉴얼이 없어요. 일이 쌓이면 자동으로 생겨요.</div>}
         </nav>
         {file === undefined ? (
-          <div className="empty">왼쪽에서 고르면 내용을 보고 고칠 수 있어요.</div>
+          <div className="empty">왼쪽에서 선택하면 내용을 보고 수정할 수 있어요.</div>
         ) : !editing ? (
           <div className="mread">
             <header className="mread-head">
@@ -218,7 +218,7 @@ export function Manuals({ switcher, initial }: { switcher?: ReactNode; initial?:
                   <span>{draft.owner ? `담당 ${memberName(members, draft.owner)}` : '누구나 써요'}</span>
                 </p>
               </div>
-              <Button label="고치기" size="sm" isDisabled={loading} onClick={() => setEditing(true)} />
+              <Button label="수정" size="sm" isDisabled={loading} onClick={() => setEditing(true)} />
             </header>
             {!loading && <ManualRead body={draft.body} />}
           </div>
@@ -246,7 +246,7 @@ export function Manuals({ switcher, initial }: { switcher?: ReactNode; initial?:
             </div>
             <TextInput
               label="언제 쓰나"
-              description="이 한 줄을 보고 식구가 쓸지 말지를 정해요."
+              description="이 한 줄을 보고 세션이 쓸지 말지를 정해요."
               value={draft.description}
               width="100%"
               onChange={(value) => change({ description: value })}
@@ -275,11 +275,11 @@ export function Manuals({ switcher, initial }: { switcher?: ReactNode; initial?:
               {typeof file === 'string' &&
                 (confirming ? (
                   <>
-                    <Button label="정말 치우기" variant="destructive" onClick={remove} />
-                    <Button label="그만두기" onClick={() => setConfirming(false)} />
+                    <Button label="정말 삭제" variant="destructive" onClick={remove} />
+                    <Button label="취소" onClick={() => setConfirming(false)} />
                   </>
                 ) : (
-                  <Button label="치우기" variant="ghost" isDisabled={!connected} onClick={() => setConfirming(true)} />
+                  <Button label="삭제" variant="ghost" isDisabled={!connected} onClick={() => setConfirming(true)} />
                 ))}
               <span className="manual-note">{note || (dirty ? '저장하지 않은 내용이 있어요.' : '')}</span>
               <span className="grow" />

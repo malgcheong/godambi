@@ -19,13 +19,13 @@
 
 ## ✨ 무엇을 하나
 
-Claude Code(원하면 Codex CLI) 세션 여러 개를 「구성원」으로 둡니다. 구성원들은 3D 체육관에서 일하고 쉬고, 오른쪽에서 한 명씩 골라 대화합니다.
+Claude Code(원하면 Codex CLI) 세션을 여러 개 둡니다. 세션들은 3D 체육관에서 일하고 쉬고, 오른쪽에서 하나씩 골라 대화합니다.
 
-- 🏊 **한눈에 보는 체육관**: 누가 일하고 누가 쉬는지, 지금 무슨 툴을 쓰는지 방에서 바로 보입니다.
-- 📮 **시키기 한 칸**: 아래 칸에 할 일을 쓰면 알맞은 세션으로 보내고, 맞는 세션이 없으면 새로 만듭니다.
-- 🤝 **구성원끼리 일 넘기기**: `dambi assign` 으로 서로 일을 맡기고 결과를 돌려받습니다. 저장소 일은 worktree 를 따로 떠 줍니다.
+- 🏊 **한눈에 보는 체육관**: 누가 일하고 누가 쉬는지, 지금 무슨 도구를 쓰는지 방에서 바로 보입니다.
+- 📮 **시키기 입력창 하나**: 아래 입력창에 할 일을 쓰면 알맞은 세션으로 보내고, 맞는 세션이 없으면 새로 만듭니다.
+- 🤝 **세션끼리 일 넘기기**: `dambi assign` 으로 서로 일을 맡기고 결과를 돌려받습니다. 저장소 일은 worktree 를 따로 떠 줍니다.
 - 🧠 **기억과 매뉴얼**: 주제마다 기억이 쌓이고, 자주 하는 일은 매뉴얼로 남겨 다음 세션이 그대로 따릅니다.
-- ♻️ **끊기지 않는 대화**: 컨텍스트가 차면 인계서를 받아 새 세션으로 갈아 끼웁니다. 채팅은 그대로 이어집니다.
+- ♻️ **끊기지 않는 대화**: 대화가 길어지면 인계 요약을 받아 새 세션으로 교체합니다. 채팅은 그대로 이어집니다.
 - 📱 **아이폰 승인**: 셸 명령 승인을 아이폰 알림으로 받아 밖에서도 허용하거나 거절합니다.
 
 <table>
@@ -52,15 +52,15 @@ curl -fsSL https://raw.githubusercontent.com/malgcheong/godambi/main/install.sh 
 irm https://raw.githubusercontent.com/malgcheong/godambi/main/install.ps1 | iex
 ```
 
-띄우면 브라우저(또는 앱 창)로 `http://127.0.0.1:47610/` 이 열립니다. 「설정 → AI 연결」 에서 Claude Code 가 「연결됨」 인지 보고, 아래 칸에 첫 일을 시켜 보세요.
+실행하면 브라우저(또는 앱 창)로 `http://127.0.0.1:47610/` 이 열립니다. 「설정 → AI 연결」 에서 Claude Code 가 「연결됨」 인지 보고, 아래 입력창에 첫 일을 시켜 보세요.
 
 > **준비물**: 로그인된 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 2.1.280 이상. Codex CLI 는 선택입니다.
 > 소스에서 빌드하려면 Rust 1.85+ 와 Node 22 가 필요합니다 → [사용 안내](docs/guide.md#소스에서--macos--linux)
 
 > [!WARNING]
-> 구성원 하나하나가 실제 CLI 프로세스이고, 작업 폴더에서 셸 명령을 실행하고 파일을 고칩니다.
+> 세션 하나하나가 실제 CLI 프로세스이고, 작업 폴더에서 셸 명령을 실행하고 파일을 고칩니다.
 > 셸 명령은 기본으로 화면에서 승인을 받아야 실행됩니다. 「묻지 않고 허용」(`session_approval = "auto"`)은 믿을 수 있는 폴더에서만 켜세요.
-> 구성원이 일하는 만큼 각 서비스의 구독 사용량(또는 API 비용)을 씁니다.
+> 세션이 일하는 만큼 각 서비스의 구독 사용량(또는 API 비용)을 씁니다.
 
 ## 🧩 구성
 
@@ -86,16 +86,16 @@ cargo test -p nh-proto -p nh-daemon -p nh-cli     # CI 와 같은 시험
 
 ## ✍️ 코드 서명 정책 (Code signing policy)
 
-Windows 묶음은 SignPath Foundation 의 오픈소스 무료 서명을 받으려고 준비 중입니다.
+Windows 설치 파일은 SignPath Foundation 의 오픈소스 무료 서명을 받으려고 준비 중입니다.
 승인되면: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 - 이 저장소의 GitHub Actions([release.yml](.github/workflows/release.yml))가 태그된 소스로 빌드한 실행 파일만 서명합니다.
 - 커밋·검토: [malgcheong](https://github.com/malgcheong) / 서명 승인(매번): [malgcheong](https://github.com/malgcheong)
 - 개인정보: 이 프로그램은 사용자나 설치·운영하는 사람이 요청하지 않는 한 어떤 정보도 다른 네트워크 시스템으로 보내지 않습니다.
   데몬은 127.0.0.1 에만 열립니다. 직접 고른 에이전트 CLI(Claude Code, Codex)는 각 회사의 약관에 따라 그 회사와 통신하고,
-  아이폰 알림 중계기는 휴대폰을 짝지었을 때만 씁니다. → [개인정보 처리방침](https://godambi.dev/privacy)
+  아이폰 알림 서버는 휴대폰을 등록했을 때만 씁니다. → [개인정보 처리방침](https://godambi.dev/privacy)
 
 ## 📄 라이선스
 
 코드는 [MIT](LICENSE) 입니다. 「고담비」·「GoDambi」 이름, 로고·앱 아이콘, 캐릭터 모델은 MIT 에 들어가지 않습니다.
-갈래(fork)를 내놓을 때는 다른 이름과 아이콘을 써 주세요 → [TRADEMARKS.md](TRADEMARKS.md), [ASSETS-LICENSE.md](ASSETS-LICENSE.md)
+포크(fork)를 내놓을 때는 다른 이름과 아이콘을 써 주세요 → [TRADEMARKS.md](TRADEMARKS.md), [ASSETS-LICENSE.md](ASSETS-LICENSE.md)

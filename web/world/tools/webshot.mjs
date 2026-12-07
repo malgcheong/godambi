@@ -42,7 +42,7 @@ for (const step of steps.length ? steps : ['first']) {
     await page.locator('.composer .chip-editor').press('Enter');
     await page.waitForTimeout(3500);
     await shot('chat-working');
-    await page.waitForFunction(() => document.querySelector('.pill')?.textContent === '한가함', null, { timeout: 180000 });
+    await page.waitForFunction(() => document.querySelector('.pill')?.textContent === '대기 중', null, { timeout: 180000 });
     await page.waitForTimeout(1200);
     await shot('chat-done');
   } else if (step === 'editor') {
@@ -62,7 +62,7 @@ for (const step of steps.length ? steps : ['first']) {
   } else if (step === 'board') {
     await open('?time=14');
     const idle = () =>
-      page.waitForFunction(() => document.querySelector('.chat-head .pill')?.textContent === '한가함', null, { timeout: 240000 });
+      page.waitForFunction(() => document.querySelector('.chat-head .pill')?.textContent === '대기 중', null, { timeout: 240000 });
     // 막내에게 툴을 쓰는 일 하나와 말만 하는 것 하나를 시킨다.
     await page.locator('.chip:not(.add)').last().click();
     const box = page.locator('.composer .chip-editor');
@@ -140,7 +140,7 @@ for (const step of steps.length ? steps : ['first']) {
     const box = page.locator('.composer .chip-editor');
     await box.fill(`업무 #${last}「시험」에 이어서 "네" 라고만 한 줄로 답해 줘.`);
     await box.press('Enter');
-    await page.waitForFunction(() => document.querySelector('.chat-head .pill')?.textContent === '한가함', null, { timeout: 240000 }).catch(() => errors.push('막내 답이 4분 안에 안 끝남'));
+    await page.waitForFunction(() => document.querySelector('.chat-head .pill')?.textContent === '대기 중', null, { timeout: 240000 }).catch(() => errors.push('막내 답이 4분 안에 안 끝남'));
     await page.getByRole('radio', { name: /업무/ }).click({ force: true });
     await page.waitForTimeout(800);
     // 앞에서 연 업무 상세가 다시 열려 있으면 닫는다.
@@ -155,7 +155,7 @@ for (const step of steps.length ? steps : ['first']) {
     // 자동으로 잇기: 그냥 보낸 말은 바로 전 업무에 이어 붙고, 「새 업무」를 누르고 보낸 말은 새 흐름이 된다.
     const tasksOf = () => page.evaluate(() => window.__ui.tasks().filter((t) => t.to === 'tester').sort((a, b) => a.id - b.id));
     const waitIdle = () =>
-      page.waitForFunction(() => document.querySelector('.chat-head .pill')?.textContent === '한가함', null, { timeout: 240000 }).catch(() => errors.push('막내 답이 4분 안에 안 끝남'));
+      page.waitForFunction(() => document.querySelector('.chat-head .pill')?.textContent === '대기 중', null, { timeout: 240000 }).catch(() => errors.push('막내 답이 4분 안에 안 끝남'));
     if (await page.locator('.detail-title').count()) await page.getByRole('button', { name: /흐름으로|보드로|원래 일로/ }).first().click();
     await page.locator('.chip:not(.add)').last().click();
     await box.fill('"응" 이라고만 한 줄로 답해 줘.');
@@ -464,7 +464,7 @@ for (const step of steps.length ? steps : ['first']) {
     const rows = await page.locator('.trash-row').count();
     const listed = await page.locator('.trash-title', { hasText: id }).count();
     await shot('trash-1-list');
-    await page.locator('.trash-row', { hasText: id }).getByRole('button', { name: '되살리기' }).click();
+    await page.locator('.trash-row', { hasText: id }).getByRole('button', { name: '복원' }).click();
     await page.waitForTimeout(900);
     const leftRows = await page.locator('.trash-row').count();
     await page.getByRole('radio', { name: '보드' }).click({ force: true });

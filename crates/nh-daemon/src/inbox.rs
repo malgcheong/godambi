@@ -35,7 +35,7 @@ pub fn safe_name(name: &str) -> String {
 /// `stamp` 는 현지 시각 `YYYY-MM-DD_HHMMSS`.
 pub fn save(data_dir: &Path, stamp: &str, name: &str, data_b64: &str) -> Result<(PathBuf, u64)> {
     if data_b64.len() > MAX_BYTES / 3 * 4 + 8 {
-        bail!("파일이 너무 커요(10MB 까지)");
+        bail!("파일이 너무 커요(10MB까지)");
     }
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_b64.trim())
@@ -44,7 +44,7 @@ pub fn save(data_dir: &Path, stamp: &str, name: &str, data_b64: &str) -> Result<
         bail!("빈 파일이에요");
     }
     if bytes.len() > MAX_BYTES {
-        bail!("파일이 너무 커요(10MB 까지)");
+        bail!("파일이 너무 커요(10MB까지)");
     }
     let (day, time) = stamp.split_once('_').unwrap_or((stamp, "000000"));
     let folder = dir(data_dir).join(day);

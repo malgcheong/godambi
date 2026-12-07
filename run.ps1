@@ -24,7 +24,7 @@ $src = @((Join-Path $PSScriptRoot 'target\release'), (Join-Path $PSScriptRoot 't
     Where-Object { Test-Path (Join-Path $_ 'godambi-daemon.exe') } |
     Sort-Object { (Get-Item (Join-Path $_ 'godambi-daemon.exe')).LastWriteTime } -Descending |
     Select-Object -First 1
-if (-not $src) { throw '빌드한 실행 파일이 없어요. 먼저 cargo build 를 실행하세요.' }
+if (-not $src) { throw '빌드한 실행 파일이 없어요. 먼저 cargo build를 실행하세요.' }
 
 if ($Restart) {
     Get-Process godambi-app, godambi-daemon -ErrorAction SilentlyContinue | Stop-Process -Force -Confirm:$false
@@ -39,7 +39,7 @@ function Copy-Part([string]$name) {
 if (-not (Get-Process godambi-daemon -ErrorAction SilentlyContinue)) {
     Copy-Part 'godambi-daemon'
     # dambi 는 데몬 옆에 있어야 데몬이 찾는다. 에이전트가 쓰는 중일 수 있어 실패해도 넘어간다.
-    try { Copy-Part 'dambi' } catch { Write-Warning "dambi.exe 를 바꾸지 못했어요: $_" }
+    try { Copy-Part 'dambi' } catch { Write-Warning "dambi.exe를 바꾸지 못했어요: $_" }
     # 데몬은 콘솔 프로그램이라 그냥 띄우면 터미널 창이 하나 따라 뜬다. 창은 숨기고 로그는 dist\godambi-daemon.log 로 받는다.
     # 직전 실행의 로그는 godambi-daemon.log.old 로 하나 남긴다(갑자기 꺼졌을 때 원인을 보려고).
     $log = Join-Path $dist 'godambi-daemon.log'

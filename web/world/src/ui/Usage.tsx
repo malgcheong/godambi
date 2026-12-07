@@ -44,7 +44,7 @@ export function tokens(n: number): string {
 
 export function workTime(ms: number): string {
   const minutes = Math.round(ms / 60000);
-  if (minutes < 1) return ms > 0 ? '1분 안' : '0분';
+  if (minutes < 1) return ms > 0 ? '1분 미만' : '0분';
   return minutes < 60 ? `${minutes}분` : `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`;
 }
 
@@ -79,7 +79,7 @@ function DailyBars({ days, byDay, members }: { days: string[]; byDay: Map<string
   return (
     <section className="usage-chart">
       <h3>하루 비용 · 최근 30일</h3>
-      <div className="bars" onMouseLeave={() => setHover(null)} role="img" aria-label="최근 30일 하루 비용 막대 그림. 아래 표에 같은 내용이 있어요.">
+      <div className="bars" onMouseLeave={() => setHover(null)} role="img" aria-label="최근 30일 하루 비용 막대 그래프. 아래 표에 같은 내용이 있어요.">
         {days.map((day, i) => (
           <button
             key={day}
@@ -156,7 +156,7 @@ export function UsageView() {
   return (
     <div className="sheet-body usage-view">
       <div className="sheet-head">
-        <span className="dim">비용은 API 가격으로 셈한 값이에요. 이 화면을 만든 뒤의 일부터 쌓여요.</span>
+        <span className="dim">비용은 API 가격으로 계산한 값이에요. 이 화면을 만든 뒤의 일부터 쌓여요.</span>
         <span className="grow" />
         <SegmentedControl label="기간" size="sm" value={range} onChange={(v) => setRange(v as Range)}>
           <SegmentedControlItem value="today" label="오늘" />
@@ -173,7 +173,7 @@ export function UsageView() {
             <div className="stat">
               <span className="stat-label">비용</span>
               <b className="stat-value">{money(total.cost)}</b>
-              <span className="stat-sub">턴 {total.turns}번</span>
+              <span className="stat-sub">응답 {total.turns}번</span>
             </div>
             <div className="stat">
               <span className="stat-label">일한 시간</span>
@@ -197,7 +197,7 @@ export function UsageView() {
                     <th>세션</th>
                     <th className="num">비용</th>
                     <th className="num">일한 시간</th>
-                    <th className="num">턴</th>
+                    <th className="num">응답</th>
                     <th className="num">입력</th>
                     <th className="num">출력</th>
                   </tr>

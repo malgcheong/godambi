@@ -86,35 +86,35 @@ export function Skills({ switcher }: { switcher: ReactNode }) {
   };
 
   const detail = <section className="manual-edit skills-detail" aria-label="스킬 내용">
-        {!picked ? <p className="empty">목록에서 스킬을 고르면 사용 조건과 지침을 볼 수 있어요.</p> : !selected ? <p className="empty">이 스킬은 목록에서 사라졌어요. 다른 스킬을 골라 주세요.</p> : <>
-          {counted && <div><Button label="벽으로 돌아가기" size="sm" onClick={() => setPicked(null)} /></div>}
+        {!picked ? <p className="empty">목록에서 스킬을 선택하면 사용 조건과 지침을 볼 수 있어요.</p> : !selected ? <p className="empty">이 스킬은 목록에서 사라졌어요. 다른 스킬을 선택해 주세요.</p> : <>
+          {counted && <div><Button label="목록으로 돌아가기" size="sm" onClick={() => setPicked(null)} /></div>}
           <div className="memory-meta"><b>{selected.name}</b><p>{selected.description}</p></div>
           {selected.usage && <p className="peg-used-line">{selected.usage.sessions
             ? <><b>세션 {selected.usage.sessions}곳</b>에서 썼어요. 최근 30일에는 {selected.usage.recent}곳, 마지막은 {lastUsed(selected.usage.last_ms)} {ENGINE_NAME[selected.usage.last_engine] ?? selected.usage.last_engine}{selected.usage.last_cwd ? <> · <span className="dim">{selected.usage.last_cwd}</span></> : null}</>
             : <span className="dim">아직 어느 세션도 쓰지 않았어요.</span>}</p>}
-          {marked && <p className={selected.used_by?.length ? 'skill-used-line' : 'dim'}>{selected.used_by?.length ? <><span className="skill-used">고담비 기본</span>고담비가 띄운 {engines(selected.used_by)} 세션이 기본으로 읽어요.</> : '파일만 있고, 고담비가 띄운 세션은 기본으로 읽지 않아요.'}</p>}
+          {marked && <p className={selected.used_by?.length ? 'skill-used-line' : 'dim'}>{selected.used_by?.length ? <><span className="skill-used">고담비 기본</span>고담비가 시작한 {engines(selected.used_by)} 세션이 기본으로 읽어요.</> : '파일만 있고, 고담비가 시작한 세션은 기본으로 읽지 않아요.'}</p>}
           <details className="skill-locations"><summary>파일 위치 {selected.locations.length}곳</summary>
             {selected.locations.map((l) => <p key={`${l.source}/${l.path}`}><b>{l.source}</b><br /><span>{l.path}</span></p>)}
           </details>
           <div><Button label={raw ? '읽기 편하게 보기' : '원문 보기'} size="sm" onClick={() => setRaw(!raw)} /></div>
-          {shown === null ? <p role={docTimedOut ? 'alert' : 'status'}>{!connected ? '연결되면 스킬을 다시 골라 주세요.' : docTimedOut ? '본문을 받지 못했어요. 목록을 다시 읽고 스킬을 골라 주세요.' : '본문을 읽고 있어요.'}</p> : <div className="manual-preview">{raw ? <pre className="skill-raw">{shown}</pre> : <Markdown text={shown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')} />}</div>}
+          {shown === null ? <p role={docTimedOut ? 'alert' : 'status'}>{!connected ? '연결되면 스킬을 다시 선택해 주세요.' : docTimedOut ? '본문을 받지 못했어요. 목록을 새로고침하고 스킬을 선택해 주세요.' : '본문을 읽고 있어요.'}</p> : <div className="manual-preview">{raw ? <pre className="skill-raw">{shown}</pre> : <Markdown text={shown.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')} />}</div>}
         </>}
       </section>;
 
   return <div className="sheet-body skills-sheet">
     <div className="sheet-head">
       <h2>노트</h2>{switcher}
-      <span className="dim">스킬은 식구가 필요할 때 읽는 작업 지침과 도구예요.</span>
+      <span className="dim">스킬은 세션이 필요할 때 읽는 작업 지침과 도구예요.</span>
       <span className="grow" />
-      <Button label="목록 새로 읽기" size="sm" isDisabled={!connected || refreshing} onClick={refresh} />
+      <Button label="새로고침" size="sm" isDisabled={!connected || refreshing} onClick={refresh} />
     </div>
     <div className="skills-toolbar">
       <TextInput label="스킬 찾기" placeholder="이름, 설명, 위치로 찾아요" value={query} width="100%" onChange={setQuery} />
       <span className="dim" role="status">{refreshing ? '목록을 읽고 있어요' : loaded ? `${skills.length}개 중 ${rows.length}개 표시` : '목록을 기다리고 있어요'}</span>
       {marked && <button type="button" className={`skill-filter ${usedOnly ? 'on' : ''}`} aria-pressed={usedOnly} onClick={() => setUsedOnly(!usedOnly)}>고담비 기본만 <span>{usedCount}</span></button>}
-      <p className="dim">발견한 파일 목록이에요. 같은 파일로 연결된 항목은 하나로 모았어요.{marked && ' 「고담비 기본」은 고담비가 띄운 세션이 따로 설정하지 않아도 읽는 스킬이고, 옆에 읽는 엔진을 적었어요. Claude 세션은 사용자 폴더와 플러그인의 스킬을 읽지 않아요(작업 폴더의 스킬과 Claude Code 내장 스킬만 써요).'}</p>
+      <p className="dim">찾은 스킬 파일 목록이에요. 같은 파일로 연결된 항목은 하나로 모았어요.{marked && ' 「고담비 기본」은 고담비가 시작한 세션이 따로 설정하지 않아도 읽는 스킬이고, 옆에 읽는 엔진을 적었어요. Claude 세션은 사용자 폴더와 플러그인의 스킬을 읽지 않아요(작업 폴더의 스킬과 Claude Code 내장 스킬만 써요).'}</p>
       {!connected && <p role="status">연결이 끊겼어요. 다시 연결되면 목록을 읽어요.</p>}
-      {timedOut && <p role="alert">목록을 받지 못했어요. 데몬이 스킬 목록을 지원하는 버전인지 확인하고 다시 읽어 주세요.</p>}
+      {timedOut && <p role="alert">목록을 받지 못했어요. 고담비가 스킬 목록을 지원하는 버전인지 확인하고 새로고침해 주세요.</p>}
       {warnings.map((warning) => <p key={warning} role="status">{warning}</p>)}
     </div>
     {counted ? <div className={`peg-layout ${picked ? 'picked' : ''}`}>
@@ -125,9 +125,9 @@ export function Skills({ switcher }: { switcher: ReactNode }) {
             {shelf.length > 0 && <i className="shelf" style={{ flexGrow: shelf.length }} />}
             {store.length > 0 && <i className="store" style={{ flexGrow: store.length }} />}
           </span>
-          <span><b>{hung.length}</b> 써 본 것</span><span><b>{shelf.length}</b> 선반</span><span><b>{store.length}</b> 창고</span>
+          <span><b>{hung.length}</b> 사용함</span><span><b>{shelf.length}</b> 설치됨(미사용)</span><span><b>{store.length}</b> 플러그인 스킬</span>
         </div>}
-        {hung.length > 0 && <section className="peg-board" aria-label="써 본 스킬">
+        {hung.length > 0 && <section className="peg-board" aria-label="사용한 스킬">
           {hung.map((skill) => {
             const u = skill.usage!;
             const size = u.sessions >= 3 && u.sessions === most ? 'big' : u.sessions >= 3 ? 'mid' : '';
@@ -141,15 +141,15 @@ export function Skills({ switcher }: { switcher: ReactNode }) {
           })}
         </section>}
         {hung.length > 0 && <p className="peg-legend dim"><span className="peg-pips" aria-hidden="true"><i className="hot" /></span>최근 30일에 쓴 세션 <span className="peg-pips" aria-hidden="true"><i /></span>그 전에 쓴 세션 · 점선 패는 30일 넘게 쉰 도구예요.</p>}
-        {shelf.length > 0 && <section className="peg-shelf" aria-label="선반">
-          <h3>선반 <span>깔려 있지만 아직 안 쓴 것 {shelf.length}</span></h3>
+        {shelf.length > 0 && <section className="peg-shelf" aria-label="설치됨(미사용)">
+          <h3>설치됨(미사용) <span>아직 사용하지 않은 스킬 {shelf.length}</span></h3>
           <div className="peg-chips">{shelf.map((skill) => <button type="button" key={skill.id} className={`peg-chip ${picked === skill.id ? 'on' : ''}`} aria-pressed={picked === skill.id} title={skill.description} onClick={() => open(skill.id)}>{skill.name}</button>)}</div>
         </section>}
         {store.length > 0 && <details className="peg-shelf store" open={storeOpen || Boolean(needle)} onToggle={(e) => setStoreOpen(e.currentTarget.open)}>
-          <summary><b>창고</b> <span>플러그인에 딸려 온 파일 {store.length} · 켜져 있는지는 몰라요</span></summary>
+          <summary><b>플러그인 스킬</b> <span>플러그인에 포함된 파일 {store.length} · 켜져 있는지는 알 수 없어요</span></summary>
           <div className="peg-chips">{store.map((skill) => <button type="button" key={skill.id} className={`peg-chip ${picked === skill.id ? 'on' : ''}`} aria-pressed={picked === skill.id} title={skill.description} onClick={() => open(skill.id)}>{skill.name}</button>)}</div>
         </details>}
-        {loaded && !total && <p className="lane-empty">{needle ? '맞는 스킬이 없어요. 다른 단어로 찾아보세요.' : '발견한 스킬이 없어요. 설치한 뒤 목록을 다시 읽어 주세요.'}</p>}
+        {loaded && !total && <p className="lane-empty">{needle ? '맞는 스킬이 없어요. 다른 단어로 찾아보세요.' : '찾은 스킬이 없어요. 설치한 뒤 새로고침해 주세요.'}</p>}
       </div>
       {picked && detail}
     </div> : <div className="manuals skills-layout">
@@ -159,7 +159,7 @@ export function Skills({ switcher }: { switcher: ReactNode }) {
           <span className="manual-desc">{skill.description || '설명이 없는 스킬이에요.'}</span>
           <span className="manual-owner">{skill.used_by?.length ? <span className="skill-used">고담비 기본 · {engines(skill.used_by)}</span> : null}{[...new Set(skill.locations.map((l) => l.source))].join(' · ')}</span>
         </button>)}
-        {loaded && !rows.length && <p className="lane-empty">{needle ? '맞는 스킬이 없어요. 다른 단어로 찾아보세요.' : '발견한 스킬이 없어요. 설치한 뒤 목록을 다시 읽어 주세요.'}</p>}
+        {loaded && !rows.length && <p className="lane-empty">{needle ? '맞는 스킬이 없어요. 다른 단어로 찾아보세요.' : '찾은 스킬이 없어요. 설치한 뒤 새로고침해 주세요.'}</p>}
       </nav>
       {detail}
     </div>}

@@ -390,7 +390,7 @@ impl Translator {
             })),
             TurnOutcome::Error { message } => out.push(Effect::AddItem(ChatItemKind::Notice {
                 level: NoticeLevel::Error,
-                text: format!("턴이 오류로 끝났어요: {message}"),
+                text: format!("응답이 오류로 끝났어요: {message}"),
             })),
         }
         self.set_status(MemberStatus::Idle, out);

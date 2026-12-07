@@ -119,10 +119,10 @@ pub fn validate(edit: &mut ScheduleEdit, shared: &Shared) -> Result<()> {
         bail!("보낼 글이 너무 길어요");
     }
     if minutes_of(&edit.time).is_none() {
-        bail!("시각은 09:30 처럼 적어 주세요");
+        bail!("시각은 09:30처럼 적어 주세요");
     }
     if shared.member_name(&edit.member_id).is_none() {
-        bail!("식구 `{}` 를 찾을 수 없어요", edit.member_id);
+        bail!("`{}` 세션을 찾을 수 없어요", edit.member_id);
     }
     edit.weekdays.sort_unstable();
     edit.weekdays.dedup();
@@ -135,7 +135,7 @@ pub fn validate(edit: &mut ScheduleEdit, shared: &Shared) -> Result<()> {
     if let Some(once) = &mut edit.once {
         *once = once.trim().to_owned();
         if day_of(once).is_none() {
-            bail!("날짜는 2026-11-20 처럼 적어 주세요");
+            bail!("날짜는 2026-11-20처럼 적어 주세요");
         }
         edit.weekdays.clear();
     }
@@ -166,10 +166,10 @@ pub fn broadcast(shared: &Shared) {
 
 /// 예약 글을 구성원에게 보낸다.
 pub fn send(shared: &Shared, schedule: &Schedule) -> Result<()> {
-    let route = shared.route(&schedule.member_id).ok_or_else(|| anyhow::anyhow!("식구 `{}` 가 없어요", schedule.member_id))?;
+    let route = shared.route(&schedule.member_id).ok_or_else(|| anyhow::anyhow!("`{}` 세션이 없어요", schedule.member_id))?;
     route
         .send(Cmd::Send { text: format!("{PREFIX}{}", schedule.text), new_task: true })
-        .map_err(|_| anyhow::anyhow!("식구 `{}` 가 응답하지 않아요", schedule.member_id))
+        .map_err(|_| anyhow::anyhow!("`{}` 세션이 응답하지 않아요", schedule.member_id))
 }
 
 /// 예약을 살피는 작업. 데몬이 내려갈 때까지 돈다.

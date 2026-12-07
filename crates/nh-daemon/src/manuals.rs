@@ -266,7 +266,7 @@ fn body_of(text: &str) -> &str {
 /// 매뉴얼 한 편: (이름, 설명, 담당, 본문).
 pub fn read(data_dir: &Path, file: &str) -> Result<(String, String, Option<String>, String)> {
     let path = path_of(data_dir, file)?;
-    let text = std::fs::read_to_string(&path).with_context(|| format!("매뉴얼 `{file}` 을 읽지 못했어요"))?;
+    let text = std::fs::read_to_string(&path).with_context(|| format!("매뉴얼 `{file}` 파일을 읽지 못했어요"))?;
     let head = front_matter(&text);
     let field = |key: &str| head.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).filter(|v| !v.is_empty());
     Ok((
@@ -286,15 +286,15 @@ fn one_line(text: &str) -> String {
 pub fn save(data_dir: &Path, edit: &ManualEdit) -> Result<String> {
     let name = one_line(&edit.name);
     if name.is_empty() {
-        bail!("매뉴얼 이름을 적어 주세요");
+        bail!("매뉴얼 이름을 입력해 주세요");
     }
     let file = match &edit.file {
         Some(file) => {
             if file.starts_with('_') {
-                bail!("양식은 여기서 고칠 수 없어요");
+                bail!("양식은 여기서 수정할 수 없어요");
             }
             if !path_of(data_dir, file)?.is_file() {
-                bail!("매뉴얼 `{file}` 이 없어요");
+                bail!("매뉴얼 `{file}` 파일이 없어요");
             }
             file.clone()
         }
@@ -322,23 +322,23 @@ pub fn save(data_dir: &Path, edit: &ManualEdit) -> Result<String> {
         text.push('\n');
     }
     std::fs::create_dir_all(dir(data_dir))?;
-    std::fs::write(path_of(data_dir, &file)?, text).with_context(|| format!("매뉴얼 `{file}` 을 쓰지 못했어요"))?;
+    std::fs::write(path_of(data_dir, &file)?, text).with_context(|| format!("매뉴얼 `{file}` 파일을 저장하지 못했어요"))?;
     Ok(file)
 }
 
 /// 매뉴얼을 치운다. 지우지 않고 `_지운것` 폴더로 옮긴다(되살리려면 파일을 도로 옮기면 된다).
 pub fn remove(data_dir: &Path, file: &str) -> Result<()> {
     if file.starts_with('_') {
-        bail!("양식은 치울 수 없어요");
+        bail!("양식은 삭제할 수 없어요");
     }
     let path = path_of(data_dir, file)?;
     if !path.is_file() {
-        bail!("매뉴얼 `{file}` 이 없어요");
+        bail!("매뉴얼 `{file}` 파일이 없어요");
     }
     let trash = dir(data_dir).join("_지운것");
     std::fs::create_dir_all(&trash)?;
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    std::fs::rename(&path, trash.join(format!("{file}.{stamp}.md"))).with_context(|| format!("매뉴얼 `{file}` 을 치우지 못했어요"))?;
+    std::fs::rename(&path, trash.join(format!("{file}.{stamp}.md"))).with_context(|| format!("매뉴얼 `{file}` 파일을 삭제하지 못했어요"))?;
     Ok(())
 }
 

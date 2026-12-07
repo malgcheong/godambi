@@ -308,7 +308,7 @@ if (!fx.includes('noao') && fx.includes('noposter')) {
 }
 if (baseRatio > 1) {
   qualitySteps.push({
-    name: '화소 배율 0.75배',
+    name: '픽셀 배율 0.75배',
     apply: (on) => {
       ratioScale = on ? 0.75 : 1;
       resize();
@@ -328,7 +328,7 @@ if (!fx.includes('noshadow')) {
 const SMALL_SCREEN_PIXELS = 600_000;
 if (baseRatio > 1.34 && (viewW * viewH >= SMALL_SCREEN_PIXELS || !post.poster)) {
   qualitySteps.push({
-    name: '화소 배율 1.0',
+    name: '픽셀 배율 1.0',
     apply: (on) => {
       ratioScale = on ? 1 / baseRatio : 0.75;
       resize();
@@ -957,7 +957,7 @@ function animateThings(dt: number): boolean {
   }
   return moving;
 }
-const ACTION_TITLE: Record<string, string> = { reports: '리포트 보기' };
+const ACTION_TITLE: Record<string, string> = { reports: '보고서 보기' };
 
 // 캐릭터 집어 옮기기: 마우스·펜은 왼쪽 단추로 캐릭터를 눌러 끌면 이름표가 커서를 따라오고,
 // 빈 곳에 놓으면 거기 머물고, 다른 캐릭터 위에서 놓으면 그 세션으로 합치자고 화면에 알린다(확인 카드는 화면이 띄운다).
@@ -1007,7 +1007,7 @@ function moveCarry(clientX: number, clientY: number): void {
   const below = carryTarget === null && !atDoor ? hand.below(grabbed) : null;
   const gym = below ? workoutSlot(below) !== null : false;
   carryTag.textContent = carryTarget
-    ? `「${from}」 → 「${actorName(carryTarget)}」 로 합치기`
+    ? `「${from}」 → 「${actorName(carryTarget)}」로 합치기`
     : gym
       ? sim.canWorkout(grabbed)
         ? `「${from}」 → 기구에 넣어 기억 정리 운동`

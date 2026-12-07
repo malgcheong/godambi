@@ -144,11 +144,11 @@ pub fn clean_key(raw: &str) -> String {
 /// 이미 있는 서랍이면 이름·설명은 건드리지 않는다.
 pub fn ensure(data_dir: &Path, base: &Path, key: &str, name: &str, description: &str) -> Result<Drawer> {
     if !valid_key(key) {
-        bail!("서랍 열쇠 `{key}` 가 올바르지 않아요");
+        bail!("주제 키가 올바르지 않아요: `{key}`");
     }
     let mut all = load(data_dir);
     if let Some(found) = all.drawers.iter().find(|d| d.key == key) {
-        std::fs::create_dir_all(&found.cwd).with_context(|| format!("{} 를 만들 수 없어요", found.cwd.display()))?;
+        std::fs::create_dir_all(&found.cwd).with_context(|| format!("{} 폴더를 만들 수 없어요", found.cwd.display()))?;
         return Ok(found.clone());
     }
     let drawer = Drawer {
@@ -157,7 +157,7 @@ pub fn ensure(data_dir: &Path, base: &Path, key: &str, name: &str, description: 
         description: description.trim().to_owned(),
         cwd: base.join(NEW_DIR).join(key),
     };
-    std::fs::create_dir_all(&drawer.cwd).with_context(|| format!("{} 를 만들 수 없어요", drawer.cwd.display()))?;
+    std::fs::create_dir_all(&drawer.cwd).with_context(|| format!("{} 폴더를 만들 수 없어요", drawer.cwd.display()))?;
     all.drawers.push(drawer.clone());
     save(data_dir, &all)?;
     Ok(drawer)
@@ -166,8 +166,8 @@ pub fn ensure(data_dir: &Path, base: &Path, key: &str, name: &str, description: 
 fn save(data_dir: &Path, all: &Drawers) -> Result<()> {
     let path = data_dir.join(FILE);
     let text = format!(
-        "# 서랍: 주제마다 오래 남는 작업 폴더. 분류기가 새 세션을 만들 때 여기서 고른다.\n\
-         # [[layer]] 는 여러 서랍이 같이 읽는 기억 폴더(노트 화면에 보인다).\n\n{}",
+        "# 주제 폴더: 주제마다 오래 남는 작업 폴더. 새 세션을 만들 때 여기서 자동으로 선택한다.\n\
+         # [[layer]]는 여러 주제가 같이 읽는 기억 폴더(노트 화면에 보인다).\n\n{}",
         toml::to_string_pretty(all)?
     );
     let tmp = path.with_extension("tmp");

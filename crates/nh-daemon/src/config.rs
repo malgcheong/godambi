@@ -136,17 +136,17 @@ impl MemberConfig {
     /// 규칙에 맞는지 본다. 작업 폴더가 실제로 있는지는 [`MemberConfig::check_cwd`] 가 본다.
     pub fn validate(&self) -> Result<()> {
         if !valid_id(&self.id) {
-            bail!("구성원 id `{}` 는 영문 소문자, 숫자, -, _ 만 쓸 수 있어요", self.id);
+            bail!("세션 id에는 영문 소문자, 숫자, -, _만 쓸 수 있어요: `{}`", self.id);
         }
         if self.name.trim().is_empty() {
-            bail!("구성원 `{}` 의 이름이 비어 있어요", self.id);
+            bail!("세션 `{}`의 이름이 비어 있어요", self.id);
         }
         if !self.cwd.is_absolute() {
-            bail!("구성원 `{}` 의 작업 폴더는 절대 경로여야 해요: {}", self.id, self.cwd.display());
+            bail!("세션 `{}`의 작업 폴더는 절대 경로여야 해요: {}", self.id, self.cwd.display());
         }
         if let Some(key) = self.bubbles.keys().find(|key| !nh_proto::BUBBLE_KEYS.contains(&key.as_str())) {
             bail!(
-                "구성원 `{}` 의 말풍선 열쇠 `{key}` 는 쓸 수 없어요. 쓸 수 있는 것: {}",
+                "세션 `{}`에 쓸 수 없는 말풍선 키예요: `{key}`. 쓸 수 있는 것: {}",
                 self.id,
                 nh_proto::BUBBLE_KEYS.join(", ")
             );
@@ -156,11 +156,11 @@ impl MemberConfig {
                 [("피부", &look.skin), ("머리", &look.hair), ("윗옷", &look.top), ("아랫옷", &look.bottom), ("신발", &look.shoes)]
             {
                 if !valid_color(color) {
-                    bail!("구성원 `{}` 의 {what} 색 `{color}` 은 #rrggbb 모양이어야 해요", self.id);
+                    bail!("세션 `{}`의 {what} 색은 #rrggbb 형식이어야 해요: `{color}`", self.id);
                 }
             }
             if !(0.3..=1.3).contains(&look.height) {
-                bail!("구성원 `{}` 의 키는 0.3 에서 1.3 사이여야 해요", self.id);
+                bail!("세션 `{}`의 키는 0.3에서 1.3 사이여야 해요", self.id);
             }
         }
         Ok(())
@@ -171,7 +171,7 @@ impl MemberConfig {
         if self.cwd.starts_with(data_dir) {
             std::fs::create_dir_all(&self.cwd)?;
         } else if !self.cwd.is_dir() {
-            bail!("구성원 `{}` 의 작업 폴더가 없어요: {}", self.id, self.cwd.display());
+            bail!("세션 `{}`의 작업 폴더가 없어요: {}", self.id, self.cwd.display());
         }
         Ok(())
     }
@@ -245,27 +245,27 @@ pub fn load_or_create(data_dir: &Path) -> Result<Config> {
         std::fs::write(
             &path,
             format!(
-                "# 고담비 데몬 설정. 고친 뒤 데몬을 다시 띄우면 반영돼요.\n\
-                 # 구성원은 화면에서 고쳐요(파일은 members/<id>/member.toml).\n\
+                "# 고담비 설정. 수정한 뒤 고담비를 다시 시작하면 반영돼요.\n\
+                 # 세션은 화면에서 수정해요(파일은 members/<id>/member.toml).\n\
                  port = {}\n\
                  \n\
-                 # 컨텍스트가 이 토큰 수를 넘으면 세션을 새것으로 갈아 끼워요. 0 이면 하지 않아요.\n\
+                 # 대화 길이가 이 토큰 수를 넘으면 새 세션으로 교체해요. 0이면 하지 않아요.\n\
                  # rotate_tokens = 150000\n\
                  \n\
-                 # 세션이 만든 git worktree 를 이 시간 동안 안 쓰면 폴더를 지워 디스크를 비워요.\n\
-                 # 커밋 안 한 변경이 있으면 두고, 브랜치와 커밋은 그대로 남아요. 0 이면 지우지 않아요.\n\
+                 # 세션이 만든 git worktree를 이 시간 동안 안 쓰면 폴더를 지워 디스크를 비워요.\n\
+                 # 커밋 안 한 변경이 있으면 두고, 브랜치와 커밋은 그대로 남아요. 0이면 지우지 않아요.\n\
                  # worktree_idle_hours = 24\n\
                  \n\
-                 # 「시키기」 칸이 새로 만드는 세션의 승인 방식. ask 는 셸 명령 등을 실행하기 전에 화면에서 물어요.\n\
-                 # auto 로 두면 묻지 않고 허용해요(위험: 확인 없이 아무 명령이나 실행해요).\n\
+                 # 「시키기」 입력창에서 새로 만드는 세션의 승인 방식. ask는 셸 명령 등을 실행하기 전에 화면에서 물어요.\n\
+                 # auto로 두면 묻지 않고 허용해요(위험: 확인 없이 아무 명령이나 실행해요).\n\
                  # session_approval = \"ask\"\n\
                  \n\
-                 # 「시키기」 칸이 새로 만드는 세션을 돌릴 AI 도구와 모델. codex 는 ChatGPT 계정으로 로그인한 Codex CLI 예요.\n\
+                 # 「시키기」 입력창에서 새로 만드는 세션을 실행할 AI 도구와 모델. codex는 ChatGPT 계정으로 로그인한 Codex CLI예요.\n\
                  # 모델을 비우면 그 도구의 기본 모델을 써요.\n\
                  # session_engine = \"claude\"\n\
                  # session_model = \"claude-opus-5-5\"\n\
                  \n\
-                 # 세션 지침에 적을 내 이름. 적으면 세션이 「OO가 정할 것」 처럼 이름을 불러요.\n\
+                 # 세션 지침에 적을 내 이름. 적으면 세션이 「OO가 정할 것」처럼 이름을 불러요.\n\
                  # user_name = \"민수\"\n",
                 nh_proto::DEFAULT_PORT
             ),
@@ -383,7 +383,7 @@ fn parse(text: &str) -> Result<Config> {
     for member in &config.legacy_members {
         member.validate()?;
         if !seen.insert(member.id.as_str()) {
-            bail!("구성원 id `{}` 가 겹쳐요", member.id);
+            bail!("세션 id가 겹쳐요: `{}`", member.id);
         }
     }
     Ok(config)
@@ -512,7 +512,7 @@ mod tests {
         assert!(parse(&format!("{}[member.bubbles]\nsleeping = \"쿨\"\n", member("a")))
             .unwrap_err()
             .to_string()
-            .contains("말풍선 열쇠"));
+            .contains("말풍선 키"));
         let bad_color = format!(
             "{}[member.look]\nskin = \"red\"\nhair = \"#222222\"\nhair_style = \"perm\"\ntop = \"#aa66cc\"\nbottom = \"#333333\"\nshoes = \"#111111\"\n",
             member("a")

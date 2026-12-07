@@ -71,12 +71,12 @@ pub async fn probe(shared: &Arc<Shared>) -> RemoteInfo {
 
 /// 켜거나 끄고, 새 상태를 모든 화면에 보낸다.
 pub async fn act(shared: &Arc<Shared>, action: RemoteActionKind) -> Result<()> {
-    let Some(path) = find_tailscale() else { bail!("Tailscale 이 깔려 있지 않아요. {INSTALL_URL} 에서 깔아 주세요.") };
+    let Some(path) = find_tailscale() else { bail!("Tailscale이 설치되어 있지 않아요. 먼저 설치해 주세요: {INSTALL_URL}") };
     let (_, status) = run(&path, &["status", "--json"], PROBE_TIMEOUT).await.map_err(anyhow::Error::msg)?;
     let mut info = RemoteInfo::default();
     read_status(&status, &mut info);
     if info.logged_in != Some(true) {
-        bail!("Tailscale 에 먼저 로그인해 주세요");
+        bail!("Tailscale에 먼저 로그인해 주세요");
     }
     let (_, serve) = run(&path, &["serve", "status", "--json"], PROBE_TIMEOUT).await.map_err(anyhow::Error::msg)?;
     let served = served_url(&serve, shared.port);
@@ -85,9 +85,9 @@ pub async fn act(shared: &Arc<Shared>, action: RemoteActionKind) -> Result<()> {
             let url = match served {
                 Some((url, _)) => url,
                 None => {
-                    let Some(host) = info.host.clone() else { bail!("Tailscale 이 이 기기 이름을 알려 주지 않았어요") };
+                    let Some(host) = info.host.clone() else { bail!("Tailscale이 이 기기 이름을 알려 주지 않았어요") };
                     let Some(port) = PORTS.into_iter().find(|p| !port_taken(&serve, *p)) else {
-                        bail!("Tailscale 에서 열 HTTPS 포트가 남아 있지 않아요");
+                        bail!("Tailscale에서 열 HTTPS 포트가 남아 있지 않아요");
                     };
                     let https = format!("--https={port}");
                     let target = format!("http://127.0.0.1:{}", shared.port);
@@ -107,7 +107,7 @@ pub async fn act(shared: &Arc<Shared>, action: RemoteActionKind) -> Result<()> {
             let https = format!("--https={port}");
             let (ok, out) = run(&path, &["serve", &https, "off"], SERVE_TIMEOUT).await.map_err(anyhow::Error::msg)?;
             if !ok {
-                bail!("끄지 못했어요: {}", out.trim());
+                bail!("원격 접속을 끄지 못했어요: {}", out.trim());
             }
             shared.web.allowed_origins.remove(&url);
             crate::config::set_allowed_origin(&shared.data_dir, &url, false)?;
@@ -178,8 +178,8 @@ fn serve_failure(out: &str) -> String {
     let url = out.split_whitespace().find(|w| w.starts_with("https://login.tailscale.com/"));
     match url {
         Some(url) => format!("Tailscale 관리 화면에서 HTTPS 인증서를 켜 주세요: {url} (켠 뒤 다시 눌러 주세요)"),
-        None if out.trim().is_empty() => "tailscale serve 가 답하지 않았어요".into(),
-        None => format!("tailscale serve 가 실패했어요: {}", out.trim().chars().take(400).collect::<String>()),
+        None if out.trim().is_empty() => "tailscale serve가 답하지 않았어요".into(),
+        None => format!("tailscale serve가 실패했어요: {}", out.trim().chars().take(400).collect::<String>()),
     }
 }
 
@@ -189,7 +189,7 @@ async fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<(bool, Str
     command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
-    let mut child = command.spawn().map_err(|e| format!("`{}` 를 실행하지 못했어요: {e}", path.display()))?;
+    let mut child = command.spawn().map_err(|e| format!("`{}` 명령을 실행하지 못했어요: {e}", path.display()))?;
     let mut stdout = child.stdout.take().expect("stdout");
     let mut stderr = child.stderr.take().expect("stderr");
     let (mut out, mut err) = (Vec::new(), Vec::new());
@@ -201,7 +201,7 @@ async fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<(bool, Str
     let text = format!("{}{}", String::from_utf8_lossy(&out), String::from_utf8_lossy(&err));
     match status {
         Ok(Ok(status)) => Ok((status.success(), text)),
-        Ok(Err(e)) => Err(format!("`{}` 가 실패했어요: {e}", path.display())),
+        Ok(Err(e)) => Err(format!("`{}` 명령이 실패했어요: {e}", path.display())),
         // 멈춘 명령은 kill_on_drop 으로 끝난다. 그때까지의 출력(HTTPS 켜는 주소 등)을 돌려준다.
         Err(_) => Ok((false, text)),
     }

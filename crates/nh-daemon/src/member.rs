@@ -1351,7 +1351,7 @@ impl Actor {
 
         if let Some(job) = self.turn.take() {
             let code = code.map_or("없음".to_owned(), |c| c.to_string());
-            let mut message = format!("{} 프로세스가 턴 도중에 끝났어요 (종료 코드 {code}).", engine_name(self.cfg.engine));
+            let mut message = format!("{} 프로세스가 응답 도중에 끝났어요 (종료 코드 {code}).", engine_name(self.cfg.engine));
             if !stderr_tail.is_empty() {
                 message.push('\n');
                 message.push_str(&stderr_tail);
@@ -1450,7 +1450,7 @@ fn model_change_notice(old_engine: nh_proto::Engine, old_model: Option<&str>, ne
         format!("{provider} · {}", model.unwrap_or("기본 모델"))
     };
     let detail = if old_engine != new_engine {
-        "다음 메시지부터 인계서를 전달받은 새 AI 세션으로 시작합니다. 이전 대화 기록은 그대로 남습니다."
+        "다음 메시지부터 인계 요약을 전달받은 새 AI 세션으로 시작합니다. 이전 대화 기록은 그대로 남습니다."
     } else {
         "다음 메시지부터 적용됩니다. AI 세션은 이어집니다."
     };

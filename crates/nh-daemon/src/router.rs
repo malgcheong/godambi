@@ -92,9 +92,9 @@ pub async fn route(shared: &Arc<Shared>, conn_id: u64, text: String, target: Opt
     let (member_id, created, how) = match target.as_deref().map(str::trim) {
         Some(id) if !id.is_empty() && id != "new" => {
             if shared.route(id).is_none() {
-                bail!("세션 `{id}` 를 찾을 수 없어요");
+                bail!("`{id}` 세션을 찾을 수 없어요");
             }
-            (id.to_owned(), false, "직접 고름".to_owned())
+            (id.to_owned(), false, "직접 선택".to_owned())
         }
         forced => {
             let force_new = forced == Some("new");
@@ -116,11 +116,11 @@ pub async fn route(shared: &Arc<Shared>, conn_id: u64, text: String, target: Opt
                 Ok(d) if !force_new && d.session != "new" && shared.route(&d.session).is_some() => {
                     // 세션에서 하는 일이 이름과 달라졌으면 분류기가 새 이름을 함께 준다.
                     let mut how = match rename_session(shared, &d.session, &d.name, &d.description) {
-                        Ok(Some(old)) => format!("분류기 · 이름 바꿈({old} → {})", d.name),
-                        Ok(None) => "분류기".to_owned(),
+                        Ok(Some(old)) => format!("자동 선택 · 이름 바꿈({old} → {})", d.name),
+                        Ok(None) => "자동 선택".to_owned(),
                         Err(e) => {
                             tracing::warn!(session = %d.session, "세션 이름 바꾸기 실패: {e:#}");
-                            "분류기".to_owned()
+                            "자동 선택".to_owned()
                         }
                     };
                     // 그 세션이 일하는 중이면 줄 세우지 않는다: 쉬는 갈래로, 없으면 갈래를 새로 친다.
@@ -134,31 +134,31 @@ pub async fn route(shared: &Arc<Shared>, conn_id: u64, text: String, target: Opt
                     let name = if d.name.is_empty() { fallback_name(&text) } else { d.name.clone() };
                     let cwd = pick_drawer(shared, &d, &name);
                     let id = create_session_in(shared, &name, &d.description, cwd, chosen_engine.clone())?;
-                    (id, true, if force_new { "새 세션으로".to_owned() } else { "분류기 · 새 주제".to_owned() })
+                    (id, true, if force_new { "새 세션으로".to_owned() } else { "자동 선택 · 새 주제".to_owned() })
                 }
                 Err(e) => {
                     // 분류기가 실패하면 새 세션으로 보낸다(일이 사라지는 것보다 낫다).
                     tracing::warn!("분류 실패, 새 세션으로 보내요: {e:#}");
                     let name = fallback_name(&text);
                     let id = create_session_in(shared, &name, "", None, chosen_engine.clone())?;
-                    (id, true, "분류 실패 · 새 세션".to_owned())
+                    (id, true, "자동 선택 실패 · 새 세션".to_owned())
                 }
             }
         }
     };
     let name = shared.member_name(&member_id).unwrap_or_else(|| member_id.clone());
-    let Some(target) = shared.route(&member_id) else { bail!("세션 `{member_id}` 를 찾을 수 없어요") };
+    let Some(target) = shared.route(&member_id) else { bail!("`{member_id}` 세션을 찾을 수 없어요") };
     let mut how = how;
     if let Some(m) = &model {
         let engine = shared.members().into_iter().find(|x| x.id == member_id).map(|x| x.engine);
         how = match chosen_model_step(engine, m, created) {
-            ModelStep::Keep => format!("{how} · 모델 직접 고름({})", m.model),
+            ModelStep::Keep => format!("{how} · 모델 직접 선택({})", m.model),
             ModelStep::Set => {
                 // 같은 줄(mpsc)로 가서 모델을 바꾼 뒤 이 말을 받는다. 바꾼 모델은 그 세션에 남는다.
                 let _ = target.send(Cmd::SetModel(Some(m.model.clone())));
-                format!("{how} · 모델 직접 고름({})", m.model)
+                format!("{how} · 모델 직접 선택({})", m.model)
             }
-            ModelStep::OtherEngine => format!("{how} · 고른 모델은 다른 제공업체라 세션 모델 그대로"),
+            ModelStep::OtherEngine => format!("{how} · 선택한 모델은 다른 제공업체라 세션 모델 그대로"),
         };
     }
     let _ = target.send(Cmd::Send { text: text.clone(), new_task: false });
@@ -427,12 +427,12 @@ fn spread(shared: &Arc<Shared>, chosen: &str) -> (String, bool, Option<String>) 
     let name = |id: &str| shared.member_name(id).unwrap_or_else(|| id.to_owned());
     let kin = family(shared, chosen);
     if let Some(free) = kin.iter().find(|id| !busy(shared, id)) {
-        return (free.clone(), false, Some(format!("「{}」 이 일하는 중이라 쉬는 「{}」 로", name(chosen), name(free))));
+        return (free.clone(), false, Some(format!("「{}」 세션이 일하는 중이라 쉬는 「{}」 세션으로", name(chosen), name(free))));
     }
     if kin.len() < MAX_FAMILY {
         match fork_session(shared, chosen) {
             Ok(id) => {
-                let why = format!("「{}」 이 일하는 중이라 갈래 「{}」 를 만들어", name(chosen), name(&id));
+                let why = format!("「{}」 세션이 일하는 중이라 세션을 복제해 「{}」 세션으로", name(chosen), name(&id));
                 return (id, true, Some(why));
             }
             Err(e) => tracing::warn!(session = %chosen, "갈래를 만들지 못했어요: {e:#}"),
@@ -445,12 +445,12 @@ fn spread(shared: &Arc<Shared>, chosen: &str) -> (String, bool, Option<String>) 
 /// 이름은 「<맨 처음 세션 이름> 2」, 색은 같은 색을 조금 밝게.
 pub fn fork_session(shared: &Arc<Shared>, from: &str) -> Result<String> {
     let Some(source) = roster::load(&shared.data_dir, &[])?.into_iter().find(|m| m.id == from) else {
-        bail!("세션 `{from}` 를 찾을 수 없어요");
+        bail!("`{from}` 세션을 찾을 수 없어요");
     };
     let root = root_of(shared, from);
     let kin = family(shared, from);
     if kin.len() >= MAX_FAMILY {
-        bail!("한 주제에는 갈래까지 {MAX_FAMILY}개까지만 만들어요");
+        bail!("한 주제에는 복제한 세션을 포함해 {MAX_FAMILY}개까지만 만들 수 있어요");
     }
     let root_name = shared.member_name(&root).unwrap_or_else(|| source.name.clone());
     let taken: Vec<String> = kin.iter().filter_map(|id| shared.member_name(id)).collect();
@@ -474,9 +474,9 @@ pub fn fork_session(shared: &Arc<Shared>, from: &str) -> Result<String> {
         },
     )?;
     let note = if session.is_some() {
-        format!("「{}」 에서 갈라져 나왔어요. 갈라진 때까지의 대화를 기억해요.", source.name)
+        format!("「{}」에서 복제했어요. 복제한 시점까지의 대화를 기억해요.", source.name)
     } else {
-        format!("「{}」 의 갈래로 만들었어요(원래 세션이 아직 대화를 시작하지 않아 빈 상태로 시작해요).", source.name)
+        format!("「{}」의 복제 세션으로 만들었어요(원래 세션이 아직 대화를 시작하지 않아 빈 상태로 시작해요).", source.name)
     };
     if let Some(work) = busy_work(shared, from) {
         let file = roster::member_dir(&shared.data_dir, &id).join(FORK_BUSY_FILE);

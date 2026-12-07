@@ -30,7 +30,7 @@ import {
 } from './state';
 
 function fromLabel(members: Member[], task: Task): string {
-  return task.from === null ? '내가 시킴' : `${memberName(members, task.from)}이(가) 넘김`;
+  return task.from === null ? '내가 시킴' : `${memberName(members, task.from)} 세션이 넘김`;
 }
 
 interface CardProps {
@@ -95,8 +95,8 @@ function Card({ task, kids, members, onOpen, showWho = false }: CardProps) {
       <span className="task-foot">
         <span>{whenLabel(task.created_ms)}</span>
         <span>{spanLabel(span)}</span>
-        {task.tools > 0 && <span>툴 {task.tools}번</span>}
-        {task.cost_usd > 0 && <span title="이 일에 든 비용(API 가격으로 셈한 값)">{money(task.cost_usd)}</span>}
+        {task.tools > 0 && <span>도구 {task.tools}번</span>}
+        {task.cost_usd > 0 && <span title="이 일에 든 비용(API 가격으로 계산한 값)">{money(task.cost_usd)}</span>}
         {task.follows !== null && <span className="task-follows">#{task.follows}에 이어서</span>}
       </span>
     </button>
@@ -104,12 +104,12 @@ function Card({ task, kids, members, onOpen, showWho = false }: CardProps) {
         <button
           type="button"
           className="task-delete"
-          aria-label={asking ? `업무 #${task.id} 정말 지우기` : `업무 #${task.id} 지우기`}
-          title={asking ? '한 번 더 누르면 지워요' : '이 업무 카드 지우기'}
+          aria-label={asking ? `업무 #${task.id} 정말 삭제` : `업무 #${task.id} 삭제`}
+          title={asking ? '한 번 더 누르면 삭제해요' : '이 업무 카드 삭제'}
           onClick={() => (asking ? deleteTask(task) : ask())}
         >
           <Icon name="trash" size={14} />
-          {asking && <span>지울까요?</span>}
+          {asking && <span>삭제할까요?</span>}
         </button>
       )}
     </div>
@@ -160,7 +160,7 @@ function FlowCard({ flow, members, onOpen, showWho = false }: FlowCardProps) {
       style={{ '--accent': accentFor(members, head.to) } as CSSProperties}
       onClick={() => onOpen(last.id)}
       {...taskDrag(last)}
-      title="누르면 흐름과 마지막 단계가 열려요. 끌어서 식구 칸에 놓으면 이어서 시킬 수 있어요"
+      title="누르면 흐름과 마지막 단계가 열려요. 끌어서 세션에 놓으면 이어서 시킬 수 있어요"
     >
       <span className="task-top">
         <span className="task-id">{last.id === head.id ? `#${head.id}` : `#${head.id}~#${last.id}`}</span>
@@ -192,8 +192,8 @@ function FlowCard({ flow, members, onOpen, showWho = false }: FlowCardProps) {
         <span>{whenLabel(head.created_ms)}</span>
         <span>{spanLabel(end - head.created_ms)}</span>
         {showWho && steps.length > 1 && <span>{steps.length}단계</span>}
-        {tools > 0 && <span>툴 {tools}번</span>}
-        {cost > 0 && <span title="흐름 전체에 든 비용(API 가격으로 셈한 값)">{money(cost)}</span>}
+        {tools > 0 && <span>도구 {tools}번</span>}
+        {cost > 0 && <span title="흐름 전체에 든 비용(API 가격으로 계산한 값)">{money(cost)}</span>}
       </span>
     </button>
   );
@@ -271,10 +271,10 @@ function Detail({ task, tasks, members, reports, kidsOf, flow, backLabel, onOpen
           <Button label="대화 보기" variant="ghost" size="sm" onClick={() => select(task.to)} />
           {task.status !== 'open' && !kids.some((k) => k.status === 'open') && (
             <Button
-              label={asking ? '정말 지우기' : '지우기'}
+              label={asking ? '정말 삭제' : '삭제'}
               variant={asking ? 'destructive' : 'ghost'}
               size="sm"
-              tooltip={kids.length > 0 ? '넘긴 일 카드도 같이 지워져요. 대화 기록은 남아요.' : '대화 기록은 남아요.'}
+              tooltip={kids.length > 0 ? '넘긴 일 카드도 같이 삭제돼요. 대화 기록은 남아요.' : '대화 기록은 남아요.'}
               onClick={() => (asking ? deleteTask(task) : ask())}
             />
           )}
@@ -301,9 +301,9 @@ function Detail({ task, tasks, members, reports, kidsOf, flow, backLabel, onOpen
         <span>시작 {whenLabel(task.created_ms)}</span>
         {task.ended_ms !== null && <span>끝 {whenLabel(task.ended_ms)}</span>}
         <span>{spanLabel((task.ended_ms ?? Date.now()) - task.created_ms)}</span>
-        {task.tools > 0 && <span>툴 {task.tools}번</span>}
-        {task.work_ms > 0 && <span title="식구가 실제로 일한 시간(기다린 시간 빼고)">일한 시간 {workTime(task.work_ms)}</span>}
-        {task.cost_usd > 0 && <span title="API 가격으로 셈한 값. 넘긴 일의 비용은 그 카드에 따로 있어요.">비용 {money(task.cost_usd)}</span>}
+        {task.tools > 0 && <span>도구 {task.tools}번</span>}
+        {task.work_ms > 0 && <span title="세션이 실제로 일한 시간(기다린 시간 빼고)">일한 시간 {workTime(task.work_ms)}</span>}
+        {task.cost_usd > 0 && <span title="API 가격으로 계산한 값. 넘긴 일의 비용은 그 카드에 따로 있어요.">비용 {money(task.cost_usd)}</span>}
         {task.tokens_in + task.tokens_out > 0 && (
           <span>
             토큰 입력 {tokens(task.tokens_in)} · 출력 {tokens(task.tokens_out)}
@@ -328,7 +328,7 @@ function Detail({ task, tasks, members, reports, kidsOf, flow, backLabel, onOpen
           <div className="detail-box">
             <Markdown text={task.text} />
           </div>
-          <h3>{task.status === 'open' && task.result ? '리포트 (중간 보고)' : '리포트'}</h3>
+          <h3>{task.status === 'open' && task.result ? '보고서 (중간 보고)' : '보고서'}</h3>
           <ReportLinks reports={files} />
           <div className="detail-box">
             {task.result ? <Markdown text={task.result} /> : <span className="dim">아직 없어요. 일이 끝나면 마지막 답이 여기에 남아요.</span>}
@@ -336,7 +336,7 @@ function Detail({ task, tasks, members, reports, kidsOf, flow, backLabel, onOpen
         </section>
         {kids.length > 0 && (
           <section className="detail-team">
-            <h3>함께 한 식구 · 넘긴 일 {kids.length}건</h3>
+            <h3>함께 한 세션 · 넘긴 일 {kids.length}건</h3>
             <div className="kid-list">
               {kids.map((kid) => (
                 <KidTree key={kid.id} task={kid} ctx={ctx} />
@@ -412,7 +412,7 @@ export function Board() {
       <div className="sheet-body">
         <div className="sheet-head">
           <h2>{mode === 'schedules' ? '예약 업무' : '휴지통'}</h2>
-          <span className="dim">{mode === 'schedules' ? '정한 시각에 식구에게 대신 시켜요. 데몬이 켜져 있어야 보내요.' : ''}</span>
+          <span className="dim">{mode === 'schedules' ? '정한 시각에 세션에게 대신 시켜요. 고담비가 켜져 있어야 보내요.' : ''}</span>
           <span className="grow" />
           {modes}
         </div>
@@ -514,7 +514,7 @@ export function Board() {
           {direct.length > 0 && (
             <>
               <button type="button" className="old-toggle" onClick={() => setShowDirect(!showDirect)}>
-                {showDirect ? '다른 식구에게 직접 시킨 일 접기' : `다른 식구에게 직접 시킨 일 ${direct.length}건 보기`}
+                {showDirect ? '다른 세션에게 직접 시킨 일 접기' : `다른 세션에게 직접 시킨 일 ${direct.length}건 보기`}
               </button>
               {showDirect && (
                 <div className="card-grid">

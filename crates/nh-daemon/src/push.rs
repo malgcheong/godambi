@@ -61,14 +61,14 @@ fn load(data_dir: &Path) -> Vec<Device> {
 fn save(data_dir: &Path, devices: &[Device]) -> Result<()> {
     let file = path(data_dir);
     let tmp = file.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(devices)?).with_context(|| format!("{} 를 쓸 수 없어요", tmp.display()))?;
+    std::fs::write(&tmp, serde_json::to_vec_pretty(devices)?).with_context(|| format!("{} 파일을 쓸 수 없어요", tmp.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
         // 표는 이 기기로 알림을 보낼 수 있는 열쇠라 나만 읽게 한다.
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
     }
-    std::fs::rename(&tmp, &file).with_context(|| format!("{} 를 쓸 수 없어요", file.display()))?;
+    std::fs::rename(&tmp, &file).with_context(|| format!("{} 파일을 쓸 수 없어요", file.display()))?;
     Ok(())
 }
 
@@ -84,7 +84,7 @@ pub fn devices(data_dir: &Path) -> Vec<PushDevice> {
 pub fn register(data_dir: &Path, name: &str, ticket: &str) -> Result<String> {
     let ticket = ticket.trim();
     if ticket.is_empty() || ticket.len() > MAX_TICKET || !ticket.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) {
-        bail!("알림 표 모양이 아니에요");
+        bail!("알림 토큰 형식이 올바르지 않아요");
     }
     let name: String = name.trim().chars().filter(|c| !c.is_control()).take(MAX_NAME).collect();
     let name = if name.is_empty() { "아이폰".to_owned() } else { name };
@@ -241,16 +241,16 @@ async fn send(relay: &str, ticket: &str, alert: &Alert) -> Result<Sent> {
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
-        .context("curl 을 띄우지 못했어요")?;
+        .context("curl을 실행하지 못했어요")?;
     let mut stdin = child.stdin.take().context("curl 입력")?;
     stdin.write_all(body.to_string().as_bytes()).await?;
     drop(stdin);
-    let out = tokio::time::timeout(SEND_TIMEOUT, child.wait_with_output()).await.context("중계기가 답하지 않아요")??;
+    let out = tokio::time::timeout(SEND_TIMEOUT, child.wait_with_output()).await.context("알림 서버가 응답하지 않아요")??;
     let code = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     match code.as_str() {
         "200" => Ok(Sent::Ok),
         "410" => Ok(Sent::Gone),
-        _ => bail!("중계기 응답 {code} {}", String::from_utf8_lossy(&out.stderr).trim()),
+        _ => bail!("알림 서버 응답 {code} {}", String::from_utf8_lossy(&out.stderr).trim()),
     }
 }
 
@@ -272,7 +272,7 @@ async fn deliver(shared: &Shared, relay: &str, alert: &Alert) {
 
 /// 한 기기에 시험 알림을 보낸다.
 pub async fn test(shared: &Shared, id: &str) -> Result<()> {
-    let Some(relay) = shared.push_relay.as_deref() else { bail!("config.toml 에 push_relay(중계기 주소)가 없어요") };
+    let Some(relay) = shared.push_relay.as_deref() else { bail!("config.toml에 push_relay(알림 서버 주소)가 없어요") };
     let Some(device) = load(&shared.data_dir).into_iter().find(|d| d.id == id) else { bail!("그런 기기가 없어요") };
     let alert = Alert { kind: Kind::Test, member: "고담비".to_owned(), member_id: String::new(), request_id: None };
     match send(relay, &device.ticket, &alert).await? {
@@ -280,7 +280,7 @@ pub async fn test(shared: &Shared, id: &str) -> Result<()> {
         Sent::Gone => {
             remove(&shared.data_dir, id)?;
             shared.broadcast(snapshot(shared));
-            bail!("이 기기는 알림을 더 받지 않아요(앱을 지웠을 수 있어요). 짝을 지웠어요")
+            bail!("이 기기는 알림을 더 받지 않아요(앱을 삭제했을 수 있어요). 기기 등록을 해제했어요")
         }
     }
 }

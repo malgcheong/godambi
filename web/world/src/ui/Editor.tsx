@@ -93,7 +93,7 @@ function FolderBrowser({ value, shortcuts, onPick }: { value: string; shortcuts:
   // 지금 위치를 칸으로 나눈다. 집 폴더 아래면 「집」 부터 보인다.
   const underHome = home && (here === home || here.startsWith(`${home}/`));
   const rest = (underHome ? here.slice(home.length) : here).split('/').filter(Boolean);
-  const crumbs: Array<[string, string]> = [[underHome ? '집' : '/', underHome ? home : '/']];
+  const crumbs: Array<[string, string]> = [[underHome ? '홈' : '/', underHome ? home : '/']];
   rest.forEach((name, i) => crumbs.push([name, `${underHome ? home : ''}/${rest.slice(0, i + 1).join('/')}`]));
   const join = (name: string): string => `${here.replace(/\/+$/, '')}/${name}`;
 
@@ -118,7 +118,7 @@ function FolderBrowser({ value, shortcuts, onPick }: { value: string; shortcuts:
       )}
       <div className="st-dirs" role="listbox" aria-label="폴더">
         {!list ? (
-          <p className="st-dirs-note">{!connected ? '데몬에 붙어 있지 않아요' : late ? '폴더 목록을 받지 못했어요. 데몬을 새로 켜면 보여요. 지금은 아래에 직접 적어 주세요.' : '폴더를 불러오는 중'}</p>
+          <p className="st-dirs-note">{!connected ? '고담비에 연결되어 있지 않아요' : late ? '폴더 목록을 받지 못했어요. 고담비를 다시 시작하면 보여요. 지금은 아래에 직접 입력해 주세요.' : '폴더를 불러오는 중'}</p>
         ) : list.problem ? (
           <p className="st-dirs-note">{list.problem}</p>
         ) : list.dirs.length === 0 ? (
@@ -135,13 +135,13 @@ function FolderBrowser({ value, shortcuts, onPick }: { value: string; shortcuts:
       </div>
       {typing ? (
         <div className="st-folder-type">
-          <TextInput label="직접 적기" value={typed} placeholder="절대 경로 (예: /Users/이름/projects)" width="100%" onChange={setTyped} />
-          <Button label="정하기" isDisabled={!typed.trim()} onClick={() => onPick(typed.trim())} />
+          <TextInput label="직접 입력" value={typed} placeholder="절대 경로 (예: /Users/이름/projects)" width="100%" onChange={setTyped} />
+          <Button label="선택" isDisabled={!typed.trim()} onClick={() => onPick(typed.trim())} />
         </div>
       ) : (
         <div className="st-folder-foot">
-          <button type="button" className="st-link" onClick={() => setTyping(true)}>직접 적기</button>
-          <Button label="이 폴더로 정하기" variant="primary" className="st-save" isDisabled={!list || !!list.problem} onClick={() => onPick(here)} />
+          <button type="button" className="st-link" onClick={() => setTyping(true)}>직접 입력</button>
+          <Button label="이 폴더 선택" variant="primary" className="st-save" isDisabled={!list || !!list.problem} onClick={() => onPick(here)} />
         </div>
       )}
     </div>
@@ -154,7 +154,7 @@ const folderName = (path: string): string => path.replace(/\/+$/, '').split('/')
 // 말풍선 열쇠와 화면에 보일 이름. 열쇠는 `nh_proto::BUBBLE_KEYS` 와 같다.
 const BUBBLES: Array<[string, string]> = [
   ['offline', '쉬고 있을 때'],
-  ['idle', '한가할 때'],
+  ['idle', '대기 중일 때'],
   ['thinking', '생각할 때'],
   ['responding', '답할 때'],
   ['reading', '읽을 때'],
@@ -309,7 +309,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
   }, [memberId]);
 
   const save = (): void => {
-    if (!connected) return setFailure('데몬에 붙어 있지 않아 저장할 수 없어요.');
+    if (!connected) return setFailure('고담비에 연결되어 있지 않아 저장할 수 없어요.');
     const bubbles = Object.fromEntries(Object.entries(draft.bubbles).filter(([, text]) => text.trim()));
     const persona = draft.persona.trim();
     setFailure(null);
@@ -404,7 +404,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
         <TileButton id="engine" open={openTile} setOpen={setOpenTile} label="AI 도구" value={ENGINE_NAMES[draft.engine]} icon={<EngineLogo id={draft.engine} small />} />
         <TileButton id="model" open={openTile} setOpen={setOpenTile} label="모델" value={modelLabel} />
         <TileButton id="approval" open={openTile} setOpen={setOpenTile} className={auto ? 'risk' : ''} label="승인" value={auto ? '묻지 않고 허용' : '화면에서 물어보기'} />
-        <TileButton id="cwd" open={openTile} setOpen={setOpenTile} label="작업 폴더" value={draft.cwd.trim() ? folderName(draft.cwd) : '정해 주세요'} icon={<Icon name="folder" size={15} />} title={draft.cwd} />
+        <TileButton id="cwd" open={openTile} setOpen={setOpenTile} label="작업 폴더" value={draft.cwd.trim() ? folderName(draft.cwd) : '선택해 주세요'} icon={<Icon name="folder" size={15} />} title={draft.cwd} />
       </div>
       {openTile && (
         <div
@@ -460,8 +460,8 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
           )}
           {openTile === 'approval' &&
             ([
-              ['ask', '화면에서 물어보기', '파일을 고치거나 명령을 돌리기 전에 허락을 받아요'],
-              ['auto', '묻지 않고 허용', '지우기 같은 일도 묻지 않아 위험할 수 있어요'],
+              ['ask', '화면에서 물어보기', '파일을 수정하거나 명령을 실행하기 전에 승인을 받아요'],
+              ['auto', '묻지 않고 허용', '삭제 같은 작업도 묻지 않아 위험할 수 있어요'],
             ] as const).map(([id, label, hint]) => (
               <PickRow
                 key={id}
@@ -488,7 +488,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
         </div>
       )}
       {draft.engine !== (existing?.engine ?? draft.engine) && (
-        <p className="ed-note">AI 도구를 바꾸면 지금 대화는 닫고, 인계서만 들고 새 대화로 시작해요.</p>
+        <p className="ed-note">AI 도구를 바꾸면 지금 대화는 닫고, 인계 요약만 가지고 새 대화로 시작해요.</p>
       )}
 
       <section className="ed-section">
@@ -509,7 +509,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
             />
           ))}
           {/* 목록에 없는 색은 마지막 동그라미에서 직접 고른다. */}
-          <label className={`st-swatch custom ${PALETTE.top.includes(color.toLowerCase()) ? '' : 'on'}`} title="다른 색 고르기">
+          <label className={`st-swatch custom ${PALETTE.top.includes(color.toLowerCase()) ? '' : 'on'}`} title="다른 색 선택">
             <input type="color" value={color} onChange={(e) => patchLook({ top: e.target.value })} />
           </label>
         </div>
@@ -575,7 +575,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
           <div className="ed-danger-text">
             <h3>세션 삭제</h3>
             <p className="help">
-              {members.length <= 1 ? '마지막 하나는 지울 수 없어요.' : '목록과 방에서 빠지고, 돌던 작업은 멈춰요. 대화 기록과 성격 글은 남아요.'}
+              {members.length <= 1 ? '마지막 하나는 삭제할 수 없어요.' : '목록과 방에서 빠지고, 실행 중이던 작업은 멈춰요. 대화 기록과 성격 글은 남아요.'}
             </p>
           </div>
           <Button label="삭제" className="ed-remove" isDisabled={members.length <= 1} onClick={() => setConfirmRemove(true)} />
@@ -605,8 +605,8 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
       <AlertDialog
         isOpen={confirmRemove}
         onOpenChange={setConfirmRemove}
-        title={`「${existing?.name ?? memberId}」 세션을 지울까요?`}
-        description="목록과 방에서 빠지고, 돌던 작업은 멈춰요. 대화 기록과 성격 글은 데이터 폴더에 남아요."
+        title={`「${existing?.name ?? memberId}」 세션을 삭제할까요?`}
+        description="목록과 방에서 빠지고, 실행 중이던 작업은 멈춰요. 대화 기록과 성격 글은 데이터 폴더에 남아요."
         cancelLabel="취소"
         actionLabel="삭제"
         onAction={remove}

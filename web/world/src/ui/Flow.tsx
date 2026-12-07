@@ -245,7 +245,7 @@ export function Flows({ groups, members, showSingles, onOpen }: FlowsProps) {
   if (flows.length === 0) {
     return (
       <div className="empty flow-empty">
-        아직 이어진 업무가 없어요. 식구가 다른 식구에게 일을 넘기거나, 업무 카드에서 「이어서 시키기」로 시키면 여기에 흐름으로 이어져요.
+        아직 이어진 업무가 없어요. 세션이 다른 세션에게 일을 넘기거나, 업무 카드에서 「이어서 시키기」로 시키면 여기에 흐름으로 이어져요.
       </div>
     );
   }
@@ -262,7 +262,7 @@ export function Flows({ groups, members, showSingles, onOpen }: FlowsProps) {
               <Icon name="branch" size={15} />
               <span className="flow-name">{titleOf(first.text)}</span>
               <span className="flow-meta">
-                업무 {list.length}건 · 식구 {who}명 · {whenLabel(first.created_ms)}
+                업무 {list.length}건 · 세션 {who}개 · {whenLabel(first.created_ms)}
                 {list.length > 1 ? ` ~ ${whenLabel(last.ended_ms ?? last.created_ms)}` : ''}
                 {open > 0 ? ` · 하는 중 ${open}` : ''}
               </span>

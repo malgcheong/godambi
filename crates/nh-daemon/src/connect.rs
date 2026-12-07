@@ -223,8 +223,8 @@ async fn run(path: &Path, args: &[&str]) -> Result<(bool, String), String> {
     command.creation_flags(0x0800_0000);
     let output = tokio::time::timeout(PROBE_TIMEOUT, command.output())
         .await
-        .map_err(|_| format!("`{} {}` 가 {}초 안에 끝나지 않았어요", path.display(), args.join(" "), PROBE_TIMEOUT.as_secs()))?
-        .map_err(|e| format!("`{}` 를 실행하지 못했어요: {e}", path.display()))?;
+        .map_err(|_| format!("`{} {}` 명령이 {}초 안에 끝나지 않았어요", path.display(), args.join(" "), PROBE_TIMEOUT.as_secs()))?
+        .map_err(|e| format!("`{}` 명령을 실행하지 못했어요: {e}", path.display()))?;
     // codex 는 상태를 stderr 로 내기도 해서 둘을 이어 읽는다.
     let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
     if text.trim().is_empty() {
@@ -245,20 +245,20 @@ pub async fn codex_models(refresh: bool) -> anyhow::Result<CodexModels> {
     }
     let got = tokio::time::timeout(PROBE_TIMEOUT, fetch_codex_models())
         .await
-        .context("Codex 가 모델 목록을 제때 주지 않았어요")??;
+        .context("Codex가 모델 목록을 제때 주지 않았어요")??;
     *CODEX_MODELS.lock().unwrap_or_else(|p| p.into_inner()) = Some(got.clone());
     Ok(got)
 }
 
 async fn fetch_codex_models() -> anyhow::Result<CodexModels> {
-    let codex = find_tool("codex").context("codex 를 찾지 못했어요. 「AI 연결」 에서 Codex 를 깔아 주세요")?;
+    let codex = find_tool("codex").context("codex를 찾지 못했어요. 「AI 연결」에서 Codex를 설치해 주세요")?;
     let mut command = Command::new(&codex);
     command.arg("app-server").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
     let mut child = command.spawn().with_context(|| format!("codex 실행 실패: {}", codex.display()))?;
-    let mut stdin = child.stdin.take().context("stdin 을 열지 못했어요")?;
-    let stdout = child.stdout.take().context("stdout 을 열지 못했어요")?;
+    let mut stdin = child.stdin.take().context("stdin을 열지 못했어요")?;
+    let stdout = child.stdout.take().context("stdout을 열지 못했어요")?;
     for line in [
         r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"godambi-daemon","version":"0"}}}"#,
         r#"{"method":"initialized"}"#,
@@ -275,11 +275,11 @@ async fn fetch_codex_models() -> anyhow::Result<CodexModels> {
             continue;
         }
         if let Some(error) = message.get("error") {
-            bail!("Codex 가 모델 목록을 거절했어요: {}", error["message"].as_str().unwrap_or("까닭 모름"));
+            bail!("Codex가 모델 목록을 거절했어요: {}", error["message"].as_str().unwrap_or("까닭 모름"));
         }
         return Ok(read_codex_models(&message["result"]));
     }
-    bail!("Codex 가 모델 목록을 주지 않고 끝났어요")
+    bail!("Codex가 모델 목록을 주지 않고 끝났어요")
 }
 
 /// `model/list` 결과에서 숨김이 아닌 모델과 기본 모델 id 를 꺼낸다.

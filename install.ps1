@@ -22,7 +22,7 @@ function Install-Godambi {
     $version = $env:GODAMBI_VERSION
 
     # 묶음은 x64 하나다. ARM64 Windows 는 x64 실행 파일을 흉내 내어 돌리지만 확인해 보지 않았다.
-    if (-not [Environment]::Is64BitOperatingSystem) { throw '64비트 Windows 용 묶음만 있어요.' }
+    if (-not [Environment]::Is64BitOperatingSystem) { throw '64비트 Windows용 설치 파일만 있어요.' }
     $target = 'x86_64-pc-windows-msvc'
 
     # --- 보이는 글 ---------------------------------------------------------------
@@ -45,7 +45,7 @@ function Install-Godambi {
     # 받기 막대: 받은 만큼 노란 줄, 남은 만큼 흐린 줄. 줄 글자(━)는 한글 Windows 의 옛 콘솔 글꼴에도 있다(거기서는 두 칸).
     function Show-Bar([long]$got, [long]$total) {
         Write-Host "`r  ● " -ForegroundColor Yellow -NoNewline
-        Write-Host '받는 중    ' -NoNewline
+        Write-Host '다운로드 중' -NoNewline
         $mb = '{0:N1}' -f ($got / 1MB)
         if ($total -gt 0) {
             $cells = 20
@@ -116,7 +116,7 @@ function Install-Godambi {
             }
         } catch {
             if ($live) { Write-Host '' }
-            throw "묶음을 받지 못했어요: $url ($($_.Exception.Message))"
+            throw "설치 파일을 다운로드하지 못했어요: $url ($($_.Exception.Message))"
         } finally {
             if ($out) { $out.Dispose() }
             if ($in) { $in.Dispose() }
@@ -125,7 +125,7 @@ function Install-Godambi {
         # 받는 동안 보인 막대를 같은 자리에서 끝난 줄로 바꿔 쓴다.
         $size = '{0:N1} MB' -f ((Get-Item $zip).Length / 1MB)
         if ($live) { Clear-Line }
-        Step Green '받기       ' "$file  ($size, $([int]$watch.Elapsed.TotalSeconds)초)"
+        Step Green '다운로드   ' "$file  ($size, $([int]$watch.Elapsed.TotalSeconds)초)"
 
         # 릴리스에 같이 올라온 SHA256SUMS.txt 와 맞는지 본다.
         $sums = Join-Path $tmp 'SHA256SUMS.txt'
@@ -137,12 +137,12 @@ function Install-Godambi {
                 $parts = $line -split '\s+', 2
                 if ($parts.Count -eq 2 -and $parts[1].TrimStart('*').Trim() -eq $file) { $want = $parts[0]; break }
             }
-            if (-not $want) { throw "SHA256SUMS.txt 에 $file 이 없어요." }
+            if (-not $want) { throw "SHA256SUMS.txt에 $file 항목이 없어요." }
             $got = (Get-FileHash -Algorithm SHA256 $zip).Hash
-            if ($want -ine $got) { throw '받은 파일이 릴리스의 체크섬과 달라요. 다시 받아 주세요.' }
+            if ($want -ine $got) { throw '다운로드한 파일이 릴리스의 체크섬과 달라요. 다시 시도해 주세요.' }
             Step Green '체크섬     ' '릴리스에 올라온 값과 같아요'
         } else {
-            Write-Warning 'SHA256SUMS.txt 가 없어 체크섬은 확인하지 못했어요.'
+            Write-Warning 'SHA256SUMS.txt가 없어 체크섬은 확인하지 못했어요.'
         }
 
         # --- 풀기 --------------------------------------------------------------
@@ -152,7 +152,7 @@ function Install-Godambi {
         [IO.Compression.ZipFile]::ExtractToDirectory($zip, $tmp)
         $src = Join-Path $tmp $name
         if (-not (Test-Path (Join-Path $src 'godambi-daemon.exe')) -or -not (Test-Path (Join-Path $src 'run.ps1'))) {
-            throw "묶음 안이 예상과 달라요 ($file)."
+            throw "설치 파일 구성이 예상과 달라요 ($file)."
         }
 
         # --- 제자리에 놓기 -------------------------------------------------------
@@ -160,7 +160,7 @@ function Install-Godambi {
         # dist\ (돌고 있는 실행 파일과 로그)는 건드리지 않는다.
         $upgrade = Test-Path $home_
         if ($upgrade -and -not (Test-Path (Join-Path $home_ 'run.ps1'))) {
-            throw "$home_ 이 이미 있는데 고담비 폴더가 아니에요. GODAMBI_HOME 으로 다른 폴더를 정해 주세요."
+            throw "$home_ 폴더가 이미 있는데 고담비 폴더가 아니에요. GODAMBI_HOME으로 다른 폴더를 정해 주세요."
         }
         New-Item -ItemType Directory -Force $home_ | Out-Null
         Get-ChildItem -Force $home_ | Where-Object { $_.Name -ne 'dist' } | Remove-Item -Recurse -Force
@@ -198,7 +198,7 @@ function Install-Godambi {
         if (Test-Path $appExe) { $shortcut.IconLocation = "$appExe,0" }
         $shortcut.Save()
         Move-Item -LiteralPath $tmpLnk -Destination $lnk -Force
-        Step Green '바탕 화면  ' '「고담비」 아이콘을 놓았어요'
+        Step Green '바탕 화면  ' '「고담비」 아이콘을 만들었어요'
         $again = '바탕 화면의 「고담비」'
     } catch {
         Write-Warning "바탕 화면 바로 가기를 만들지 못했어요: $_"
@@ -212,20 +212,20 @@ function Install-Godambi {
     # --- 띄우기 ----------------------------------------------------------------
     Write-Host ''
     if ($env:GODAMBI_NO_RUN -eq '1') {
-        Write-Host '  다 됐어요.' -ForegroundColor Yellow
-        Write-Host "  띄우려면: $again" -ForegroundColor DarkGray
+        Write-Host '  설치가 끝났어요.' -ForegroundColor Yellow
+        Write-Host "  실행하려면: $again" -ForegroundColor DarkGray
         Write-Host ''
         return
     }
-    Write-Host '  다 됐어요. 고담비를 띄울게요.' -ForegroundColor Yellow
+    Write-Host '  설치가 끝났어요. 고담비를 실행할게요.' -ForegroundColor Yellow
     Write-Host "  다음부터는: $again" -ForegroundColor DarkGray
     Write-Host ''
     & $ps -NoProfile -ExecutionPolicy Bypass -File $run
     if ($upgrade -and (Get-Process godambi-daemon -ErrorAction SilentlyContinue)) {
         Write-Host '  ● ' -ForegroundColor Yellow -NoNewline
-        Write-Host '떠 있던 데몬은 옛 버전 그대로일 수 있어요. 새 버전으로 바꾸려면:'
+        Write-Host '실행 중이던 고담비는 이전 버전 그대로일 수 있어요. 새 버전으로 바꾸려면:'
         Write-Host "    powershell -ExecutionPolicy Bypass -File `"$run`" -Restart" -ForegroundColor DarkGray
-        Write-Host '    (주의: 돌던 구성원 세션이 끊겨요.)' -ForegroundColor DarkGray
+        Write-Host '    (주의: 실행 중인 세션이 끊겨요.)' -ForegroundColor DarkGray
         Write-Host ''
     }
 }

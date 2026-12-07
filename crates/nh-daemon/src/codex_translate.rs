@@ -169,9 +169,9 @@ impl CodexTranslator {
         let (tool_name, summary) = match method {
             "item/commandExecution/requestApproval" => ("Bash", inner_command(params)),
             "item/fileChange/requestApproval" => {
-                ("Edit", params["reason"].as_str().or(params["grantRoot"].as_str()).unwrap_or("파일 바꾸기").to_owned())
+                ("Edit", params["reason"].as_str().or(params["grantRoot"].as_str()).unwrap_or("파일 수정").to_owned())
             }
-            _ => ("권한", params["reason"].as_str().unwrap_or("권한을 더 달라고 해요").to_owned()),
+            _ => ("권한", params["reason"].as_str().unwrap_or("추가 권한을 요청해요").to_owned()),
         };
         out.push(Effect::Permission {
             request_id: request_id.to_owned(),
@@ -219,7 +219,7 @@ impl CodexTranslator {
             TurnOutcome::Success => {}
             TurnOutcome::Interrupted => out.push(notice(NoticeLevel::Info, "중단했어요.")),
             TurnOutcome::Error { message } => {
-                out.push(notice(NoticeLevel::Error, format!("턴이 오류로 끝났어요: {message}")))
+                out.push(notice(NoticeLevel::Error, format!("응답이 오류로 끝났어요: {message}")))
             }
         }
         self.set_status(MemberStatus::Idle, out);

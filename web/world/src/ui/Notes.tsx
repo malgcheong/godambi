@@ -36,7 +36,7 @@ function Memories({ switcher }: { switcher: ReactNode }) {
       <div className="sheet-head">
         <h2>노트</h2>
         {switcher}
-        <span className="dim">세션이 일하면서 배운 것이에요. 주제(서랍)마다 쌓이고, 세션을 지워도 서랍에 남아 다음 세션이 이어 읽어요.</span>
+        <span className="dim">세션이 일하면서 배운 것이에요. 주제마다 쌓이고, 세션을 삭제해도 주제에 남아 다음 세션이 이어 읽어요.</span>
         <span className="grow" />
       </div>
       <NoteRooms />
