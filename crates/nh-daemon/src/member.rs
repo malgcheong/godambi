@@ -1082,6 +1082,11 @@ impl Actor {
                         self.member.unread = true;
                         member_changed = true;
                     }
+                    // 오류·한도로 끝난 턴은 「다 했다」 가 아니다. 대기 대신 멈춤으로 두어 화면이 빨갛게 알리게 한다.
+                    if let Some(status) = status_after_turn(&outcome, &self.member.status) {
+                        self.set_status(status);
+                        member_changed = true;
+                    }
                     // 턴 종료 알림을 받은 화면이 마지막 상태(대기, 컨텍스트)를 이미 알고 있어야 한다.
                     if std::mem::take(&mut member_changed) {
                         self.sync_member();
@@ -1374,6 +1379,15 @@ async fn git_facts(cwd: &std::path::Path) -> String {
     summarize_git_status(&String::from_utf8_lossy(&output.stdout))
 }
 
+/// 턴이 오류(API 오류, 사용량 한도 등)로 끝났을 때 대기 대신 보일 상태. 바꿀 것이 없으면 `None`.
+/// 프로세스는 살아 있으므로 말을 보내면 그대로 이어 간다. 백그라운드 작업이 남았으면 그 모습을 그대로 둔다.
+fn status_after_turn(outcome: &TurnOutcome, current: &MemberStatus) -> Option<MemberStatus> {
+    match (outcome, current) {
+        (TurnOutcome::Error { message }, MemberStatus::Idle) => Some(MemberStatus::Failed { message: message.clone() }),
+        _ => None,
+    }
+}
+
 /// CLI 가 낸 실패한 `result` 메시지인지. 세션 시작 신호 없이 이것부터 오면 이어받기가 실패한 것이다.
 fn is_failed_result(raw: &serde_json::Value) -> bool {
     raw["type"].as_str() == Some("result")
@@ -1446,6 +1460,20 @@ fn model_change_notice(old_engine: nh_proto::Engine, old_model: Option<&str>, ne
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 오류로_끝난_턴은_대기가_아니라_멈춤이_된다() {
+        let error = TurnOutcome::Error { message: "API Error: 529 Overloaded".into() };
+        assert_eq!(
+            status_after_turn(&error, &MemberStatus::Idle),
+            Some(MemberStatus::Failed { message: "API Error: 529 Overloaded".into() })
+        );
+        // 잘 끝났거나 사용자가 멈춘 턴은 그대로 대기다.
+        assert_eq!(status_after_turn(&TurnOutcome::Success, &MemberStatus::Idle), None);
+        assert_eq!(status_after_turn(&TurnOutcome::Interrupted, &MemberStatus::Idle), None);
+        // 백그라운드 작업이 남았으면 건드리지 않는다.
+        assert_eq!(status_after_turn(&error, &MemberStatus::Background { count: 1 }), None);
+    }
 
     #[test]
     fn 줄_선_말은_같은_글의_마지막_것만_거둔다() {
