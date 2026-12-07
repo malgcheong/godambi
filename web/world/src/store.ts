@@ -27,7 +27,7 @@ export interface ActorInput {
   context: number | null;
   // 세션이 남긴 가장 최근 기억 정리 운동 결과 한 줄(workout.ts)과 그 대화 항목 번호. 없으면 null.
   workoutNote: WorkoutNote | null;
-  // 끝낸 일을 사용자가 아직 보지 않았다(이름표에 점을 찍는다). 다시 일하는 동안은 찍지 않는다.
+  // 끝낸 일을 사용자가 아직 보지 않았다(노란 말풍선으로 알린다). 다시 일하는 동안은 찍지 않는다.
   unread: boolean;
 }
 

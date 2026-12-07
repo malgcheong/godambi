@@ -16,7 +16,6 @@ interface Entry {
   // 이름 옆의 「기억 3」: 이 수달이 일하는 서랍에 쌓인 기억·맡은 매뉴얼 수.
   grow: HTMLSpanElement;
   // 이름표 모서리의 점: 일을 끝냈는데 아직 보지 않았다.
-  unread: boolean;
   // 말풍선을 옮기는 틀(위치만 맡는다. 튀어나오는 움직임은 안쪽 말풍선이 맡는다).
   lift: HTMLDivElement;
   bubble: HTMLDivElement;
@@ -113,18 +112,6 @@ export class Overlay {
     return best;
   }
 
-  // 끝낸 일을 아직 보지 않은 사람들. 이름표 모서리에 채운 점을 찍는다(이름표 너비는 그대로다).
-  private unread = new Set<string>();
-  setUnread(ids: Set<string>): void {
-    this.unread = ids;
-    for (const [id, entry] of this.entries) {
-      const on = ids.has(id);
-      if (on === entry.unread) continue;
-      entry.unread = on;
-      entry.tag.classList.toggle('unread', on);
-    }
-  }
-
   private paintGrowth(): void {
     for (const [id, entry] of this.entries) {
       const g = growthOf(id);
@@ -197,7 +184,6 @@ export class Overlay {
         time,
         timeSig: '',
         grow,
-        unread: false,
         lift,
         bubble,
         leader,
@@ -222,7 +208,6 @@ export class Overlay {
       });
     }
     this.paintGrowth();
-    this.setUnread(this.unread);
   }
 
   // 한 사람의 위치와 내용을 받는다. 실제 배치는 모두 받은 뒤 `layout` 에서 한다.

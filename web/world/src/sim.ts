@@ -246,6 +246,8 @@ interface Actor {
   streamLine: string;
   toolSummary: string;
   bubbles: Record<string, string>;
+  // 끝낸 일을 사용자가 아직 보지 않았으면 그것을 처음 본 시각. 봤으면 null.
+  unreadSince: number | null;
   x: number;
   z: number;
   facing: number;
@@ -444,6 +446,8 @@ export class Sim {
         existing.streamLine = input.streamLine;
         existing.toolSummary = input.toolSummary;
         existing.bubbles = input.bubbles;
+        if (!input.unread) existing.unreadSince = null;
+        else if (existing.unreadSince === null) existing.unreadSince = this.now;
         existing.workoutNote = input.workoutNote;
         if (existing.workout && busyState(input.status)) existing.workout.busySeen = true;
         this.actors.push(existing);
@@ -471,6 +475,8 @@ export class Sim {
       streamLine: input.streamLine,
       toolSummary: input.toolSummary,
       bubbles: input.bubbles,
+      // 화면을 열었을 때 이미 안 본 것은 기다리지 않고 바로 띄운다.
+      unreadSince: input.unread ? this.now - UNREAD_SAY_DELAY_SECS : null,
       x: door ? door[0] : goal.x,
       z: door ? door[1] : goal.z,
       // 문을 등지고 방 안(+z)을 본다.
@@ -948,6 +954,9 @@ function cute(actor: Actor, key: string, now: number): Bubble {
   return { text, tone: 'normal', style: 'text' };
 }
 
+// 대화를 보고 있던 세션은 끝나자마자 봤다는 신호가 가므로, 그사이 말풍선이 깜빡 떴다 지지 않게 이만큼(초) 늦게 띄운다.
+const UNREAD_SAY_DELAY_SECS = 1.5;
+
 function bubbleOf(actor: Actor, now: number): Bubble | null {
   if (actor.say) return { text: truncate(actor.say.text, WORKOUT_SAY_CHARS), tone: 'normal', style: 'text' };
   if (actor.workout && !('hold' in intentOf(actor.status))) return cute(actor, 'workout', now);
@@ -958,6 +967,11 @@ function bubbleOf(actor: Actor, now: number): Bubble | null {
     const text = actor.bubbles[key]?.trim();
     return text ? { text: truncate(text, BUBBLE_MAX_CHARS), tone, style: 'text' } : null;
   };
+  // 일을 끝냈는데 아직 보지 않았다: 허용을 물을 때와 같은 노란 말풍선. 대화를 보면(어느 기기에서든) 사라진다.
+  // 막혀서 끝난 것은 막혔다는 말풍선이 이미 알린다.
+  if (actor.unreadSince !== null && now - actor.unreadSince >= UNREAD_SAY_DELAY_SECS && (status.state === 'idle' || status.state === 'offline')) {
+    return say('done', 'alert') ?? { text: '다 했어요!', tone: 'alert', style: 'text' };
+  }
   switch (status.state) {
     case 'offline':
       // 쉬는 자리에서 다른 일을 하는 동안에는 잠 말풍선을 띄우지 않는다.

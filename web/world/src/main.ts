@@ -639,7 +639,6 @@ function syncActors(): void {
       changed = true;
     }
   }
-  overlay.setUnread(new Set(inputs.filter((input) => input.unread).map((input) => input.id)));
   // 상태가 바뀌었으면 바로 그린다. 답변 글자만 흘러드는 중이면(이미 자주 그리는 중) 박자를 건드리지 않는다.
   if (statusChanged || changed || activity < Activity.Working) pacer.wake();
   if (changed) {
