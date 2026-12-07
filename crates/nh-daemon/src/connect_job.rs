@@ -28,15 +28,15 @@ const JOB_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// 화면에 보내는 출력의 끝부분 길이(글자).
 const LOG_CHARS: usize = 6000;
 
-struct Slot {
-    job: EngineJob,
-    input: Option<mpsc::UnboundedSender<String>>,
-    cancel: Option<oneshot::Sender<()>>,
+pub(crate) struct Slot {
+    pub(crate) job: EngineJob,
+    pub(crate) input: Option<mpsc::UnboundedSender<String>>,
+    pub(crate) cancel: Option<oneshot::Sender<()>>,
 }
 
 static JOBS: LazyLock<Mutex<HashMap<String, Slot>>> = LazyLock::new(Default::default);
 
-fn jobs() -> std::sync::MutexGuard<'static, HashMap<String, Slot>> {
+pub(crate) fn jobs() -> std::sync::MutexGuard<'static, HashMap<String, Slot>> {
     JOBS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -223,7 +223,7 @@ pub fn send_code(engine: &str, code: &str) -> Result<()> {
     Ok(())
 }
 
-fn update(shared: &Shared, engine: &str, f: impl FnOnce(&mut EngineJob)) {
+pub(crate) fn update(shared: &Shared, engine: &str, f: impl FnOnce(&mut EngineJob)) {
     let job = {
         let mut jobs = jobs();
         let Some(slot) = jobs.get_mut(engine) else { return };
@@ -287,7 +287,7 @@ fn can_write(dir: &Path) -> bool {
 
 /// 실행 파일이 있는 폴더를 PATH 앞에 붙인다. npm·codex·claude 는 `#!/usr/bin/env node` 라서
 /// 데몬(launchd)의 짧은 PATH 로는 node 를 못 찾을 수 있다. node 는 보통 npm 과 같은 폴더에 있다.
-fn path_with(program: &Path) -> std::ffi::OsString {
+pub(crate) fn path_with(program: &Path) -> std::ffi::OsString {
     let mut dirs: Vec<std::path::PathBuf> = program.parent().map(|d| vec![d.to_path_buf()]).unwrap_or_default();
     if let Some(npm) = find_tool("npm").and_then(|p| p.parent().map(Path::to_path_buf)) {
         dirs.push(npm);
@@ -342,7 +342,7 @@ fn strip_ansi(text: &str) -> String {
     out
 }
 
-fn tail(text: &str, chars: usize) -> String {
+pub(crate) fn tail(text: &str, chars: usize) -> String {
     let count = text.chars().count();
     if count <= chars {
         return text.to_owned();
@@ -351,7 +351,7 @@ fn tail(text: &str, chars: usize) -> String {
 }
 
 /// 출력에서 처음 나온 https 주소.
-fn find_url(text: &str) -> Option<String> {
+pub(crate) fn find_url(text: &str) -> Option<String> {
     let start = text.find("https://")?;
     let url: String = text[start..].chars().take_while(|c| !c.is_whitespace() && *c != '"' && *c != '\'').collect();
     let url = url.trim_end_matches(['.', ',', ')', '>']);

@@ -9,6 +9,12 @@ use tokio::{io::AsyncWriteExt as _, process::Command};
 const TIMEOUT: Duration = Duration::from_secs(120);
 
 pub async fn ask(shared: &Shared, model: &str, prompt: &str) -> Result<String> {
+    // 세션과 같은 Claude 계정으로 묻는다.
+    ask_with(shared, model, prompt, &crate::accounts::env(&shared.data_dir)).await
+}
+
+/// 환경변수를 덧붙여 묻는다(계정 토큰).
+pub async fn ask_with(shared: &Shared, model: &str, prompt: &str, env: &[(String, String)]) -> Result<String> {
     let mut command = Command::new(&shared.claude);
     command
         .args([
@@ -28,6 +34,7 @@ pub async fn ask(shared: &Shared, model: &str, prompt: &str) -> Result<String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    command.envs(env.iter().map(|(key, value)| (key, value)));
     if let Some(git_bash) = &shared.git_bash {
         command.env("CLAUDE_CODE_GIT_BASH_PATH", git_bash);
     }

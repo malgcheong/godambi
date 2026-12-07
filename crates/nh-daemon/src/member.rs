@@ -131,7 +131,7 @@ impl Shared {
         info
     }
 
-    fn save_limits(&self) {
+    pub(crate) fn save_limits(&self) {
         let saved = crate::limits::Saved {
             claude: Self::lock(&self.rate_limit).clone(),
             codex: Self::lock(&self.codex_rate_limit).clone(),
@@ -771,10 +771,14 @@ impl Actor {
             inherit_mcp: self.cfg.inherit_mcp,
             chrome: self.cfg.chrome,
             git_bash: self.shared.git_bash.clone(),
-            env: vec![
+            env: [
                 ("NH_MEMBER_ID".into(), self.member.id.clone()),
                 ("NH_DAEMON_URL".into(), format!("ws://127.0.0.1:{}", self.shared.port)),
-            ],
+            ]
+            .into_iter()
+            // 등록한 Claude 계정을 쓰는 중이면 그 계정의 토큰을 넘긴다(Codex 세션에는 넘기지 않는다).
+            .chain(if self.cfg.engine == nh_proto::Engine::Claude { crate::accounts::env(&self.shared.data_dir) } else { Vec::new() })
+            .collect(),
             // 기억은 데이터 폴더 아래에 모은다. 옛 자리에 있으면 이때 옮겨 온다.
             memory_dir: crate::memory::claude_home()
                 .and_then(|home| crate::memory::gather(&home, &self.cfg.cwd.display().to_string())),

@@ -26,3 +26,4 @@ base64 = "0.22"
 flate2 = "1.1"
 # 받은 새 판을 릴리스의 체크섬과 맞춰 본다(update.rs).
 sha2 = "0.10"
+portable-pty = "0.9.0"

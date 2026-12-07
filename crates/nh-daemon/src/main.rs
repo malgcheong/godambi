@@ -2,6 +2,7 @@
 //!
 //! 구성원마다 `claude` 프로세스를 관리하고, 채팅 기록을 저장하고, 화면에 WebSocket 으로 알린다.
 
+mod accounts;
 mod codex_process;
 mod codex_translate;
 mod config;

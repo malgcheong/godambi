@@ -151,6 +151,13 @@ export interface DeletedTask {
 }
 
 // 「AI 연결」 화면의 한 줄(nh-proto 의 EngineInfo).
+// 추가로 등록한 Claude 계정(nh-proto 의 ClaudeAccount). 토큰·메일은 오지 않는다.
+export interface ClaudeAccount {
+  id: string;
+  name: string;
+  added_ms: number;
+}
+
 export interface EngineInfo {
   id: string;
   name: string;
@@ -477,6 +484,8 @@ export interface State {
   // 이 컴퓨터에 깔린 AI 도구와 로그인 상태(「AI 연결」). 아직 안 받았으면 null.
   engines: EngineInfo[] | null;
   engineJobs: Record<string, EngineJob>;
+  // 등록한 Claude 계정과 지금 쓰는 계정(active 가 null 이면 이 컴퓨터의 로그인). 아직 안 받았으면 null.
+  claudeAccounts: { accounts: ClaudeAccount[]; active: string | null } | null;
   // 도구별 모델 목록(설정·구성원 고치기에서 그 도구를 고르면 받아 온다). 열쇠는 도구 id.
   engineModels: Record<string, EngineModels>;
   // 설정 창 작업 폴더 고르기: 마지막으로 받은 폴더 목록(nh-proto ServerMsg::Dirs). 아직 안 받았으면 null.
@@ -622,6 +631,7 @@ let state: State = {
   engineModels: {},
   dirs: null,
   engineJobs: {},
+  claudeAccounts: null,
   remote: null,
   push: null,
   settings: null,
@@ -800,6 +810,13 @@ export function apply(raw: unknown): void {
       return;
     case 'usage':
       set({ usage: (msg.days as UsageDay[]) ?? [], usageLoaded: true });
+      return;
+    case 'claude_accounts':
+      // 계정이 바뀌면 사용량 표시도 그 계정의 마지막 값으로 바뀐다(모르면 비운다).
+      set({
+        claudeAccounts: { accounts: (msg.accounts as ClaudeAccount[]) ?? [], active: (msg.active as string | null) ?? null },
+        rateLimit: (msg.rate_limit as RateLimit | null) ?? null,
+      });
       return;
     case 'engines':
       set({ engines: (msg.engines as EngineInfo[]) ?? [] });

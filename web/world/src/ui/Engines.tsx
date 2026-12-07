@@ -80,7 +80,8 @@ export function JobPanel({ job }: { job: EngineJob }) {
     bridge.send({ type: 'engine_login_code', engine: job.engine, code: text });
     setCode('');
   };
-  const title = job.action === 'install' ? '설치' : '로그인';
+  const account = job.engine === 'claude-account';
+  const title = account ? '계정 등록' : job.action === 'install' ? '설치' : '로그인';
   const status = running ? `${title}하는 중` : job.state === 'done' ? `${title} 완료` : job.state === 'cancelled' ? '취소했어요' : `${title} 실패`;
   return (
     <div className={`engine-job ${job.state}`}>
@@ -96,7 +97,7 @@ export function JobPanel({ job }: { job: EngineJob }) {
       {running && job.message && lastLine(job.log) && <div className="engine-job-last">{lastLine(job.log)}</div>}
       {running && job.action === 'login' && job.url && (
         <div className="engine-step">
-          <span>1. 아래 주소를 아무 기기(휴대폰도 돼요)에서 열고 로그인해 주세요.</span>
+          <span>{account ? '1. 아래 주소를 열고 등록할 계정으로 로그인해 주세요. 브라우저에 다른 계정이 로그인돼 있으면 먼저 계정을 바꿔 주세요.' : '1. 아래 주소를 아무 기기(휴대폰도 돼요)에서 열고 로그인해 주세요.'}</span>
           <a className="engine-link" href={job.url} target="_blank" rel="noreferrer">
             {job.url}
           </a>
@@ -133,6 +134,90 @@ export function JobPanel({ job }: { job: EngineJob }) {
           <pre>{job.log}</pre>
         </details>
       )}
+    </div>
+  );
+}
+
+// Claude 계정 여럿을 등록해 두고 바꿔 쓴다. 맨 위는 이 컴퓨터의 로그인(위의 「로그인」 버튼으로 한 것)이다.
+// 등록은 고담비가 `claude setup-token` 을 돌려 받은 1년짜리 토큰으로 한다(accounts.rs).
+function ClaudeAccounts() {
+  const connected = useStore((s) => s.connected);
+  const data = useStore((s) => s.claudeAccounts);
+  const job = useStore((s) => s.engineJobs['claude-account']);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [removing, setRemoving] = useState<string | null>(null);
+  useEffect(() => {
+    if (connected) bridge.send({ type: 'list_claude_accounts' });
+  }, [connected]);
+  if (!data) return null;
+  const running = job?.state === 'running';
+  const use = (id: string | null): void => bridge.send({ type: 'use_claude_account', id });
+  const start = (): void => {
+    const text = name.trim();
+    if (!text) return;
+    bridge.send({ type: 'add_claude_account', name: text });
+    setAdding(false);
+    setName('');
+  };
+  const rows: Array<{ id: string | null; name: string }> = [{ id: null, name: '이 컴퓨터 로그인' }, ...data.accounts];
+  return (
+    <div className="acct">
+      <div className="acct-head">
+        <strong>계정</strong>
+        <span className="dim">바꾸면 세션은 다음 응답부터 그 계정으로 실행돼요. 대화는 그대로 이어져요.</span>
+      </div>
+      <ul className="acct-list">
+        {rows.map((row) => {
+          const on = row.id === data.active;
+          return (
+            <li key={row.id ?? 'local'} className={on ? 'acct-row on' : 'acct-row'}>
+              <i aria-hidden="true" />
+              <span className="acct-name">{row.name}</span>
+              <span className="grow" />
+              {on ? (
+                <span className="acct-now">사용 중</span>
+              ) : removing === row.id && row.id ? (
+                <>
+                  <span className="dim">삭제할까요?</span>
+                  <Button label="삭제" variant="ghost" size="sm" isDisabled={!connected} onClick={() => { bridge.send({ type: 'remove_claude_account', id: row.id }); setRemoving(null); }} />
+                  <Button label="취소" variant="ghost" size="sm" onClick={() => setRemoving(null)} />
+                </>
+              ) : (
+                <>
+                  <Button label="이 계정 쓰기" variant="ghost" size="sm" isDisabled={!connected} onClick={() => use(row.id)} />
+                  {row.id && <IconButton label="삭제" tooltip="삭제" size="sm" variant="ghost" icon={<Icon name="trash" size={15} />} onClick={() => setRemoving(row.id)} />}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {!running &&
+        (adding ? (
+          <div className="acct-add">
+            <input
+              className="engine-code"
+              value={name}
+              placeholder="계정 이름 (예: 회사, 개인 2)"
+              maxLength={30}
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) start();
+              }}
+            />
+            <Button label="로그인 시작" variant="primary" size="sm" isDisabled={!name.trim() || !connected} onClick={start} />
+            <Button label="취소" variant="ghost" size="sm" onClick={() => setAdding(false)} />
+          </div>
+        ) : (
+          <div className="engine-actions">
+            <Button label="계정 추가" variant="ghost" size="sm" isDisabled={!connected} onClick={() => setAdding(true)} />
+          </div>
+        ))}
+      {job && <JobPanel job={job} />}
     </div>
   );
 }
@@ -192,6 +277,7 @@ function EngineCard({ engine, job }: { engine: EngineInfo; job: EngineJob | unde
         </div>
       )}
       {job && <JobPanel job={job} />}
+      {engine.id === 'claude' && engine.path && <ClaudeAccounts />}
       {engine.problem && <div className="engine-problem">{engine.problem}</div>}
     </section>
   );

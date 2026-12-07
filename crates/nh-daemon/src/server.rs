@@ -401,6 +401,16 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
         }
         ClientMsg::EngineAction { engine, action } => crate::connect_job::act(shared, &engine, action).map_err(explain),
         ClientMsg::EngineLoginCode { engine, code } => crate::connect_job::send_code(&engine, &code).map_err(explain),
+        ClientMsg::ListClaudeAccounts => {
+            shared.send_to(conn_id, crate::accounts::msg(shared));
+            for job in crate::connect_job::snapshot().into_iter().filter(|j| j.engine == crate::accounts::JOB_ID) {
+                shared.send_to(conn_id, ServerMsg::EngineJob { job });
+            }
+            Ok(())
+        }
+        ClientMsg::AddClaudeAccount { name } => crate::accounts::add(shared, &name).map_err(explain),
+        ClientMsg::UseClaudeAccount { id } => crate::accounts::use_account(shared, id).map_err(explain),
+        ClientMsg::RemoveClaudeAccount { id } => crate::accounts::remove(shared, &id).map_err(explain),
         ClientMsg::GetRemote => {
             // tailscale 명령을 몇 개 돌리므로 받는 일을 막지 않게 따로 돌린다.
             let shared = shared.clone();

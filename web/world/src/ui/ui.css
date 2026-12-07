@@ -2024,7 +2024,22 @@ body.resizing-panel, body.resizing-panel * { cursor: ew-resize !important; user-
 .engine-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 6px 9px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font-family: var(--font-code); font-size: var(--t-sm); }
 .engine-copy { flex: none; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--ink); font: inherit; font-size: var(--t-xs); padding: 5px 9px; cursor: pointer; }
 .engine-copy:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+/* Claude 계정 목록: 쓰는 계정은 채운 점으로 가른다 */
+.acct { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
+.acct-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: var(--t-sm); }
+.acct-head .dim { font-size: var(--t-xs); }
+.acct-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.acct-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 36px; padding: 2px 6px 2px 10px; border-radius: 8px; font-size: var(--t-sm); min-width: 0; }
+.acct-row.on { background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.acct-row > i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--dim); flex: none; box-sizing: border-box; }
+.acct-row.on > i { background: var(--ok); border-color: var(--ok); }
+.acct-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.acct-now { font-size: var(--t-xs); font-weight: 600; color: var(--ok); padding-right: 6px; }
+.acct-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acct-add .engine-code { flex: 1 1 180px; min-width: 0; }
 .engine-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* 긴 경로에 밀려 버튼 글이 잘리지 않게 한다 */
+.engine-actions > button, .engine-actions > a { flex: none; }
 .engine-actions .dim { font-family: var(--font-code); font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .engine-job { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .engine-job.failed { background: color-mix(in srgb, var(--bad) 8%, transparent); }

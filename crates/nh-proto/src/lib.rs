@@ -626,6 +626,15 @@ pub enum EngineActionKind {
     Cancel,
 }
 
+/// 추가로 등록한 Claude 계정 하나. 토큰과 메일 주소는 화면에 보내지 않는다.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaudeAccount {
+    pub id: String,
+    /// 사용자가 붙인 이름.
+    pub name: String,
+    pub added_ms: i64,
+}
+
 /// 「AI 연결」 화면에서 시킨 깔기·로그인 한 번의 상태. 바뀔 때마다 모든 화면에 통째로 다시 온다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EngineJob {
@@ -1019,6 +1028,15 @@ pub enum ServerMsg {
     Settings { settings: AppSettings },
     /// 「AI 연결」 에서 시킨 깔기·로그인의 진행. 모든 화면에 온다.
     EngineJob { job: EngineJob },
+    /// 등록한 Claude 계정과 지금 쓰는 계정(`active` 가 없으면 이 컴퓨터의 로그인). 바뀌면 모든 화면에 다시 온다.
+    /// `rate_limit` 은 지금 쓰는 계정의 마지막 한도 값이다(모르면 없음).
+    ClaudeAccounts {
+        accounts: Vec<ClaudeAccount>,
+        #[serde(default)]
+        active: Option<String>,
+        #[serde(default)]
+        rate_limit: Option<RateLimitInfo>,
+    },
     /// [`ClientMsg::ListSchedules`] 의 답. 바뀌면 모든 화면에 다시 온다.
     Schedules { schedules: Vec<Schedule> },
     /// [`ClientMsg::UploadFile`] 의 답. `path` 는 식구가 읽을 수 있는 데몬 PC 의 절대 경로.
@@ -1195,6 +1213,18 @@ pub enum ClientMsg {
     EngineAction { engine: String, action: EngineActionKind },
     /// 로그인 중인 도구에 받은 인증 코드를 넘긴다.
     EngineLoginCode { engine: String, code: String },
+    /// 등록한 Claude 계정 목록을 달라. 답은 [`ServerMsg::ClaudeAccounts`].
+    ListClaudeAccounts,
+    /// Claude 계정을 하나 더 등록한다. 로그인 진행은 `engine: "claude-account"` 인 [`ServerMsg::EngineJob`] 으로 오고,
+    /// 받은 코드는 [`ClientMsg::EngineLoginCode`] 로 넘긴다.
+    AddClaudeAccount { name: String },
+    /// 세션이 쓸 Claude 계정을 바꾼다. `id` 가 없으면 이 컴퓨터의 로그인을 쓴다. 다음 응답부터 적용된다.
+    UseClaudeAccount {
+        #[serde(default)]
+        id: Option<String>,
+    },
+    /// 등록한 Claude 계정을 지운다(쓰는 중이면 이 컴퓨터의 로그인으로 돌아간다).
+    RemoveClaudeAccount { id: String },
     /// 「원격 접속」: Tailscale 상태를 달라. 답은 [`ServerMsg::Remote`].
     /// 로그인은 [`ClientMsg::EngineAction`] 에 `engine: "tailscale"`, `action: login` 으로 한다.
     GetRemote,
