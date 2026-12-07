@@ -73,7 +73,13 @@ pub fn act(shared: &Arc<Shared>, engine: &str, action: EngineActionKind) -> Resu
                 bail!("npm 이 없어요. Node.js(https://nodejs.org)를 먼저 깔아 주세요.");
             };
             // 이미 깔려 있으면 업데이트가 된다. 버전을 붙이지 않으면 npm 이 옛 버전을 그대로 둘 수 있다.
-            (npm, vec!["install".into(), "-g".into(), format!("{}@latest", tool.package)], "install")
+            let mut args = vec!["install".to_owned(), "-g".to_owned(), format!("{}@latest", tool.package)];
+            // npm 이 전역으로 까는 곳에 쓸 수 없으면(관리자 폴더) 내 폴더에 깐다.
+            if let Some(prefix) = user_prefix(&npm) {
+                args.push("--prefix".into());
+                args.push(prefix.to_string_lossy().into_owned());
+            }
+            (npm, args, "install")
         }
         EngineActionKind::Login => {
             let Some(path) = connect::tool_path(shared, tool) else { bail!("먼저 깔아 주세요") };
@@ -241,6 +247,44 @@ async fn pump(mut reader: impl AsyncRead + Unpin, tx: mpsc::UnboundedSender<Vec<
     }
 }
 
+/// `npm install -g` 가 까는 곳(`npm config get prefix`)에 이 사용자가 쓸 수 없을 때 대신 쓸 곳(`~/.local`).
+/// macOS 의 Node.js 공식 설치본과 Linux 배포판 꾸러미는 `/usr/local`·`/usr` 에 깔려서, 관리자 권한 없이는
+/// `npm install -g` 가 `EACCES` 로 실패한다. `~/.local/bin` 은 데몬이 도구를 찾는 곳이라 깔면 바로 잡힌다.
+/// 쓸 수 있거나 알 수 없으면 `None`(npm 이 정한 곳 그대로).
+fn user_prefix(npm: &Path) -> Option<std::path::PathBuf> {
+    // Windows 는 `%APPDATA%\npm` 이라 늘 쓸 수 있다.
+    if !cfg!(unix) {
+        return None;
+    }
+    let out = std::process::Command::new(npm)
+        .args(["config", "get", "prefix"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .env("PATH", path_with(npm))
+        .output()
+        .ok()?;
+    let prefix = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    if !out.status.success() || prefix.is_empty() || prefix_writable(Path::new(&prefix)) {
+        return None;
+    }
+    let home = std::env::var_os("HOME").filter(|h| !h.is_empty())?;
+    Some(Path::new(&home).join(".local"))
+}
+
+/// npm 이 이 prefix 에 꾸러미(`lib/node_modules`)와 실행 파일(`bin`)을 놓을 수 있는가.
+fn prefix_writable(prefix: &Path) -> bool {
+    can_write(&prefix.join("lib").join("node_modules")) && can_write(&prefix.join("bin"))
+}
+
+/// 이 폴더에(없으면 만들어질 자리의 가장 가까운 위 폴더에) 파일을 만들 수 있는가. 직접 만들어 보고 지운다.
+fn can_write(dir: &Path) -> bool {
+    let Some(base) = dir.ancestors().find(|p| p.is_dir()) else { return false };
+    let probe = base.join(format!(".godambi-write-{}", std::process::id()));
+    let made = std::fs::File::create(&probe).is_ok();
+    let _ = std::fs::remove_file(&probe);
+    made
+}
+
 /// 실행 파일이 있는 폴더를 PATH 앞에 붙인다. npm·codex·claude 는 `#!/usr/bin/env node` 라서
 /// 데몬(launchd)의 짧은 PATH 로는 node 를 못 찾을 수 있다. node 는 보통 npm 과 같은 폴더에 있다.
 fn path_with(program: &Path) -> std::ffi::OsString {
@@ -348,6 +392,31 @@ mod tests {
     fn 색_코드와_되돌림을_뺀다() {
         assert_eq!(strip_ansi("\u{1b}[31m빨강\u{1b}[0m\r\n줄\r진행"), "빨강\n줄\n진행");
         assert_eq!(strip_ansi("\u{1b}]0;제목\u{7}본문"), "본문");
+    }
+
+    #[test]
+    fn 쓸_수_있는_prefix_인지_본다() {
+        let dir = std::env::temp_dir().join(format!("nh-npm-prefix-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // 아직 `lib/node_modules`·`bin` 이 없어도, 만들 수 있는 자리면 쓸 수 있는 것이다.
+        assert!(prefix_writable(&dir));
+        assert!(std::fs::read_dir(&dir).unwrap().next().is_none(), "시험 파일을 남기면 안 된다");
+        // 읽기 전용 폴더에는 못 쓴다(관리자는 어디든 쓸 수 있으니 그때는 보지 않는다).
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let locked = dir.join("locked");
+            std::fs::create_dir_all(locked.join("lib")).unwrap();
+            std::fs::set_permissions(locked.join("lib"), std::fs::Permissions::from_mode(0o555)).unwrap();
+            std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
+            if std::fs::File::create(locked.join("x")).is_err() {
+                assert!(!prefix_writable(&locked));
+            }
+            let _ = std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755));
+            let _ = std::fs::set_permissions(locked.join("lib"), std::fs::Permissions::from_mode(0o755));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
