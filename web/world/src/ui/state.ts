@@ -345,6 +345,15 @@ export interface MemoryNote {
   replaced_by?: string;
 }
 
+// 기억 정리 제안 하나. kind: topic(빈 주제), stray(주인 없는 기억 폴더), dup(겹친 기억).
+export interface TidyItem {
+  id: string;
+  kind: string;
+  title: string;
+  detail: string;
+  pick: boolean;
+}
+
 // 기억 폴더 하나: 서랍(주제마다 오래 남는 작업 폴더), 서랍 밖 구성원의 작업 폴더, 또는 여러 서랍이 같이 읽는 공용 층.
 // 작업 폴더가 같은 구성원들이 같이 읽는다. 서랍은 세션이 없어도 보인다.
 export interface MemoryFolder {
@@ -463,6 +472,9 @@ export interface State {
   memories: MemoryFolder[];
   memoriesLoaded: boolean;
   memoryDoc: { folder: string; file: string; text: string; at: number } | null;
+  // 기억 정리 제안(「정리」 를 눌렀을 때 온다)과 마지막 적용 결과.
+  tidy: { items: TidyItem[]; scanning: boolean } | null;
+  tidyDone: { done: number; failed: string[] } | null;
   // 리포트 폴더와 목록(최근 것부터), 가장 최근에 받은 본문, 열어 달라고 한 리포트.
   reportsDir: string;
   reports: ReportInfo[];
@@ -616,6 +628,8 @@ let state: State = {
   memories: [],
   memoriesLoaded: false,
   memoryDoc: null,
+  tidy: null,
+  tidyDone: null,
   reportsDir: '',
   reports: [],
   reportProjects: [],
@@ -934,6 +948,12 @@ export function apply(raw: unknown): void {
       setGrowth(state.memories, next);
       return;
     }
+    case 'tidy':
+      set({ tidy: { items: (msg.items as TidyItem[]) ?? [], scanning: Boolean(msg.scanning) } });
+      return;
+    case 'tidy_applied':
+      set({ tidyDone: { done: Number(msg.done) || 0, failed: (msg.failed as string[]) ?? [] } });
+      return;
     case 'memories': {
       const folders = (msg.folders as MemoryFolder[]) ?? [];
       set({ memories: folders, memoriesLoaded: true });
@@ -1561,6 +1581,12 @@ export function reportsOfTask(reports: ReportInfo[], task: { to: string; created
 export function taskOfReport(tasks: Task[], report: ReportInfo, members: Member[]): Task | null {
   const found = tasks.filter((t) => reportsOfTask([report], t, members).length > 0);
   return found.sort((a, b) => b.created_ms - a.created_ms)[0] ?? null;
+}
+
+// 기억 정리 제안을 새로 달라고 한다(앞에 받은 것은 비운다).
+export function askTidy(): void {
+  set({ tidy: null, tidyDone: null });
+  bridge.send({ type: 'list_tidy' });
 }
 
 export function clearError(): void {

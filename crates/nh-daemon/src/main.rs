@@ -20,6 +20,7 @@ mod limits;
 mod manuals;
 mod member;
 mod memory;
+mod memory_tidy;
 mod shared_memory;
 mod privacy;
 mod process;

@@ -571,7 +571,20 @@ pre.code code { font: inherit; background: none; padding: 0; }
 .rooms-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rooms-main { display: flex; flex-direction: column; min-width: 0; }
 .rooms-h { padding: 4px 2px 2px; font-size: var(--t-xs); font-weight: 700; color: var(--dim); }
-.rooms-main > .rooms-h { padding-bottom: 10px; }
+.rooms-main > .rooms-h { display: flex; align-items: center; padding-bottom: 10px; }
+.rooms-h .grow { flex: 1; }
+.rooms-tidy { padding: 3px 12px; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.rooms-tidy:hover:not(:disabled) { border-color: var(--ink); }
+.rooms-tidy[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--panel); }
+.rooms-tidy:disabled { opacity: 0.45; cursor: default; }
+/* 정리 판: 치울 만한 것의 체크 목록 */
+.tidy { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 12px; background: var(--panel); font-size: 13px; }
+.tidy-group { display: flex; flex-direction: column; gap: 2px; }
+.tidy-h { padding-bottom: 2px; font-size: var(--t-xs); font-weight: 700; color: var(--dim); }
+.tidy-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; cursor: pointer; }
+.tidy-row input { flex: none; margin: 0; transform: translateY(1px); accent-color: var(--ink); }
+.tidy-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tidy-detail { flex: none; margin-left: auto; font-size: var(--t-xs); color: var(--dim); }
 .rooms-hint { margin-left: 8px; font-weight: 400; }
 .rooms.focus .nm-card.off { opacity: 0.35; }
 .rooms .nm-card.me { border-color: color-mix(in srgb, var(--ink) 30%, transparent); }

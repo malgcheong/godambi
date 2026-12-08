@@ -201,6 +201,15 @@ fn save(data_dir: &Path, all: &Drawers) -> Result<()> {
     std::fs::rename(&tmp, &path).with_context(|| format!("{} 쓰기 실패", path.display()))
 }
 
+/// 주제 하나를 목록에서 뺀다. 작업 폴더와 기억은 건드리지 않는다. 뺀 주제를 돌려준다.
+pub fn remove(data_dir: &Path, key: &str) -> Result<Drawer> {
+    let mut all = load(data_dir);
+    let Some(at) = all.drawers.iter().position(|d| d.key == key) else { bail!("`{key}` 주제가 없어요") };
+    let removed = all.drawers.remove(at);
+    save(data_dir, &all)?;
+    Ok(removed)
+}
+
 /// 작업 폴더가 같은지(끝의 `/` 는 무시).
 pub fn same_dir(a: &Path, b: &Path) -> bool {
     a.to_string_lossy().trim_end_matches('/') == b.to_string_lossy().trim_end_matches('/')

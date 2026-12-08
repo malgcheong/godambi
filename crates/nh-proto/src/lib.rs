@@ -249,6 +249,19 @@ pub struct MemoryFolder {
     pub layer: bool,
 }
 
+/// 기억 정리 제안 하나.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TidyItem {
+    /// 적용할 때 이것으로 가리킨다(`topic:<열쇠>`, `stray:<폴더>`, `dup:<폴더>/<파일>`).
+    pub id: String,
+    /// `topic`(빈 주제), `stray`(주인 없는 기억 폴더), `dup`(겹친 기억).
+    pub kind: String,
+    pub title: String,
+    pub detail: String,
+    /// 처음부터 골라 둘지. 기억이 든 폴더처럼 사용자가 보고 정해야 하는 것은 false.
+    pub pick: bool,
+}
+
 /// 기억 파일 하나의 머리말.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryNote {
@@ -998,6 +1011,10 @@ pub enum ServerMsg {
     Memories { folders: Vec<MemoryFolder> },
     /// [`ClientMsg::GetMemory`] 의 답. `file` 이 `MEMORY` 면 목차다.
     Memory { folder: String, file: String, text: String },
+    /// [`ClientMsg::ListTidy`] 의 답. 겹친 기억을 아직 찾는 중이면 `scanning` 이고, 다 찾으면 한 번 더 온다.
+    Tidy { items: Vec<TidyItem>, scanning: bool },
+    /// [`ClientMsg::ApplyTidy`] 의 답: 적용한 수와 실패한 것(제목: 까닭).
+    TidyApplied { done: u32, failed: Vec<String> },
     /// [`ClientMsg::ListReports`] 의 답. `dir` 은 리포트 폴더, `projects` 는 리포트를 묶을 수 있는 프로젝트(서랍) 전부.
     Reports {
         dir: String,
@@ -1157,6 +1174,10 @@ pub enum ClientMsg {
     GetMemory { folder: String, file: String },
     /// 기억 하나를 치운다. 지우지 않고 데이터 폴더의 `memory-trash` 로 옮기고, 목차의 그 줄을 뺀다.
     RemoveMemory { folder: String, file: String },
+    /// 기억 정리 제안(빈 주제, 주인 없는 기억 폴더, 겹친 기억)을 달라.
+    ListTidy,
+    /// 고른 제안을 적용한다. 지우지 않고 데이터 폴더의 `memory-trash/tidy-<초>` 로 옮긴다.
+    ApplyTidy { ids: Vec<String> },
     /// 최근 업무 목록을 달라.
     ListTasks,
     /// 리포트 목록을 달라.

@@ -9,13 +9,94 @@ import { Markdown } from './Markdown';
 import { MemoryBody } from './MemoryBody';
 import { KIND_LABEL, dayLabel, stripFrontMatter, timeLabel } from './memoryText';
 import { EngineLogo } from './Engines';
-import { memberName, useStore, type MemoryFolder, type MemoryNote } from './state';
+import { askTidy, memberName, useStore, type MemoryFolder, type MemoryNote, type TidyItem } from './state';
 
 // 목차 파일(MEMORY.md)을 가리키는 이름.
 const INDEX = 'MEMORY';
 
 // 방 크기: 공용은 가로 한 줄, 그 밖은 기억 수에 따라 큰 방·중간 방·작은 방.
 const size = (f: MemoryFolder): string => (f.layer ? 'wide' : f.notes.length >= 10 ? 'big' : f.notes.length >= 3 ? 'mid' : '');
+
+// 정리 제안의 종류와 화면 순서.
+const TIDY_KINDS: [string, string][] = [
+  ['topic', '빈 주제'],
+  ['stray', '쓰지 않는 기억 폴더'],
+  ['dup', '겹친 기억'],
+];
+
+// 「정리」 판: 치울 만한 것을 체크 목록으로 보이고, 고른 것만 적용한다(지우지 않고 휴지통으로 옮긴다).
+function TidyPanel({ onClose }: { onClose: () => void }) {
+  const tidy = useStore((s) => s.tidy);
+  const done = useStore((s) => s.tidyDone);
+  const connected = useStore((s) => s.connected);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // 한 번 본 제안. 겹친 기억이 나중에 더해질 때 이미 끈 것을 다시 켜지 않는다.
+  const [seen, setSeen] = useState<Set<string>>(new Set());
+  const items: TidyItem[] = tidy?.items ?? [];
+  const ids = items.map((i) => i.id).join('\n');
+  useEffect(() => {
+    const fresh = items.filter((i) => !seen.has(i.id));
+    if (fresh.length === 0) return;
+    setSeen(new Set([...seen, ...fresh.map((i) => i.id)]));
+    setPicked(new Set([...picked, ...fresh.filter((i) => i.pick).map((i) => i.id)]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
+  const chosen = items.filter((i) => picked.has(i.id));
+  const toggle = (id: string): void => {
+    const next = new Set(picked);
+    if (!next.delete(id)) next.add(id);
+    setPicked(next);
+  };
+  const apply = (): void => {
+    bridge.send({ type: 'apply_tidy', ids: chosen.map((i) => i.id) });
+  };
+  return (
+    <div className="tidy">
+      <div className="rooms-pop-head">
+        <b>정리</b>
+        {tidy?.scanning && <span className="dim">겹친 기억 찾는 중</span>}
+        {done && <span className="dim">{done.done}개 정리함{done.failed.length ? ` · ${done.failed.length}개 실패` : ''}</span>}
+        <span className="grow" />
+        <button type="button" className="rooms-close" onClick={onClose}>
+          닫기
+        </button>
+      </div>
+      {!tidy && <div className="dim">불러오는 중</div>}
+      {tidy && items.length === 0 && !tidy.scanning && <div className="dim">정리할 것이 없어요.</div>}
+      {TIDY_KINDS.map(([kind, title]) => {
+        const rows = items.filter((i) => i.kind === kind);
+        if (rows.length === 0) return null;
+        return (
+          <div key={kind} className="tidy-group">
+            <div className="tidy-h">
+              {title} {rows.length}
+            </div>
+            {rows.map((i) => (
+              <label key={i.id} className="tidy-row">
+                <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
+                <span className="tidy-title" title={i.title}>
+                  {i.kind === 'stray' && i.title.length > 44 ? `…${i.title.slice(-42)}` : i.title}
+                </span>
+                <span className="tidy-detail">{i.detail}</span>
+              </label>
+            ))}
+          </div>
+        );
+      })}
+      {done?.failed.map((f) => (
+        <div key={f} className="memory-orphan">
+          {f}
+        </div>
+      ))}
+      {items.length > 0 && (
+        <div className="nm-foot">
+          <Button label={`${chosen.length}개 적용`} variant="primary" isDisabled={!connected || chosen.length === 0} onClick={apply} />
+          <span className="manual-note">휴지통(memory-trash)으로 옮겨요.</span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function NoteRooms() {
   const folders = useStore((s) => s.memories);
@@ -26,6 +107,11 @@ export function NoteRooms() {
   // 펼친 기억 하나.
   const [open, setOpen] = useState<{ folder: string; file: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [tidying, setTidying] = useState(false);
+  const openTidy = (): void => {
+    askTidy();
+    setTidying(true);
+  };
   // 올린 세션·눌러 둔 세션(`s:세션`).
   const [hover, setHover] = useState<string | null>(null);
   const [pin, setPin] = useState<string | null>(null);
@@ -171,7 +257,12 @@ export function NoteRooms() {
           <div className="rooms-h">
             주제 {folders.length} · 기억 {total}
             <span className="rooms-hint">세션을 누르면 그 세션의 주제만 밝아져요</span>
+            <span className="grow" />
+            <button type="button" className="rooms-tidy" aria-pressed={tidying} disabled={!connected} onClick={() => (tidying ? setTidying(false) : openTidy())}>
+              정리
+            </button>
           </div>
+          {tidying && <TidyPanel onClose={() => setTidying(false)} />}
       <div className="rooms-grid">
         {rooms.map((f) => (
           <section key={f.key} className={`rooms-tile ${size(f)} ${roomCls(f)}`} title={f.cwd}>

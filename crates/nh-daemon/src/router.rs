@@ -20,7 +20,7 @@ use std::{
 };
 
 /// 분류에 쓰는 모델(사용자 결정 11-19: 정확도가 우선이라 Opus).
-const MODEL: &str = "claude-opus-5-5";
+pub(crate) const MODEL: &str = "claude-opus-5-5";
 /// 새 세션의 기본 모델.
 pub const SESSION_MODEL: &str = "claude-opus-5-5";
 /// 세션마다 보여 주는 최근 업무 수.
