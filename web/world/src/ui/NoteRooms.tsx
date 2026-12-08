@@ -41,7 +41,9 @@ export function NoteRooms() {
     .map((f, i) => ({ f, i }))
     .sort((a, b) => Number(b.f.layer ?? false) - Number(a.f.layer ?? false) || b.f.notes.length - a.f.notes.length || a.i - b.i)
     .map(({ f }) => f);
-  const total = folders.reduce((sum, f) => sum + f.notes.length, 0);
+  // 새 기억으로 바뀐 옛 기억은 목록에 세우지 않는다. 지금 기억을 열면 「이전 버전」 으로 본다.
+  const current = (f: MemoryFolder): MemoryNote[] => f.notes.filter((n) => !n.replaced_by);
+  const total = folders.reduce((sum, f) => sum + current(f).length, 0);
 
   // 세션은 자기 서랍(방) 순서대로 세운다. 기억 폴더가 없는 세션(다른 도구)은 맨 아래.
   const homeOf = (id: string): MemoryFolder | undefined => rooms.find((f) => !f.layer && f.members.includes(id));
@@ -64,10 +66,32 @@ export function NoteRooms() {
     if (gone) setOpen(null);
   }, [gone]);
 
-  const replacer = note?.replaced_by && openFolder ? (openFolder.notes.find((n) => n.file === note.replaced_by) ?? null) : null;
+  // 연 기억의 버전들: 맨 앞이 지금 기억, 그 뒤로 바뀌기 전 기억들(새것부터).
+  const versions: MemoryNote[] = [];
+  if (note && openFolder) {
+    let head = note;
+    for (let i = 0; i < 50 && head.replaced_by; i++) {
+      const next = openFolder.notes.find((n) => n.file === head.replaced_by);
+      if (!next) break;
+      head = next;
+    }
+    const olds: MemoryNote[] = [];
+    const walk = (file: string): void => {
+      for (const n of openFolder.notes) if (n.replaced_by === file && !olds.includes(n) && olds.length < 50) { olds.push(n); walk(n.file); }
+    };
+    walk(head.file);
+    olds.sort((a, b) => b.modified_ms - a.modified_ms);
+    if (olds.length > 0) versions.push(head, ...olds);
+  }
+  const headFile = versions[0]?.file ?? open?.file;
+  const show = (folder: string, file: string): void => {
+    setConfirming(false);
+    setOpen({ folder, file });
+    bridge.send({ type: 'get_memory', folder, file });
+  };
   const pick = (folder: string, file: string): void => {
     setConfirming(false);
-    if (open && open.folder === folder && open.file === file) {
+    if (open && open.folder === folder && (open.file === file || headFile === file)) {
       setOpen(null);
       return;
     }
@@ -80,7 +104,8 @@ export function NoteRooms() {
     setConfirming(false);
   };
   const body = doc && open && doc.folder === open.folder && doc.file === open.file ? doc.text : null;
-  const isOpen = (folder: string, file: string): boolean => open?.folder === folder && open.file === file;
+  // 이전 버전을 보고 있을 때도 목록에서는 그 기억의 지금 것이 골라진 것으로 보인다.
+  const isOpen = (folder: string, file: string): boolean => open?.folder === folder && (open.file === file || (file !== INDEX && headFile === file));
 
   // 고른 기억과 [[이름]]으로 이어진 기억들(`서랍/파일`). 같은 서랍에서 먼저 찾고, 없으면 다른 서랍에서.
   const linked = new Set<string>();
@@ -153,7 +178,7 @@ export function NoteRooms() {
             <h3>
               <span className="rooms-name">{label(f)}</span>
               <span className="rooms-count">
-                {f.layer ? '공용 · ' : ''}기억 {f.notes.length}
+                {f.layer ? '공용 · ' : ''}기억 {current(f).length}
               </span>
             </h3>
             <div className="rooms-read">
@@ -164,19 +189,19 @@ export function NoteRooms() {
                   : '지금 연결된 세션 없음'}
             </div>
             <div className="rooms-words">
-              {f.notes.map((n) => (
+              {current(f).map((n) => (
                 <button
                   key={n.file}
                   type="button"
-                  className={`rooms-word ${isOpen(f.key, n.file) ? 'on' : ''} ${linked.has(`${f.key}/${n.file}`) ? 'linked' : ''} ${n.replaced_by ? 'replaced' : !n.indexed && !n.via ? 'orphan' : ''}`}
+                  className={`rooms-word ${isOpen(f.key, n.file) ? 'on' : ''} ${linked.has(`${f.key}/${n.file}`) ? 'linked' : ''} ${!n.indexed && !n.via ? 'orphan' : ''}`}
                   aria-pressed={isOpen(f.key, n.file)}
-                  title={linked.has(`${f.key}/${n.file}`) ? `선택한 기억과 연결되어 있어요${n.description ? ` · ${n.description}` : ''}` : n.replaced_by ? `새 기억으로 바뀐 옛 기억이에요${n.description ? ` · ${n.description}` : ''}` : n.description || undefined}
+                  title={linked.has(`${f.key}/${n.file}`) ? `선택한 기억과 연결되어 있어요${n.description ? ` · ${n.description}` : ''}` : n.description || undefined}
                   onClick={() => pick(f.key, n.file)}
                 >
                   {n.name}
                 </button>
               ))}
-              {f.notes.length === 0 && <span className="dim">아직 기억이 없어요.</span>}
+              {current(f).length === 0 && <span className="dim">아직 기억이 없어요.</span>}
               <button type="button" className={`rooms-word index ${isOpen(f.key, INDEX) ? 'on' : ''}`} aria-pressed={isOpen(f.key, INDEX)} title="MEMORY.md · 세션이 늘 읽는 한 줄 요약들" onClick={() => pick(f.key, INDEX)}>
                 목차
               </button>
@@ -202,16 +227,16 @@ export function NoteRooms() {
               닫기
             </button>
           </div>
-          {note && note.replaced_by ? (
-            <span className="memory-replaced">
-              새 기억으로 바뀐 옛 기억이에요.{' '}
-              {replacer && (
-                <button type="button" className="memory-replaced-go" onClick={() => pick(open.folder, replacer.file)}>
-                  새 기억 「{replacer.name}」 보기
+          {versions.length > 0 && (
+            <div className="memory-versions" role="tablist" aria-label="버전">
+              {versions.map((v, k) => (
+                <button key={v.file} type="button" role="tab" aria-selected={v.file === open.file} className={`memory-version ${v.file === open.file ? 'on' : ''}`} title={v.name} onClick={() => show(open.folder, v.file)}>
+                  {k === 0 ? '지금' : `${dayLabel(v.modified_ms).slice(5)} ${timeLabel(v.modified_ms)}`}
                 </button>
-              )}
-            </span>
-          ) : note && !note.indexed &&
+              ))}
+            </div>
+          )}
+          {note && note.replaced_by ? null : note && !note.indexed &&
             (note.via ? (
               <span className="memory-via">목차에는 없지만, 세션이 허브 「{note.via}」를 열면 찾아요.</span>
             ) : (

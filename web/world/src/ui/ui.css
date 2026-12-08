@@ -560,8 +560,10 @@ pre.code code { font: inherit; background: none; padding: 0; }
 .memory-orphan { color: var(--bad, #c0392b); font-size: 12px; }
 /* 허브를 거쳐 닿는 기억: 끊긴 것(빨강)과 구별해 흐리게. */
 .memory-via { color: var(--dim); font-size: 12px; font-style: italic; }
-.memory-replaced { color: var(--dim); font-size: 12px; }
-.memory-replaced-go { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.memory-versions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.memory-version { padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 999px; background: none; color: var(--dim); font: inherit; font-size: 12px; cursor: pointer; }
+.memory-version:hover { border-color: var(--ink); }
+.memory-version.on { border-color: var(--ink); background: var(--ink); color: var(--panel); }
 .drawer-tag { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--line); color: var(--dim); }
 /* 노트 기억 화면: 왼쪽 세션 칸 + 오른쪽 방 배치도(서랍 = 방, 방 크기 = 기억 수). 선 없이 세션을 누르면 읽는 방만 밝힌다. */
 .rooms { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 6px 22px 22px; container-type: inline-size; }
@@ -589,7 +591,6 @@ pre.code code { font: inherit; background: none; padding: 0; }
 .rooms-word:hover { border-color: var(--ink); }
 .rooms-word.on { border-color: var(--ink); background: var(--ink); color: var(--panel); }
 .rooms-word.orphan { border-style: dashed; border-color: var(--bad); }
-.rooms-word.replaced:not(.on) { border-style: dotted; color: var(--dim); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--dim) 55%, transparent); }
 .rooms-word.index { border-style: dashed; background: transparent; color: var(--dim); }
 .rooms-word.linked:not(.on) { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn); }
 .rooms-word.index.on { background: var(--ink); color: var(--panel); border-style: solid; }
