@@ -802,18 +802,37 @@ let dragMoved = 0;
 let lastX = 0;
 let lastY = 0;
 
-function pick(clientX: number, clientY: number, except: string | null = null): string | null {
+// 그 점 아래에 있는 사람 전부. 앞에 보이는 사람부터(이름표 먼저, 그다음 몸통).
+function pickAll(clientX: number, clientY: number, except: string | null = null): string[] {
   // 꾸미는 동안에는 캐릭터를 숨겨 두니 고르지도 않는다.
-  if (decor?.active) return null;
+  if (decor?.active) return [];
   // 이름표는 몸통보다 위에 그려지므로 먼저 본다(사용자 요청 11-26: 이름표를 눌러도 고른다).
-  const tagged = overlay.tagAt(clientX, clientY, (id) => id !== except && characters.has(id) && !entering.has(id));
-  if (tagged !== null) return tagged;
+  const found = overlay.tagsAt(clientX, clientY, (id) => id !== except && characters.has(id) && !entering.has(id));
   pointerNdc.set((clientX / viewW) * 2 - 1, -(clientY / viewH) * 2 + 1);
   raycaster.setFromCamera(pointerNdc, view.camera);
   const targets = Array.from(characters.entries(), ([id, character]) => (id === except ? null : character.hit)).filter((hit): hit is THREE.Mesh => hit !== null);
-  const hits = raycaster.intersectObjects(targets, false);
-  const first = hits[0];
-  return first ? (first.object.userData.memberId as string) : null;
+  for (const hit of raycaster.intersectObjects(targets, false)) {
+    const id = hit.object.userData.memberId as string;
+    if (!found.includes(id)) found.push(id);
+  }
+  return found;
+}
+
+function pick(clientX: number, clientY: number, except: string | null = null): string | null {
+  return pickAll(clientX, clientY, except)[0] ?? null;
+}
+
+// 겹친 자리를 같은 곳에서 다시 누르면 뒤에 가린 사람으로 넘어간다(사용자 요청 12-08: 겹치면 고르기 힘들다).
+// 마우스는 그 자리를 벗어나면, 손가락은 시간이 지나면 처음(맨 앞)부터 다시 고른다.
+const CYCLE_SLOP = 14;
+const CYCLE_TOUCH_MS = 3000;
+let lastTap: { x: number; y: number; id: string; until: number } | null = null;
+function pickNext(clientX: number, clientY: number): string | null {
+  const all = pickAll(clientX, clientY);
+  if (all.length < 2 || lastTap === null) return all[0] ?? null;
+  if (performance.now() > lastTap.until || Math.hypot(clientX - lastTap.x, clientY - lastTap.y) > CYCLE_SLOP) return all[0] ?? null;
+  const at = all.indexOf(lastTap.id);
+  return at < 0 ? (all[0] ?? null) : (all[(at + 1) % all.length] ?? null);
 }
 
 // 「시키기」 를 분류하는 동안 출입문 위에 뜨는 「?」(새 세션이면 이 문으로 들어온다).
@@ -927,6 +946,7 @@ function setHovered(member: string | null, thing: THREE.Object3D | null): void {
     if (hoverMember) characters.get(hoverMember)?.setHover?.(false);
     if (member) characters.get(member)?.setHover?.(true);
     hoverMember = member;
+    overlay.setHover(member);
     pacer.wake();
   }
   if (thing !== hoverThing) {
@@ -1142,7 +1162,8 @@ canvas.addEventListener('pointermove', (event) => {
       pacer.wake();
     }
   } else {
-    const member = event.pointerType === 'touch' ? null : pick(event.clientX, event.clientY);
+    if (lastTap && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) > CYCLE_SLOP) lastTap = null;
+    const member = event.pointerType === 'touch' ? null : pickNext(event.clientX, event.clientY);
     const thing = member === null && event.pointerType !== 'touch' ? pickThing(event.clientX, event.clientY) : null;
     const action = (thing?.userData.action as string | undefined) ?? null;
     setHovered(member, thing);
@@ -1203,7 +1224,7 @@ const endDrag = (event: PointerEvent): void => {
   // 거의 움직이지 않았으면 클릭이다.
   // 왼쪽 단추로 거의 움직이지 않았으면 클릭이다. 가운데 단추는 옮기기만 한다.
   if (event.type === 'pointerup' && dragMoved <= tapSlop && !middleDrag) {
-    const picked = pick(event.clientX, event.clientY);
+    const picked = pickNext(event.clientX, event.clientY);
     const action = picked === null ? pickAction(event.clientX, event.clientY) : null;
     if (action) {
       const thing = pickThing(event.clientX, event.clientY);
@@ -1215,6 +1236,10 @@ const endDrag = (event: PointerEvent): void => {
       // 이미 고른 사람을 다시 누르면(대화를 접어 둔 경우) 선택은 그대로 두고 대화만 다시 열게 알린다.
       if (picked === selectedId) bridge.picked.emit(picked);
       else select(picked, true);
+      const touch = event.pointerType === 'touch';
+      lastTap = { x: event.clientX, y: event.clientY, id: picked, until: touch ? performance.now() + CYCLE_TOUCH_MS : Infinity };
+      // 마우스가 그대로 있어도, 다시 누르면 골라질 사람을 바로 보여 준다.
+      if (!touch) setHovered(pickNext(event.clientX, event.clientY), null);
     }
   }
   middleDrag = false;

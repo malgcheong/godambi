@@ -97,19 +97,28 @@ export class Overlay {
   // 화면의 한 점 아래에 있는 이름표의 주인. 이름표 층은 클릭을 통과시키므로(방을 끌어 옮기기 위해)
   // 방 쪽 고르기가 이걸로 이름표도 캐릭터처럼 맞힌다. 겹치면 위에 그려진 것(고른 사람, 화면 앞쪽 사람)을 고른다.
   tagAt(clientX: number, clientY: number, allow: (id: string) => boolean): string | null {
-    let best: string | null = null;
-    let bestZ = -Infinity;
+    return this.tagsAt(clientX, clientY, allow)[0] ?? null;
+  }
+
+  // 그 점 아래의 이름표 주인 전부. 위에 그려진 것부터.
+  tagsAt(clientX: number, clientY: number, allow: (id: string) => boolean): string[] {
+    const found: { id: string; z: number }[] = [];
     for (const [id, entry] of this.entries) {
       if (!allow(id)) continue;
       const rect = entry.tag.getBoundingClientRect();
       if (rect.width === 0 || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) continue;
-      const z = Number(entry.root.style.zIndex) || 0;
-      if (z > bestZ) {
-        bestZ = z;
-        best = id;
-      }
+      found.push({ id, z: Number(entry.root.style.zIndex) || 0 });
     }
-    return best;
+    return found.sort((a, b) => b.z - a.z).map((f) => f.id);
+  }
+
+  // 마우스 아래에서 다음에 골라질 사람. 이름표를 맨 위로 올려 누가 골라질지 보이게 한다.
+  private hoverId: string | null = null;
+  setHover(id: string | null): void {
+    if (id === this.hoverId) return;
+    if (this.hoverId) this.entries.get(this.hoverId)?.root.classList.remove('hovered');
+    this.hoverId = id;
+    if (id) this.entries.get(id)?.root.classList.add('hovered');
   }
 
   private paintGrowth(): void {
@@ -218,7 +227,7 @@ export class Overlay {
     entry.y = y;
     entry.root.style.transform = `translate3d(${snap(x)}px, ${snap(y)}px, 0)`;
     // 화면 아래쪽(앞)에 있는 사람이 위에 그려지게 한다. 고른 사람은 맨 위.
-    entry.root.style.zIndex = String(selected ? 100000 : Math.round(y));
+    entry.root.style.zIndex = String(id === this.hoverId ? 100001 : selected ? 100000 : Math.round(y));
     if (entry.name !== name) {
       entry.name = name;
       entry.label.textContent = name;

@@ -104,6 +104,13 @@ html, body {
   transform: translateX(-50%) scale(1.1) rotate(var(--tilt, -2deg));
 }
 
+/* 마우스를 올린 사람(누르면 골라질 사람): 종이를 불투명하게 하고 조금 키운다. */
+.actor.hovered:not(.selected) .tag {
+  background: #fffaf0;
+  border-color: #2a2622;
+  transform: translateX(-50%) scale(1.1) rotate(var(--tilt, -2deg));
+}
+
 /* 말풍선 자리 틀: 겹치면 위로 밀려 올라간다. 위치는 스크립트가 정한다. */
 .lift {
   position: absolute;
