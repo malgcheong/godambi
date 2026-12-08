@@ -217,7 +217,7 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
     command.env("TERM", "xterm-256color");
     command.env("NO_COLOR", "1");
     // 이 컴퓨터의 브라우저를 저절로 열지 않는다. 열리면 거기 로그인된 계정으로 바로 끝나 버려, 다른 계정을 고를 수 없다.
-    #[cfg(unix)]
+    // Windows 에는 `true` 명령이 없을 수 있지만, 그때도 Claude Code 는 이 값을 부르다 그만둘 뿐 브라우저를 열지 않는다.
     command.env("BROWSER", "true");
     command.env_remove(TOKEN_ENV);
     let mut child = pty.slave.spawn_command(command).map_err(|e| anyhow::anyhow!("`claude setup-token` 명령을 실행하지 못했어요: {e}"))?;
