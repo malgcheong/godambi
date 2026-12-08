@@ -54,6 +54,11 @@ pub fn set_root(data_dir: &Path) {
     let _ = DATA_DIR.set(data_dir.to_path_buf());
 }
 
+/// 데이터 폴더 `data_dir` 아래 주제별 기억 폴더가 모여 있는 곳. 주제의 기억 폴더는 그 아래 `<서랍 열쇠>` 다.
+pub fn gathered_root(data_dir: &Path) -> PathBuf {
+    data_dir.join(GATHERED)
+}
+
 /// 작업 폴더 열쇠 `key` 의 기억 폴더. 데이터 폴더가 정해졌으면 그 아래, 아니면 Claude Code 의 자리.
 fn memory_dir(home: &Path, key: &str) -> PathBuf {
     match DATA_DIR.get() {
