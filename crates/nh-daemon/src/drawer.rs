@@ -221,9 +221,14 @@ pub fn restore(data_dir: &Path, drawer: Drawer, at: usize) -> Result<()> {
     save(data_dir, &all)
 }
 
-/// 작업 폴더가 같은지(끝의 `/` 는 무시).
+/// 작업 폴더가 같은지(끝의 `/` 는 무시). 윈도우에서는 `\\` 와 `/` 가 섞여 적혀도 같은 폴더로 본다.
 pub fn same_dir(a: &Path, b: &Path) -> bool {
-    a.to_string_lossy().trim_end_matches('/') == b.to_string_lossy().trim_end_matches('/')
+    let clean = |p: &Path| {
+        let text = p.to_string_lossy();
+        let text = if cfg!(windows) { text.replace('\\', "/") } else { text.into_owned() };
+        text.trim_end_matches('/').to_owned()
+    };
+    clean(a) == clean(b)
 }
 
 #[cfg(test)]
@@ -288,6 +293,12 @@ mod tests {
         let rules = layer_rules(&data, &root.join("sudal/dev"));
         assert!(rules.contains("(m199.md)") && !rules.contains("잘랐다"), "끝줄이 빠졌다");
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn 끝의_빗금은_무시하고_윈도우에서는_섞인_구분자도_같게_본다() {
+        assert!(same_dir(Path::new("/a/b/"), Path::new("/a/b")) && !same_dir(Path::new("/a/b"), Path::new("/a/c")));
+        assert_eq!(same_dir(Path::new("C:\\a\\w/b"), Path::new("C:/a/w/b")), cfg!(windows));
     }
 
     #[test]
