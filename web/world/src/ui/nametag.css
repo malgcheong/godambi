@@ -23,18 +23,19 @@ body.night {
   --panel: #23254a;
 }
 
-/* ---- 위쪽 탭: 서류철 색인 ---- */
-.ui .views { padding: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; border-bottom: 2px solid var(--nt-ink); }
-.ui .views .astryx-segmented-control { background: none !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; gap: 0 !important; align-items: flex-end !important; border-radius: 0 !important; }
+/* ---- 위쪽 탭: 종·사용량과 같은 종이 스티커 한 줄. 고른 칸은 고른 명찰과 같은 노랑 ---- */
+.ui .views { padding: 0 !important; background: var(--nt-paper) !important; border: 2px solid var(--nt-ink); border-radius: 3px !important; box-shadow: 3px 3px 0 var(--nt-sh) !important; overflow: hidden; }
+.ui .views .astryx-segmented-control { background: none !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; gap: 0 !important; align-items: stretch !important; border-radius: 0 !important; }
 .ui .views .astryx-segmented-control::before, .ui .views .astryx-segmented-control::after { display: none !important; }
 .ui .views .astryx-segmented-control-item {
-  min-height: 0 !important; height: auto !important; padding: 5px 15px 5px !important; margin: 0 -2px 0 0 !important;
-  border: 2px solid var(--nt-ink) !important; border-bottom: 0 !important; border-radius: 7px 7px 0 0 !important;
-  background: var(--nt-kraft) !important; color: var(--dim) !important; box-shadow: none !important;
+  min-height: 0 !important; height: auto !important; padding: 6px 15px !important; margin: 0 !important;
+  border: 0 !important; border-radius: 0 !important;
+  background: none !important; color: var(--dim) !important; box-shadow: none !important;
   font-family: var(--font-body) !important; font-weight: 800 !important; font-size: 14px !important;
 }
+.ui .views .astryx-segmented-control-item:hover { color: var(--ink) !important; }
 .ui .views .astryx-segmented-control-item[aria-checked='true'], .ui .views .astryx-segmented-control-item[aria-pressed='true'], .ui .views .astryx-segmented-control-item[data-selected='true'] {
-  background: var(--nt-paper) !important; color: var(--ink) !important; padding-top: 10px !important; position: relative; top: 2px;
+  background: var(--nt-hi) !important; color: #2a2622 !important;
 }
 
 /* ---- 사용량·캐릭터·종: 붙인 스티커 ---- */
