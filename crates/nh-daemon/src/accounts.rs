@@ -223,7 +223,9 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
     let mut child = pty.slave.spawn_command(command).map_err(|e| anyhow::anyhow!("`claude setup-token` 명령을 실행하지 못했어요: {e}"))?;
     drop(pty.slave);
     let mut reader = pty.master.try_clone_reader().map_err(|e| anyhow::anyhow!("가상 터미널을 읽지 못했어요: {e}"))?;
-    let mut writer = pty.master.take_writer().map_err(|e| anyhow::anyhow!("가상 터미널에 쓰지 못했어요: {e}"))?;
+    let writer = pty.master.take_writer().map_err(|e| anyhow::anyhow!("가상 터미널에 쓰지 못했어요: {e}"))?;
+    // 코드를 넣는 쪽과 커서 위치를 답하는 쪽이 같이 쓴다.
+    let writer = Arc::new(Mutex::new(writer));
     let mut killer = child.clone_killer();
     tracing::info!("Claude 계정 등록: claude setup-token 을 실행해요");
 
@@ -245,12 +247,22 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
 
     // 가상 터미널은 막히는 입출력이라 스레드로 돌리고 통로로 잇는다.
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Vec<u8>>();
+    let answer = writer.clone();
     std::thread::spawn(move || {
         let mut buf = [0u8; 4096];
+        let mut asks = CursorAsk::default();
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
+                    // Windows 의 가상 터미널(ConPTY)은 시작하며 커서 위치를 묻고, 답이 올 때까지 명령의 출력을 내보내지 않는다.
+                    // 답하지 않으면 로그인 주소가 영영 오지 않아 「등록하는 중」 에서 멈춘다.
+                    for _ in 0..asks.count(&buf[..n]) {
+                        if cfg!(windows) {
+                            let mut writer = answer.lock().unwrap_or_else(|p| p.into_inner());
+                            let _ = writer.write_all(CURSOR_AT_HOME).and_then(|()| writer.flush());
+                        }
+                    }
                     if out_tx.send(buf[..n].to_vec()).is_err() {
                         break;
                     }
@@ -259,13 +271,17 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
         }
     });
     std::thread::spawn(move || {
+        let send = |bytes: &[u8]| {
+            let mut writer = writer.lock().unwrap_or_else(|p| p.into_inner());
+            writer.write_all(bytes).and_then(|()| writer.flush())
+        };
         while let Some(code) = input_rx.blocking_recv() {
             // 글자를 넣고 잠깐 뒤 엔터를 친다(붙여 넣은 글과 엔터가 한 덩어리로 가면 입력 칸이 엔터를 글자로 받기도 한다).
-            if writer.write_all(code.as_bytes()).and_then(|()| writer.flush()).is_err() {
+            if send(code.as_bytes()).is_err() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(200));
-            if writer.write_all(b"\r").and_then(|()| writer.flush()).is_err() {
+            if send(b"\r").is_err() {
                 break;
             }
         }
@@ -418,6 +434,28 @@ fn plain(raw: &str) -> String {
     out
 }
 
+/// 터미널에게 커서 위치를 묻는 코드(DSR).
+const CURSOR_ASK: &[u8] = b"\x1b[6n";
+/// 그 답: 맨 윗줄 첫 칸.
+const CURSOR_AT_HOME: &[u8] = b"\x1b[1;1R";
+
+/// 출력에 커서 위치 물음이 몇 번 나왔는지 센다. 물음이 읽는 덩어리 사이에 걸쳐 와도 놓치지 않는다.
+#[derive(Default)]
+struct CursorAsk {
+    /// 앞 덩어리의 끝(물음의 앞부분일 수 있는 만큼만).
+    tail: Vec<u8>,
+}
+
+impl CursorAsk {
+    fn count(&mut self, bytes: &[u8]) -> usize {
+        self.tail.extend_from_slice(bytes);
+        let found = self.tail.windows(CURSOR_ASK.len()).filter(|w| *w == CURSOR_ASK).count();
+        let keep = self.tail.len().min(CURSOR_ASK.len() - 1);
+        self.tail.drain(..self.tail.len() - keep);
+        found
+    }
+}
+
 fn token_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '-' || c == '_'
 }
@@ -514,6 +552,18 @@ mod tests {
             assert_eq!(std::fs::metadata(file(&dir)).unwrap().permissions().mode() & 0o777, 0o600);
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn 커서_위치_물음을_덩어리에_걸쳐도_센다() {
+        let mut asks = CursorAsk::default();
+        assert_eq!(asks.count(b"\x1b[6n\x1b[?9001h"), 1);
+        assert_eq!(asks.count(b"hello \x1b["), 0);
+        assert_eq!(asks.count(b"6n world \x1b[6n\x1b[6"), 2);
+        assert_eq!(asks.count(b"n"), 1);
+        // 이미 센 것을 다시 세지 않는다.
+        assert_eq!(asks.count(b""), 0);
+        assert_eq!(asks.count(b"\x1b[6m"), 0);
     }
 
     #[test]
