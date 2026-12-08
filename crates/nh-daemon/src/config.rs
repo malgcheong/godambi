@@ -125,6 +125,9 @@ pub struct MemberConfig {
     /// 승인 요청을 어떻게 처리할지.
     #[serde(default)]
     pub approval: Approval,
+    /// 자기 주제 말고 같이 읽을 주제(서랍 열쇠). 그 주제의 기억 목차를 지침에 붙인다. 쓰는 곳은 자기 주제 그대로다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_read: Vec<String>,
     /// 월드에서의 생김새. 없으면 화면이 기본 모습을 고른다.
     pub look: Option<nh_proto::Look>,
     /// 월드 말풍선의 한마디. 열쇠는 `nh_proto::BUBBLE_KEYS`.

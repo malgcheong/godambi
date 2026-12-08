@@ -248,6 +248,8 @@ impl AppView {
             engine: None,
             model: editor.model.clone(),
             approval: editor.approval,
+            // GPUI 창은 같이 읽을 주제를 고르지 않는다. 있던 값을 그대로 둔다.
+            also_read: None,
             look: Some(Look {
                 skin: value(&editor.skin, cx),
                 hair: value(&editor.hair, cx),

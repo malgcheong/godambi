@@ -265,6 +265,7 @@ pub fn initial_member(cfg: &MemberConfig, state: MemberState) -> Member {
         status: MemberStatus::Offline,
         context: state.context,
         approval: cfg.approval,
+        also_read: cfg.also_read.clone(),
         look: cfg.look.clone(),
         bubbles: cfg.bubbles.clone(),
         progress: None,
@@ -646,6 +647,7 @@ impl Actor {
                 self.member.model_choice = cfg.model.clone();
                 self.member.engine = cfg.engine;
                 self.member.approval = cfg.approval;
+                self.member.also_read = cfg.also_read.clone();
                 self.member.look = cfg.look.clone();
                 self.member.bubbles = cfg.bubbles.clone();
                 let engine_changed = cfg.engine != self.cfg.engine;

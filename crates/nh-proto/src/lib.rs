@@ -54,6 +54,9 @@ pub struct Member {
     /// 승인 요청을 어떻게 처리하는지.
     #[serde(default)]
     pub approval: Approval,
+    /// 자기 주제 말고 같이 읽는 주제(서랍 열쇠). 목차가 세션 지침에 붙는다.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_read: Vec<String>,
     /// 월드에서의 생김새. 없으면 화면이 순서에 따라 기본 모습을 고른다.
     #[serde(default)]
     pub look: Option<Look>,
@@ -164,6 +167,9 @@ pub struct MemberEdit {
     pub model: Option<String>,
     #[serde(default)]
     pub approval: Approval,
+    /// 자기 주제 말고 같이 읽을 주제(서랍 열쇠). `None` 이면 그대로 둔다.
+    #[serde(default)]
+    pub also_read: Option<Vec<String>>,
     pub look: Option<Look>,
     #[serde(default)]
     pub bubbles: BTreeMap<String, String>,

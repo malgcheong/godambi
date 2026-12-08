@@ -69,6 +69,31 @@ pub fn layer_rules(data_dir: &Path, cwd: &Path) -> String {
     text
 }
 
+/// 세션이 자기 주제 말고 같이 읽는 주제들의 안내: 주제마다 기억 목차를 붙인다. 읽기만 하고 쓰는 곳은 자기 주제다.
+/// 자기 주제이거나 목록에 없는 열쇠는 건너뛴다.
+pub fn also_read_rules(data_dir: &Path, cwd: &Path, keys: &[String]) -> String {
+    let all = load(data_dir);
+    let root = crate::memory::gathered_root(data_dir);
+    let mut text = String::new();
+    for drawer in all.drawers.iter().filter(|d| keys.contains(&d.key) && !same_dir(&d.cwd, cwd)) {
+        let dir = root.join(&drawer.key).display().to_string().replace('\\', "/");
+        let index = std::fs::read_to_string(root.join(&drawer.key).join("MEMORY.md")).unwrap_or_default();
+        let index = clip_index(&index, ALSO_READ_MAX_CHARS, &dir);
+        text.push_str(&format!(
+            "\n## 같이 읽는 주제: {name}\n\n\
+             이 세션이 자기 주제와 함께 읽는 다른 주제의 기억이다. 아래는 목차이고, 파일은 `{dir}/` 에 있다. 필요한 항목은 그 파일을 읽는다.\n\
+             읽기만 한다. 새 기억은 여기에 쓰지 않고 평소대로 자기 주제에 쓴다. 공통 기억 명령에서는 `drawer:{key}` 범위다.\n\n{index}\n",
+            name = drawer.name,
+            key = drawer.key,
+            index = if index.trim().is_empty() { "- (아직 없다)\n".to_owned() } else { index },
+        ));
+    }
+    text
+}
+
+/// 같이 읽는 주제 하나의 목차 최대 글자 수. 여러 주제를 붙일 수 있어 공용 층보다 작게 둔다.
+const ALSO_READ_MAX_CHARS: usize = 8_000;
+
 /// 세션 지침에 붙이는 공용 목차의 최대 글자 수. 목차는 모든 세션 지침에 들어가니 한도는 두되,
 /// 예전 6000자는 실제 목차(약 6800자)보다 작아 뒷줄이 말없이 잘렸다.
 const INDEX_MAX_CHARS: usize = 20_000;
@@ -242,6 +267,25 @@ mod tests {
         let rules = layer_rules(&data, &root.join("sudal/dev"));
         assert!(rules.contains("(m199.md)") && !rules.contains("잘랐다"), "끝줄이 빠졌다");
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn 같이_읽는_주제는_목차를_붙이고_자기_주제와_없는_열쇠는_뺀다() {
+        let root = std::env::temp_dir().join(format!("nh-also-read-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(root.join("memory/english")).unwrap();
+        std::fs::write(root.join("memory/english/MEMORY.md"), "- [단어](word.md)\n").unwrap();
+        let cwd = |k: &str| root.join("w").join(k).display().to_string().replace('\\', "/");
+        std::fs::write(
+            root.join(FILE),
+            format!("[[drawer]]\nkey = \"english\"\nname = \"영어\"\ncwd = '{}'\n\n[[drawer]]\nkey = \"ops\"\nname = \"운영\"\ncwd = '{}'\n", cwd("english"), cwd("ops")),
+        )
+        .unwrap();
+        let keys = vec!["english".to_owned(), "ops".to_owned(), "gone".to_owned()];
+        let text = also_read_rules(&root, &root.join("w/ops"), &keys);
+        assert!(text.contains("## 같이 읽는 주제: 영어") && text.contains("- [단어](word.md)") && text.contains("`drawer:english`"), "{text}");
+        assert!(!text.contains("운영") && !text.contains("gone"), "{text}");
+        assert!(also_read_rules(&root, &root.join("w/ops"), &[]).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

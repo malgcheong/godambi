@@ -26,6 +26,8 @@ export interface Member {
   status: Status;
   context: { used_tokens: number; window_tokens: number } | null;
   approval: 'auto' | 'ask';
+  // 자기 주제 말고 같이 읽는 주제(서랍 열쇠). 없으면 보내지 않는다.
+  also_read?: string[];
   look: WireLook | null;
   bubbles: Record<string, string>;
   progress?: Progress | null;

@@ -32,7 +32,7 @@ function isLightColor(hex: string): boolean {
   return y > 0.3;
 }
 
-type Tile = 'engine' | 'model' | 'approval' | 'cwd';
+type Tile = 'engine' | 'model' | 'approval' | 'cwd' | 'also';
 
 // 현재 값 타일. 누르면 아래 고르는 판을 펼치고, 다시 누르면 접는다.
 function TileButton({ id, open, setOpen, label, value, icon, className = '', title }: {
@@ -207,6 +207,7 @@ interface Draft {
   engine: 'claude' | 'codex';
   model: string | null;
   approval: 'auto' | 'ask';
+  alsoRead: string[];
   look: WireLook;
   bubbles: Record<string, string>;
   persona: string;
@@ -221,6 +222,7 @@ function draftOf(member: Member | null, fallbackCwd: string): Draft {
     engine: member?.engine ?? 'claude',
     model: member?.model_choice ?? null,
     approval: member?.approval ?? 'ask',
+    alsoRead: [...(member?.also_read ?? [])],
     look: member ? { ...STARTER_LOOK, ...(member.look ?? {}) } : randomLook(),
     bubbles: { ...(member?.bubbles ?? {}) },
     persona: '',
@@ -239,6 +241,12 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
   const connected = useStore((s) => s.connected);
   const profile = useStore((s) => s.profile);
   const error = useStore((s) => s.error);
+  // 주제 목록은 보고서의 프로젝트 목록과 같은 것이다. 아직 못 받았으면 청한다.
+  const allTopics = useStore((s) => s.reportProjects);
+  const reportsLoaded = useStore((s) => s.reportsLoaded);
+  useEffect(() => {
+    if (connected && !reportsLoaded) bridge.send({ type: 'list_reports' });
+  }, [connected, reportsLoaded]);
   const existing = useMemo(() => members.find((m) => m.id === memberId) ?? null, [members, memberId]);
   const isNew = memberId === null;
 
@@ -325,6 +333,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
         engine: draft.engine,
         model: draft.model,
         approval: draft.approval,
+        also_read: draft.alsoRead,
         look: draft.look,
         bubbles,
         // 아직 받지 못한 성격 글을 빈 글로 덮어쓰지 않는다. 새 구성원의 빈 글은 기본 글을 쓰게 둔다.
@@ -367,6 +376,10 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
   const bubble = draft.bubbles[bubbleKey]?.trim() || (bubbleKey === 'idle' ? '' : draft.bubbles.idle?.trim()) || '';
   const chips = [isNew ? null : `id ${memberId}`, ...(info ? info.split(' · ') : [])].filter(Boolean) as string[];
   const auto = draft.approval === 'auto';
+  // 자기 주제(작업 폴더 이름이 열쇠인 것)는 고를 것이 없어 뺀다.
+  const topics = allTopics.filter((t) => t.key !== folderName(draft.cwd));
+  const alsoNames = draft.alsoRead.map((k) => topics.find((t) => t.key === k)?.name ?? k);
+  const alsoLabel = alsoNames.length === 0 ? '없음' : alsoNames.length <= 2 ? alsoNames.join(', ') : `${alsoNames[0]} 외 ${alsoNames.length - 1}개`;
   // 작업 폴더 고르기: 다른 세션들이 쓰는 폴더(지금 값 먼저, 같은 것은 한 번만).
   const knownFolders = [...new Set([existing?.cwd ?? '', ...members.map((m) => m.cwd)].map((p) => p.trim()).filter(Boolean))];
   const tone = { '--me': color } as CSSProperties;
@@ -405,12 +418,13 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
         <TileButton id="model" open={openTile} setOpen={setOpenTile} label="모델" value={modelLabel} />
         <TileButton id="approval" open={openTile} setOpen={setOpenTile} className={auto ? 'risk' : ''} label="승인" value={auto ? '묻지 않고 허용' : '화면에서 물어보기'} />
         <TileButton id="cwd" open={openTile} setOpen={setOpenTile} label="작업 폴더" value={draft.cwd.trim() ? folderName(draft.cwd) : '선택해 주세요'} icon={<Icon name="folder" size={15} />} title={draft.cwd} />
+        <TileButton id="also" open={openTile} setOpen={setOpenTile} label="같이 읽을 주제" value={alsoLabel} />
       </div>
       {openTile && (
         <div
           className="st-pick"
           role="listbox"
-          aria-label={{ engine: 'AI 도구', model: '모델', approval: '승인', cwd: '작업 폴더' }[openTile]}
+          aria-label={{ engine: 'AI 도구', model: '모델', approval: '승인', cwd: '작업 폴더', also: '같이 읽을 주제' }[openTile]}
           onKeyDown={(e) => {
             // Esc 는 창 대신 이 판만 닫는다.
             if (e.key === 'Escape') {
@@ -473,6 +487,15 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
                   patch({ approval: id });
                   setOpenTile(null);
                 }}
+              />
+            ))}
+          {openTile === 'also' &&
+            topics.map((t) => (
+              <PickRow
+                key={t.key}
+                on={draft.alsoRead.includes(t.key)}
+                label={t.name}
+                onPick={() => patch({ alsoRead: draft.alsoRead.includes(t.key) ? draft.alsoRead.filter((k) => k !== t.key) : [...draft.alsoRead, t.key] })}
               />
             ))}
           {openTile === 'cwd' && (

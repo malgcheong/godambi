@@ -615,6 +615,7 @@ fn create_session_with(shared: &Arc<Shared>, new: NewSession<'_>) -> Result<Stri
         inherit_mcp: false,
         chrome: false,
         approval: shared.session_approval(),
+        also_read: Vec::new(),
         look: Some(Look {
             skin: color.into(),
             hair: color.into(),
@@ -838,6 +839,7 @@ mod tests {
             inherit_mcp: false,
             chrome: false,
             approval: nh_proto::Approval::Auto,
+            also_read: Vec::new(),
             look: None,
             bubbles: BTreeMap::new(),
         };

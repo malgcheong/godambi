@@ -41,6 +41,13 @@ pub fn save_member(shared: &Arc<Shared>, conn_id: u64, edit: MemberEdit) -> Resu
         inherit_mcp: existing.as_ref().is_some_and(|m| m.inherit_mcp),
         chrome: existing.as_ref().is_some_and(|m| m.chrome),
         approval: edit.approval,
+        also_read: {
+            let mut keys = edit.also_read.or(existing.as_ref().map(|m| m.also_read.clone())).unwrap_or_default();
+            keys.retain(|k| crate::drawer::valid_key(k));
+            keys.sort();
+            keys.dedup();
+            keys
+        },
         look: edit.look,
         bubbles: edit.bubbles.into_iter().filter(|(_, text)| !text.trim().is_empty()).collect(),
     };
@@ -74,7 +81,7 @@ pub fn save_member(shared: &Arc<Shared>, conn_id: u64, edit: MemberEdit) -> Resu
         // 작업 폴더, 모델, 승인 방식, 성격 글은 프로세스를 다시 띄워야 반영된다.
         let respawn = persona_changed
             || existing.as_ref().is_none_or(|old| {
-                old.cwd != cfg.cwd || old.model != cfg.model || old.approval != cfg.approval || old.name != cfg.name || old.role != cfg.role
+                old.cwd != cfg.cwd || old.also_read != cfg.also_read || old.model != cfg.model || old.approval != cfg.approval || old.name != cfg.name || old.role != cfg.role
             });
         if let Some(route) = shared.route(&cfg.id) {
             let _ = route.send(Cmd::Reconfigure { cfg: cfg.clone(), respawn });
