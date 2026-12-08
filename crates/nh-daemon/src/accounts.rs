@@ -55,8 +55,29 @@ struct Saved {
 struct Entry {
     id: String,
     name: String,
+    /// 어느 계정인지 알아보려고 사용자가 적어 둔 메일.
+    #[serde(default)]
+    email: Option<String>,
     token: String,
     added_ms: i64,
+}
+
+/// 이 컴퓨터 로그인의 메일: (물어본 적이 있는지, 받은 값). `claude auth status` 를 돌릴 때마다 채운다(connect.rs).
+static LOCAL_EMAIL: Mutex<(bool, Option<String>)> = Mutex::new((false, None));
+
+/// 이 컴퓨터 로그인의 메일(아직 모르면 없음).
+pub fn local_email() -> Option<String> {
+    LOCAL_EMAIL.lock().unwrap_or_else(|p| p.into_inner()).1.clone()
+}
+
+/// 이 컴퓨터 로그인의 메일을 한 번이라도 물어봤는지.
+pub fn local_email_asked() -> bool {
+    LOCAL_EMAIL.lock().unwrap_or_else(|p| p.into_inner()).0
+}
+
+/// `claude auth status` 가 알려 준 메일을 적어 둔다.
+pub fn note_local_email(email: Option<String>) {
+    *LOCAL_EMAIL.lock().unwrap_or_else(|p| p.into_inner()) = (true, email);
 }
 
 /// 읽고 고쳐 쓰는 동안 다른 요청이 끼어들지 않게 한다.
@@ -109,8 +130,13 @@ pub fn msg(shared: &Shared) -> ServerMsg {
     let saved = load(&shared.data_dir);
     let active = saved.active.filter(|id| saved.accounts.iter().any(|a| &a.id == id));
     ServerMsg::ClaudeAccounts {
-        accounts: saved.accounts.iter().map(|a| ClaudeAccount { id: a.id.clone(), name: a.name.clone(), added_ms: a.added_ms }).collect(),
+        accounts: saved
+            .accounts
+            .iter()
+            .map(|a| ClaudeAccount { id: a.id.clone(), name: a.name.clone(), email: a.email.clone(), added_ms: a.added_ms })
+            .collect(),
         active,
+        local_email: local_email(),
         rate_limit: shared.rate_limit.lock().unwrap_or_else(|p| p.into_inner()).clone(),
     }
 }
@@ -156,6 +182,20 @@ pub fn remove(shared: &Shared, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// 등록한 계정에 적어 둔 메일을 고친다(비우면 지운다). 표시만 바뀌고 세션은 그대로 돈다.
+pub fn set_email(shared: &Shared, id: &str, email: Option<&str>) -> Result<()> {
+    let email = clean_email(email)?;
+    {
+        let _guard = WRITE.lock().unwrap_or_else(|p| p.into_inner());
+        let mut saved = load(&shared.data_dir);
+        let Some(entry) = saved.accounts.iter_mut().find(|a| a.id == id) else { bail!("등록되지 않은 계정이에요") };
+        entry.email = email;
+        save(&shared.data_dir, &saved)?;
+    }
+    shared.broadcast(msg(shared));
+    Ok(())
+}
+
 /// 쓰는 계정을 `next` 로 바꾸며 화면의 한도 값도 그 계정 것으로 바꾼다(저장은 부르는 쪽이 한다).
 fn switch(shared: &Shared, saved: &mut Saved, next: Option<String>) {
     let mut limit = shared.rate_limit.lock().unwrap_or_else(|p| p.into_inner());
@@ -190,10 +230,23 @@ fn clean_name(name: &str) -> Result<String> {
     Ok(name.to_owned())
 }
 
+/// 적어 둘 메일을 다듬는다. 비어 있으면 없는 것으로 본다.
+fn clean_email(email: Option<&str>) -> Result<Option<String>> {
+    let email = email.unwrap_or_default().trim();
+    if email.is_empty() {
+        return Ok(None);
+    }
+    if email.chars().count() > 100 || !email.contains('@') || email.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        bail!("이메일 주소를 확인해 주세요");
+    }
+    Ok(Some(email.to_owned()))
+}
+
 /// 계정을 하나 더 등록한다: 가상 터미널에서 `claude setup-token` 을 돌려 로그인 주소를 화면에 보내고,
 /// 화면이 넘긴 코드를 입력해 토큰을 받는다.
-pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
+pub fn add(shared: &Arc<Shared>, name: &str, email: Option<&str>) -> Result<()> {
     let name = clean_name(name)?;
+    let email = clean_email(email)?;
     let saved = load(&shared.data_dir);
     if saved.accounts.len() >= MAX_ACCOUNTS {
         bail!("계정은 {MAX_ACCOUNTS}개까지 등록할 수 있어요");
@@ -217,13 +270,15 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
     command.env("TERM", "xterm-256color");
     command.env("NO_COLOR", "1");
     // 이 컴퓨터의 브라우저를 저절로 열지 않는다. 열리면 거기 로그인된 계정으로 바로 끝나 버려, 다른 계정을 고를 수 없다.
-    #[cfg(unix)]
+    // Windows 에는 `true` 명령이 없을 수 있지만, 그때도 Claude Code 는 이 값을 부르다 그만둘 뿐 브라우저를 열지 않는다.
     command.env("BROWSER", "true");
     command.env_remove(TOKEN_ENV);
     let mut child = pty.slave.spawn_command(command).map_err(|e| anyhow::anyhow!("`claude setup-token` 명령을 실행하지 못했어요: {e}"))?;
     drop(pty.slave);
     let mut reader = pty.master.try_clone_reader().map_err(|e| anyhow::anyhow!("가상 터미널을 읽지 못했어요: {e}"))?;
-    let mut writer = pty.master.take_writer().map_err(|e| anyhow::anyhow!("가상 터미널에 쓰지 못했어요: {e}"))?;
+    let writer = pty.master.take_writer().map_err(|e| anyhow::anyhow!("가상 터미널에 쓰지 못했어요: {e}"))?;
+    // 코드를 넣는 쪽과 커서 위치를 답하는 쪽이 같이 쓴다.
+    let writer = Arc::new(Mutex::new(writer));
     let mut killer = child.clone_killer();
     tracing::info!("Claude 계정 등록: claude setup-token 을 실행해요");
 
@@ -245,12 +300,22 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
 
     // 가상 터미널은 막히는 입출력이라 스레드로 돌리고 통로로 잇는다.
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Vec<u8>>();
+    let answer = writer.clone();
     std::thread::spawn(move || {
         let mut buf = [0u8; 4096];
+        let mut asks = CursorAsk::default();
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
+                    // Windows 의 가상 터미널(ConPTY)은 시작하며 커서 위치를 묻고, 답이 올 때까지 명령의 출력을 내보내지 않는다.
+                    // 답하지 않으면 로그인 주소가 영영 오지 않아 「등록하는 중」 에서 멈춘다.
+                    for _ in 0..asks.count(&buf[..n]) {
+                        if cfg!(windows) {
+                            let mut writer = answer.lock().unwrap_or_else(|p| p.into_inner());
+                            let _ = writer.write_all(CURSOR_AT_HOME).and_then(|()| writer.flush());
+                        }
+                    }
                     if out_tx.send(buf[..n].to_vec()).is_err() {
                         break;
                     }
@@ -259,13 +324,17 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
         }
     });
     std::thread::spawn(move || {
+        let send = |bytes: &[u8]| {
+            let mut writer = writer.lock().unwrap_or_else(|p| p.into_inner());
+            writer.write_all(bytes).and_then(|()| writer.flush())
+        };
         while let Some(code) = input_rx.blocking_recv() {
             // 글자를 넣고 잠깐 뒤 엔터를 친다(붙여 넣은 글과 엔터가 한 덩어리로 가면 입력 칸이 엔터를 글자로 받기도 한다).
-            if writer.write_all(code.as_bytes()).and_then(|()| writer.flush()).is_err() {
+            if send(code.as_bytes()).is_err() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(200));
-            if writer.write_all(b"\r").and_then(|()| writer.flush()).is_err() {
+            if send(b"\r").is_err() {
                 break;
             }
         }
@@ -327,7 +396,7 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
                     job.url = None;
                     job.message = Some("로그인했어요. 계정을 확인하는 중이에요.".into());
                 });
-                match register(&shared, &name, token).await {
+                match register(&shared, &name, email, token).await {
                     Ok(()) => ("done", Some(format!("「{name}」 계정을 등록했어요. 「이 계정 쓰기」를 누르면 전환돼요."))),
                     Err(e) => ("failed", Some(format!("{e:#}"))),
                 }
@@ -347,7 +416,7 @@ pub fn add(shared: &Arc<Shared>, name: &str) -> Result<()> {
 }
 
 /// 받은 토큰으로 한 번 물어봐서 쓸 수 있는지 확인하고 적어 둔다.
-async fn register(shared: &Shared, name: &str, token: String) -> Result<()> {
+async fn register(shared: &Shared, name: &str, email: Option<String>, token: String) -> Result<()> {
     let env = vec![(TOKEN_ENV.to_owned(), token.clone())];
     if let Err(e) = crate::oneshot::ask_with(shared, "haiku", "ok 라고만 답해 줘.", &env).await {
         let text = format!("{e:#}");
@@ -365,6 +434,7 @@ async fn register(shared: &Shared, name: &str, token: String) -> Result<()> {
     saved.accounts.push(Entry {
         id: format!("a{}", uuid::Uuid::new_v4().simple().to_string().chars().take(8).collect::<String>()),
         name: name.to_owned(),
+        email,
         token,
         added_ms: crate::store::now_ms(),
     });
@@ -416,6 +486,28 @@ fn plain(raw: &str) -> String {
         }
     }
     out
+}
+
+/// 터미널에게 커서 위치를 묻는 코드(DSR).
+const CURSOR_ASK: &[u8] = b"\x1b[6n";
+/// 그 답: 맨 윗줄 첫 칸.
+const CURSOR_AT_HOME: &[u8] = b"\x1b[1;1R";
+
+/// 출력에 커서 위치 물음이 몇 번 나왔는지 센다. 물음이 읽는 덩어리 사이에 걸쳐 와도 놓치지 않는다.
+#[derive(Default)]
+struct CursorAsk {
+    /// 앞 덩어리의 끝(물음의 앞부분일 수 있는 만큼만).
+    tail: Vec<u8>,
+}
+
+impl CursorAsk {
+    fn count(&mut self, bytes: &[u8]) -> usize {
+        self.tail.extend_from_slice(bytes);
+        let found = self.tail.windows(CURSOR_ASK.len()).filter(|w| *w == CURSOR_ASK).count();
+        let keep = self.tail.len().min(CURSOR_ASK.len() - 1);
+        self.tail.drain(..self.tail.len() - keep);
+        found
+    }
 }
 
 fn token_char(c: char) -> bool {
@@ -497,7 +589,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("nh-accounts-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         assert!(env(&dir).is_empty());
-        let entry = |id: &str, token: &str| Entry { id: id.into(), name: id.into(), token: token.into(), added_ms: 1 };
+        let entry = |id: &str, token: &str| Entry { id: id.into(), name: id.into(), email: None, token: token.into(), added_ms: 1 };
         let mut saved = Saved { active: None, accounts: vec![entry("a1", "t1"), entry("a2", "t2")], limits: HashMap::new() };
         save(&dir, &saved).unwrap();
         assert!(env(&dir).is_empty(), "이 컴퓨터의 로그인을 쓰면 토큰을 넘기지 않는다");
@@ -514,6 +606,33 @@ mod tests {
             assert_eq!(std::fs::metadata(file(&dir)).unwrap().permissions().mode() & 0o777, 0o600);
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn 적어_둔_메일을_다듬고_옛_파일도_읽는다() {
+        assert_eq!(clean_email(None).unwrap(), None);
+        assert_eq!(clean_email(Some("   ")).unwrap(), None);
+        assert_eq!(clean_email(Some(" me@example.com ")).unwrap(), Some("me@example.com".into()));
+        assert!(clean_email(Some("메일 아님")).is_err());
+        assert!(clean_email(Some("a b@example.com")).is_err());
+        assert!(clean_email(Some(&format!("{}@example.com", "a".repeat(100)))).is_err());
+        // 메일 칸이 생기기 전에 적은 파일도 그대로 읽힌다.
+        let saved: Saved = serde_json::from_str(r#"{"accounts":[{"id":"a1","name":"회사","token":"t","added_ms":1}]}"#).unwrap();
+        assert_eq!(saved.accounts[0].email, None);
+        let saved: Saved = serde_json::from_str(r#"{"accounts":[{"id":"a1","name":"회사","email":"me@example.com","token":"t","added_ms":1}]}"#).unwrap();
+        assert_eq!(saved.accounts[0].email.as_deref(), Some("me@example.com"));
+    }
+
+    #[test]
+    fn 커서_위치_물음을_덩어리에_걸쳐도_센다() {
+        let mut asks = CursorAsk::default();
+        assert_eq!(asks.count(b"\x1b[6n\x1b[?9001h"), 1);
+        assert_eq!(asks.count(b"hello \x1b["), 0);
+        assert_eq!(asks.count(b"6n world \x1b[6n\x1b[6"), 2);
+        assert_eq!(asks.count(b"n"), 1);
+        // 이미 센 것을 다시 세지 않는다.
+        assert_eq!(asks.count(b""), 0);
+        assert_eq!(asks.count(b"\x1b[6m"), 0);
     }
 
     #[test]

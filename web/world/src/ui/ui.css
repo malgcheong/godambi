@@ -2047,7 +2047,10 @@ body.resizing-panel, body.resizing-panel * { cursor: ew-resize !important; user-
 .acct-row.on { background: color-mix(in srgb, var(--ok) 10%, transparent); }
 .acct-row > i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--dim); flex: none; box-sizing: border-box; }
 .acct-row.on > i { background: var(--ok); border-color: var(--ok); }
-.acct-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.acct-who { flex: 1 1 100px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.acct-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }
+.acct-email { font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }
+.acct-email-input { flex: 1 1 160px; min-width: 0; }
 .acct-now { font-size: var(--t-xs); font-weight: 600; color: var(--ok); padding-right: 6px; }
 .acct-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .acct-add .engine-code { flex: 1 1 180px; min-width: 0; }
@@ -2417,6 +2420,7 @@ body.night .onboarding { --onb-btn: color-mix(in srgb, var(--panel) 86%, #fff); 
 /* 사용량 화면 맨 위의 구독 한도: 도구·기간마다 쓴 양과 초기화 시각. */
 .limit-detail { margin: 4px 22px 12px; padding: 14px 16px; border-radius: var(--r-card, 16px); background: var(--card); }
 .limit-detail h3 { margin: 0 0 6px; }
+.limit-detail .limit-account { margin: 0 0 6px; font-size: var(--t-sm); overflow-wrap: anywhere; }
 .limit-detail table { width: auto; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .limit-detail th, .limit-detail td { padding: 5px 8px 5px 0; text-align: left; vertical-align: baseline; }
 .limit-detail tr.first th, .limit-detail tr.first td { border-top: 1px solid var(--line); }

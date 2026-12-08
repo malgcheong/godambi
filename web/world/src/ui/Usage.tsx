@@ -7,7 +7,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { bridge } from '../bridge';
 import { LimitDetail } from './UsageTable';
-import { accentOf, memberName, USAGE_DAYS, useStore, type Member, type UsageDay } from './state';
+import { accentOf, claudeAccountLabel, memberName, USAGE_DAYS, useStore, type Member, type UsageDay } from './state';
 
 type Range = 'today' | 'week' | 'month';
 const RANGE_DAYS: Record<Range, number> = { today: 1, week: 7, month: 30 };
@@ -123,7 +123,13 @@ export function UsageView() {
   const connected = useStore((s) => s.connected);
   const rateLimit = useStore((s) => s.rateLimit);
   const codexRateLimit = useStore((s) => s.codexRateLimit);
+  const claudeAccounts = useStore((s) => s.claudeAccounts);
   const [range, setRange] = useState<Range>('week');
+
+  // 한도 값이 어느 계정 것인지 적으려고 계정 목록을 받아 둔다.
+  useEffect(() => {
+    if (connected) bridge.send({ type: 'list_claude_accounts' });
+  }, [connected]);
 
   useEffect(() => {
     if (connected) bridge.send({ type: 'get_usage', days: USAGE_DAYS });
@@ -164,7 +170,7 @@ export function UsageView() {
           <SegmentedControlItem value="month" label="30일" />
         </SegmentedControl>
       </div>
-      <LimitDetail claude={rateLimit} codex={codexRateLimit} />
+      <LimitDetail claude={rateLimit} codex={codexRateLimit} claudeAccount={claudeAccountLabel(claudeAccounts)} />
       {!loaded ? (
         <div className="empty">불러오는 중</div>
       ) : (

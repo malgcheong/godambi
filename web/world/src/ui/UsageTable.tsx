@@ -131,13 +131,15 @@ function ago(unix: number): string {
 }
 
 // 사용량 화면 맨 위: 도구·기간마다 쓴 양과 초기화 시각. 값이 언제 것인지도 적는다.
-export function LimitDetail({ claude, codex }: { claude: RateLimit | null; codex: CodexRateLimits | null }) {
+// claudeAccount 는 Claude 값이 어느 계정 것인지(「이름 · 메일」). 계정을 여럿 쓰면 헷갈려서 적는다.
+export function LimitDetail({ claude, codex, claudeAccount }: { claude: RateLimit | null; codex: CodexRateLimits | null; claudeAccount?: string | null }) {
   const rows = limitRows(claude, codex);
   if (rows.length === 0) return null;
   const columns = columnsOf(rows);
   return (
     <section className="limit-detail">
       <h3>구독 한도</h3>
+      {claude && claudeAccount && <p className="dim limit-account">Claude 계정: {claudeAccount}</p>}
       <table>
         <tbody>
           {rows.flatMap((row) =>
