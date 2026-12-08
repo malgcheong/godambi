@@ -19,7 +19,7 @@ import { IN_APP, PhoneSection, RemoteSection, ServerListSection } from './Remote
 import { previewStage, reducedMotion, setStageEnabled, stageEnabled } from './RouteStage';
 import { permCount, takeSettingsSection } from './macPerms';
 import { isLoopback } from '../servers';
-import { useStore, type EngineInfo, type EngineJob, type MacPermission, type MacPermissions, type UpdateInfo } from './state';
+import { LOCAL_ACCOUNT_NAME, useStore, type EngineInfo, type EngineJob, type MacPermission, type MacPermissions, type UpdateInfo } from './state';
 
 type Tone = 'ok' | 'warn' | 'off';
 
@@ -171,7 +171,7 @@ function ClaudeAccounts() {
   };
   // 이 컴퓨터 로그인의 메일은 Claude 가 알려 준다. 등록한 계정의 메일은 토큰으로 알 수 없어 적어 둔 것을 보인다.
   const rows: Array<{ id: string | null; name: string; email: string | null }> = [
-    { id: null, name: '이 컴퓨터 로그인', email: data.localEmail },
+    { id: null, name: LOCAL_ACCOUNT_NAME, email: data.localEmail },
     ...data.accounts.map((a) => ({ id: a.id, name: a.name, email: a.email ?? null })),
   ];
   return (
@@ -185,6 +185,8 @@ function ClaudeAccounts() {
           return (
             <li key={row.id ?? 'local'} className={on ? 'acct-row on' : 'acct-row'}>
               <i aria-hidden="true" />
+              {/* 이름과 메일은 한 덩어리로 묶는다. 좁으면 메일이 이름 아래로 내려가고, 오른쪽 단추는 제자리에 남는다. */}
+              <span className="acct-who">
               <span className="acct-name">{row.name}</span>
               {editing === row.id && row.id ? (
                 <input
@@ -205,7 +207,7 @@ function ClaudeAccounts() {
               ) : (
                 row.email && <span className="acct-email dim">{row.email}</span>
               )}
-              <span className="grow" />
+              </span>
               {editing === row.id && row.id ? (
                 <>
                   <Button label="저장" variant="ghost" size="sm" isDisabled={!connected} onClick={() => row.id && saveEmail(row.id)} />
@@ -257,7 +259,7 @@ function ClaudeAccounts() {
               className="engine-code"
               type="email"
               value={email}
-              placeholder="이메일 (어느 계정인지 표시용, 안 적어도 돼요)"
+              placeholder="이메일 (선택)"
               maxLength={100}
               autoComplete="off"
               spellCheck={false}

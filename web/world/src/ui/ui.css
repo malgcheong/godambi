@@ -2033,8 +2033,9 @@ body.resizing-panel, body.resizing-panel * { cursor: ew-resize !important; user-
 .acct-row.on { background: color-mix(in srgb, var(--ok) 10%, transparent); }
 .acct-row > i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--dim); flex: none; box-sizing: border-box; }
 .acct-row.on > i { background: var(--ok); border-color: var(--ok); }
-.acct-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.acct-email { font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.acct-who { flex: 1 1 100px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.acct-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }
+.acct-email { font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; }
 .acct-email-input { flex: 1 1 160px; min-width: 0; }
 .acct-now { font-size: var(--t-xs); font-weight: 600; color: var(--ok); padding-right: 6px; }
 .acct-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

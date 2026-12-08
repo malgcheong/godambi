@@ -167,11 +167,14 @@ export interface ClaudeAccounts {
   localEmail: string | null;
 }
 
+// 이 컴퓨터의 로그인(`claude auth login`)을 화면에서 부르는 이름. 등록한 계정을 고르지 않으면 이것을 쓴다.
+export const LOCAL_ACCOUNT_NAME = '기본 계정';
+
 // 지금 쓰는 Claude 계정을 「이름 · 메일」 로 적는다. 계정 목록을 아직 못 받았으면 null.
 export function claudeAccountLabel(data: ClaudeAccounts | null): string | null {
   if (!data) return null;
   const active = data.accounts.find((a) => a.id === data.active);
-  const name = active ? active.name : '이 컴퓨터 로그인';
+  const name = active ? active.name : LOCAL_ACCOUNT_NAME;
   const email = active ? active.email : data.localEmail;
   return email ? `${name} · ${email}` : name;
 }
