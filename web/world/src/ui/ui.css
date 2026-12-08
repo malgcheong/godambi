@@ -2532,6 +2532,9 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .st-pick-ic { width: auto; height: auto; background: none !important; }
 .st-pick-mark { width: 18px; height: 18px; border: 0; }
 .st-pick-row.on .st-pick-mark { background: none; color: var(--deep); }
+.st-pick-row.locked { cursor: default; }
+.st-pick-row.locked:hover { background: var(--panel); }
+.st-pick-row.locked .st-pick-mark { opacity: 0.45; }
 .st-swatch { width: 22px; height: 22px; }
 .st-dlg .settings-body .ed-section > h3 { color: var(--dim); }
 

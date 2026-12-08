@@ -385,6 +385,8 @@ export interface ReportInfo {
 export interface ReportProject {
   key: string;
   name: string;
+  // 이 주제의 작업 폴더. 옛 데몬은 보내지 않는다.
+  cwd?: string;
 }
 
 // 아직 안 읽은 리포트인가.

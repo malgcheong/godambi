@@ -370,6 +370,9 @@ pub struct ReportInfo {
 pub struct ReportProject {
     pub key: String,
     pub name: String,
+    /// 이 주제의 작업 폴더. 화면이 세션의 자기 주제를 알아보는 데 쓴다.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cwd: String,
 }
 
 /// 매뉴얼을 만들거나 고칠 때 화면이 보내는 내용.

@@ -49,9 +49,9 @@ function TileButton({ id, open, setOpen, label, value, icon, className = '', tit
 }
 
 // 고르는 판의 한 줄: 아이콘 · 이름과 설명 · 고른 표시(세션 색 동그라미).
-function PickRow({ on, label, hint, icon, risk = false, onPick }: { on: boolean; label: string; hint?: string; icon?: ReactNode; risk?: boolean; onPick: () => void }) {
+function PickRow({ on, label, hint, icon, risk = false, locked = false, onPick }: { on: boolean; label: string; hint?: string; icon?: ReactNode; risk?: boolean; locked?: boolean; onPick: () => void }) {
   return (
-    <button type="button" role="option" aria-selected={on} className={`st-pick-row ${on ? 'on' : ''} ${risk ? 'risk' : ''}`} onClick={onPick}>
+    <button type="button" role="option" aria-selected={on} aria-disabled={locked} disabled={locked} className={`st-pick-row ${on ? 'on' : ''} ${risk ? 'risk' : ''} ${locked ? 'locked' : ''}`} onClick={onPick}>
       {icon !== undefined && <span className="st-pick-ic">{icon}</span>}
       <span className="st-pick-text">
         <b>{label}</b>
@@ -376,10 +376,14 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
   const bubble = draft.bubbles[bubbleKey]?.trim() || (bubbleKey === 'idle' ? '' : draft.bubbles.idle?.trim()) || '';
   const chips = [isNew ? null : `id ${memberId}`, ...(info ? info.split(' · ') : [])].filter(Boolean) as string[];
   const auto = draft.approval === 'auto';
-  // 자기 주제(작업 폴더 이름이 열쇠인 것)는 고를 것이 없어 뺀다.
-  const topics = allTopics.filter((t) => t.key !== folderName(draft.cwd));
-  const alsoNames = draft.alsoRead.map((k) => topics.find((t) => t.key === k)?.name ?? k);
-  const alsoLabel = alsoNames.length === 0 ? '없음' : alsoNames.length <= 2 ? alsoNames.join(', ') : `${alsoNames[0]} 외 ${alsoNames.length - 1}개`;
+  // 자기 주제: 작업 폴더가 같은 주제. 항상 읽으니 맨 위에 고른 채로 두고 끌 수 없게 한다.
+  // (옛 데몬은 주제의 작업 폴더를 보내지 않아 폴더 이름과 열쇠가 같은지로 어림한다.)
+  const trimDir = (path: string): string => path.trim().replace(/\/+$/, '');
+  const ownTopic = allTopics.find((t) => (t.cwd ? trimDir(t.cwd) === trimDir(draft.cwd) : t.key === folderName(draft.cwd)));
+  const topics = allTopics.filter((t) => t !== ownTopic);
+  const alsoNames = draft.alsoRead.filter((k) => k !== ownTopic?.key).map((k) => topics.find((t) => t.key === k)?.name ?? k);
+  const alsoText = alsoNames.length <= 2 ? alsoNames.join(', ') : `${alsoNames[0]} 외 ${alsoNames.length - 1}개`;
+  const alsoLabel = ownTopic ? (alsoText ? `${ownTopic.name} + ${alsoText}` : ownTopic.name) : alsoText || '없음';
   // 작업 폴더 고르기: 다른 세션들이 쓰는 폴더(지금 값 먼저, 같은 것은 한 번만).
   const knownFolders = [...new Set([existing?.cwd ?? '', ...members.map((m) => m.cwd)].map((p) => p.trim()).filter(Boolean))];
   const tone = { '--me': color } as CSSProperties;
@@ -418,13 +422,13 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
         <TileButton id="model" open={openTile} setOpen={setOpenTile} label="모델" value={modelLabel} />
         <TileButton id="approval" open={openTile} setOpen={setOpenTile} className={auto ? 'risk' : ''} label="승인" value={auto ? '묻지 않고 허용' : '화면에서 물어보기'} />
         <TileButton id="cwd" open={openTile} setOpen={setOpenTile} label="작업 폴더" value={draft.cwd.trim() ? folderName(draft.cwd) : '선택해 주세요'} icon={<Icon name="folder" size={15} />} title={draft.cwd} />
-        <TileButton id="also" open={openTile} setOpen={setOpenTile} label="같이 읽을 주제" value={alsoLabel} />
+        <TileButton id="also" open={openTile} setOpen={setOpenTile} label="읽는 주제" value={alsoLabel} />
       </div>
       {openTile && (
         <div
           className="st-pick"
           role="listbox"
-          aria-label={{ engine: 'AI 도구', model: '모델', approval: '승인', cwd: '작업 폴더', also: '같이 읽을 주제' }[openTile]}
+          aria-label={{ engine: 'AI 도구', model: '모델', approval: '승인', cwd: '작업 폴더', also: '읽는 주제' }[openTile]}
           onKeyDown={(e) => {
             // Esc 는 창 대신 이 판만 닫는다.
             if (e.key === 'Escape') {
@@ -489,6 +493,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
                 }}
               />
             ))}
+          {openTile === 'also' && ownTopic && <PickRow on locked label={ownTopic.name} hint="이 세션의 주제" onPick={() => undefined} />}
           {openTile === 'also' &&
             topics.map((t) => (
               <PickRow

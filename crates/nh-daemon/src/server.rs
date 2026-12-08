@@ -154,10 +154,12 @@ fn report_shelf(shared: &Shared) -> reports::Shelf {
 /// 리포트 목록과 프로젝트 목록.
 fn reports_msg(shared: &Shared) -> ServerMsg {
     let shelf = report_shelf(shared);
+    let drawers = crate::drawer::load(&shared.data_dir).drawers;
+    let cwd_of = |key: &str| drawers.iter().find(|d| d.key == key).map(|d| d.cwd.display().to_string().replace('\\', "/")).unwrap_or_default();
     ServerMsg::Reports {
         dir: shared.reports_dir.display().to_string(),
         reports: reports::list_with(&shared.reports_dir, &shelf),
-        projects: shelf.projects.into_iter().map(|(key, name)| nh_proto::ReportProject { key, name }).collect(),
+        projects: shelf.projects.into_iter().map(|(key, name)| nh_proto::ReportProject { cwd: cwd_of(&key), key, name }).collect(),
     }
 }
 
