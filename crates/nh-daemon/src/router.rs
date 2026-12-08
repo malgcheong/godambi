@@ -49,6 +49,9 @@ struct Decision {
     /// new·ask 일 때 새 세션을 띄울 서랍 열쇠(있는 서랍이거나 새로 지은 열쇠).
     #[serde(default)]
     drawer: String,
+    /// new·ask 일 때 새 세션이 자기 주제 말고 같이 쓸 주제들(있는 서랍 열쇠만).
+    #[serde(default)]
+    also: Vec<String>,
     /// "ask" 일 때의 후보 세션들(그럴듯한 순서).
     #[serde(default)]
     choices: Vec<RawChoice>,
@@ -132,15 +135,25 @@ pub async fn route(shared: &Arc<Shared>, conn_id: u64, text: String, target: Opt
                 }
                 Ok(d) => {
                     let name = if d.name.is_empty() { fallback_name(&text) } else { d.name.clone() };
-                    let cwd = pick_drawer(shared, &d, &name);
-                    let id = create_session_in(shared, &name, &d.description, cwd, chosen_engine.clone())?;
-                    (id, true, if force_new { "새 세션으로".to_owned() } else { "자동 선택 · 새 주제".to_owned() })
+                    let picked = pick_drawer(shared, &d, &name);
+                    let all = crate::drawer::load(&shared.data_dir);
+                    let own = picked.as_ref().map(|p| p.key.as_str()).unwrap_or_default();
+                    let also = also_keys(&d.also, own, |k| all.drawers.iter().any(|x| x.key == k));
+                    let mut how = if force_new { "새 세션으로".to_owned() } else { "자동 선택 · 새 주제".to_owned() };
+                    if !also.is_empty() {
+                        // 주제를 여럿 골랐으면 무엇을 골랐는지 알린다(자기 주제 먼저).
+                        let name_of = |k: &str| all.drawers.iter().find(|x| x.key == k).map(|x| x.name.clone()).unwrap_or_else(|| k.to_owned());
+                        let names: Vec<String> = std::iter::once(own).filter(|k| !k.is_empty()).chain(also.iter().map(String::as_str)).map(name_of).collect();
+                        how = format!("{how} · 주제 {}", names.join(" + "));
+                    }
+                    let id = create_session_in(shared, &name, &d.description, picked.map(|p| p.cwd), also, chosen_engine.clone())?;
+                    (id, true, how)
                 }
                 Err(e) => {
                     // 분류기가 실패하면 새 세션으로 보낸다(일이 사라지는 것보다 낫다).
                     tracing::warn!("분류 실패, 새 세션으로 보내요: {e:#}");
                     let name = fallback_name(&text);
-                    let id = create_session_in(shared, &name, "", None, chosen_engine.clone())?;
+                    let id = create_session_in(shared, &name, "", None, Vec::new(), chosen_engine.clone())?;
                     (id, true, "자동 선택 실패 · 새 세션".to_owned())
                 }
             }
@@ -207,11 +220,12 @@ async fn decide(shared: &Arc<Shared>, text: &str, force_new: bool) -> Result<Dec
            사용자는 이 후보와 「새 세션」 중에서 고른다. 어느 쪽인지 꽤 확신하면 묻지 말고 정한다 — 묻기는 정말 갈릴 때만.\n\
          - new 나 ask 면 name 과 description(이 세션이 맡을 범위 한 줄)을 짓는다. {NAMING}\n\
          - new 나 ask 면 drawer 도 정한다. {DRAWER_RULE}\n\
+         - {ALSO_RULE}\n\
          - 기존 세션이면 name·description 은 보통 빈 문자열로 둔다. 다만 그 세션의 최근 일과 이번 말을 합쳐 볼 때 \
            지금 이름·설명이 하는 일을 더는 설명하지 못하면(주제가 옮겨 갔거나 넓어졌으면) 새 name·description 을 쓴다. \
            같은 뜻으로 말만 바꾸는 개명은 하지 않는다.\n\
          JSON 하나만 출력한다. 설명·코드 블록 없이:\n\
-         {{\"session\":\"<세션 id, new, ask 중 하나>\",\"name\":\"...\",\"description\":\"...\",\"drawer\":\"...\",\"choices\":[{{\"session\":\"<세션 id>\",\"why\":\"...\"}}]}}\n\
+         {{\"session\":\"<세션 id, new, ask 중 하나>\",\"name\":\"...\",\"description\":\"...\",\"drawer\":\"...\",\"also\":[\"<서랍 열쇠>\"],\"choices\":[{{\"session\":\"<세션 id>\",\"why\":\"...\"}}]}}\n\
          choices 는 ask 일 때만 채우고, 아니면 빈 배열로 둔다.\n\n\
          ## 세션\n{list}\n## 서랍\n{drawers}\n## 사용자가 보낸 말\n{msg}\n",
         drawers = drawer_list(shared),
@@ -266,6 +280,26 @@ const DRAWER_RULE: &str = "drawer 는 새 세션을 띄울 서랍 열쇠다. 서
      아래 서랍 중 이 일과 같은 주제의 서랍이 있으면 그 열쇠를 쓴다(세션이 없는 서랍도 고를 수 있다 — 지운 세션의 기억이 거기 남아 있다). \
      맞는 서랍이 없으면 새 열쇠를 짓는다(영문 소문자·숫자·-, 2~24자, 주제를 가리키는 말, 예: \"dating\", \"blog-server\").";
 
+/// 주제를 여럿 고르는 법. 새 세션은 자기 주제(drawer) 하나에서 일하고, 여기 고른 주제의 기억도 같이 읽고 쓴다.
+const ALSO_RULE: &str = "이 일이 주제 하나로 끝나지 않고 다른 서랍의 기억도 있어야 할 수 있으면 also 에 그 서랍 열쇠를 적는다\
+     (아래 서랍에 있는 열쇠만, drawer 와 다른 것, 최대 3개. 예: 개발 주제의 화면에 식단 기록을 넣는 일이면 식단 기록이 쌓인 서랍). \
+     그 서랍의 설명이나 기억 제목이 이 일과 실제로 닿을 때만 적고, 주제 하나로 충분하면 빈 배열로 둔다.";
+/// 새 세션에 한 번에 붙이는 주제 수 상한(자기 주제 빼고).
+const MAX_ALSO: usize = 3;
+
+/// 분류기가 댄 「같이 쓸 주제」 를 정리한다: 실제로 있는 서랍만, 자기 주제는 빼고, 같은 것은 한 번, 최대 [`MAX_ALSO`] 개.
+fn also_keys(raw: &[String], own: &str, exists: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for key in raw {
+        let key = crate::drawer::clean_key(key);
+        if out.len() >= MAX_ALSO || key == own || out.contains(&key) || !exists(&key) {
+            continue;
+        }
+        out.push(key);
+    }
+    out
+}
+
 /// 분류기에게 보여 줄 서랍 목록: 열쇠, 이름, 설명, 붙어 일하는 세션, 쌓인 기억 제목 몇 개.
 fn drawer_list(shared: &Arc<Shared>) -> String {
     let all = crate::drawer::load(&shared.data_dir);
@@ -289,14 +323,14 @@ fn drawer_list(shared: &Arc<Shared>) -> String {
     list
 }
 
-/// 새 세션을 띄울 작업 폴더. 분류기가 고른 서랍이 없으면 새로 만든다. 만들지 못하면 None(기본 작업 폴더).
-fn pick_drawer(shared: &Arc<Shared>, d: &Decision, name: &str) -> Option<PathBuf> {
+/// 새 세션을 띄울 서랍. 분류기가 고른 서랍이 없으면 새로 만든다. 만들지 못하면 None(기본 작업 폴더).
+fn pick_drawer(shared: &Arc<Shared>, d: &Decision, name: &str) -> Option<crate::drawer::Drawer> {
     let mut key = crate::drawer::clean_key(&d.drawer);
     if !crate::drawer::valid_key(&key) {
         key = format!("topic-{}", crate::store::now_ms() / 1000);
     }
     match crate::drawer::ensure(&shared.data_dir, &shared.session_cwd, &key, name, &d.description) {
-        Ok(drawer) => Some(drawer.cwd),
+        Ok(drawer) => Some(drawer),
         Err(e) => {
             tracing::warn!(%key, "서랍을 정하지 못해 기본 작업 폴더에서 띄워요: {e:#}");
             None
@@ -309,7 +343,8 @@ async fn name_only(shared: &Arc<Shared>, text: &str) -> Result<Decision> {
     let prompt = format!(
         "아래 말로 시작하는 새 업무 세션의 name 과 description(이 세션이 맡을 범위 한 줄)을 짓는다. {NAMING}\n\
          drawer 도 정한다. {DRAWER_RULE}\n\
-         JSON 하나만 출력한다: {{\"session\":\"new\",\"name\":\"...\",\"description\":\"...\",\"drawer\":\"...\"}}\n\n\
+         {ALSO_RULE}\n\
+         JSON 하나만 출력한다: {{\"session\":\"new\",\"name\":\"...\",\"description\":\"...\",\"drawer\":\"...\",\"also\":[\"<서랍 열쇠>\"]}}\n\n\
          ## 서랍\n{}\n## 말\n{}\n",
         drawer_list(shared),
         clip(text, 1500)
@@ -467,6 +502,7 @@ pub fn fork_session(shared: &Arc<Shared>, from: &str) -> Result<String> {
             description: &source.role,
             // 갈래는 원래 세션의 대화를 이어받으니 같은 작업 폴더(같은 서랍)에서 떠야 한다.
             cwd: Some(source.cwd.clone()),
+            also_read: source.also_read.clone(),
             color: Some(lighten(&base, 0.35)),
             fork: Some((&root, &root_name, session.as_deref())),
             // 갈래는 원래 세션의 대화를 이어받으니 같은 도구여야 한다(Claude 대화를 Codex 가 이어받지 못한다).
@@ -551,6 +587,8 @@ struct NewSession<'a> {
     description: &'a str,
     /// 작업 폴더. 없으면 기본 작업 폴더(`session_cwd`).
     cwd: Option<PathBuf>,
+    /// 자기 주제 말고 같이 쓸 주제(서랍 열쇠).
+    also_read: Vec<String>,
     /// 없으면 번호 순서대로 고른 색.
     color: Option<String>,
     /// 갈래면 (맨 처음 세션 id, 그 이름, 갈라 나갈 Claude 세션 id).
@@ -562,7 +600,7 @@ struct NewSession<'a> {
 /// 새 세션을 만든다: `s<번호>` id, 이름·설명, 색, 전문가 지침. 만든 id 를 돌려준다(시험용, 기본 폴더·도구).
 #[cfg(test)]
 pub fn create_session(shared: &Arc<Shared>, name: &str, description: &str) -> Result<String> {
-    create_session_with(shared, NewSession { name, description, cwd: None, color: None, fork: None, engine: None })
+    create_session_with(shared, NewSession { name, description, cwd: None, also_read: Vec::new(), color: None, fork: None, engine: None })
 }
 
 /// 새 세션을 `cwd`(서랍 폴더)에서 만든다. 없으면 기본 작업 폴더.
@@ -572,9 +610,10 @@ pub fn create_session_in(
     name: &str,
     description: &str,
     cwd: Option<PathBuf>,
+    also_read: Vec<String>,
     engine: Option<(Engine, Option<String>)>,
 ) -> Result<String> {
-    create_session_with(shared, NewSession { name, description, cwd, color: None, fork: None, engine })
+    create_session_with(shared, NewSession { name, description, cwd, also_read, color: None, fork: None, engine })
 }
 
 /// 이 id 를 예전에 누가 쓴 적이 있는가: 폴더, 휴지통(`.trash/<id>-<시각>`), 대화·세션 기록 중 하나라도.
@@ -587,7 +626,7 @@ fn id_taken(shared: &Shared, id: &str) -> bool {
 }
 
 fn create_session_with(shared: &Arc<Shared>, new: NewSession<'_>) -> Result<String> {
-    let NewSession { name, description, cwd, color: chosen_color, fork, engine } = new;
+    let NewSession { name, description, cwd, also_read, color: chosen_color, fork, engine } = new;
     let (engine, model) = engine.unwrap_or_else(|| shared.session_model());
     let next = lock(&shared.members)
         .iter()
@@ -615,7 +654,7 @@ fn create_session_with(shared: &Arc<Shared>, new: NewSession<'_>) -> Result<Stri
         inherit_mcp: false,
         chrome: false,
         approval: shared.session_approval(),
-        also_read: Vec::new(),
+        also_read,
         look: Some(Look {
             skin: color.into(),
             hair: color.into(),
@@ -753,6 +792,17 @@ mod tests {
         assert_eq!(chosen_model_step(Some(Engine::Claude), &fable, false), ModelStep::Set);
         assert_eq!(chosen_model_step(Some(Engine::Claude), &fable, true), ModelStep::Keep);
         assert_eq!(chosen_model_step(Some(Engine::Codex), &fable, false), ModelStep::OtherEngine);
+    }
+
+    #[test]
+    fn 같이_쓸_주제는_있는_것만_자기_주제_빼고_셋까지() {
+        let have = ["ops", "dev", "english", "housing", "dating"];
+        let raw: Vec<String> = ["Ops", "dev", "ops", "nope", "english", "housing", "dating"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(also_keys(&raw, "dev", |k| have.contains(&k)), vec!["ops", "english", "housing"]);
+        assert!(also_keys(&[], "dev", |_| true).is_empty());
+        let d = parse_decision("{\"session\":\"new\",\"name\":\"대시보드\",\"drawer\":\"dev\",\"also\":[\"ops\"]}").unwrap();
+        assert_eq!(d.also, vec!["ops"]);
+        assert!(parse_decision("{\"session\":\"new\"}").unwrap().also.is_empty());
     }
 
     #[test]

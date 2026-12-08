@@ -422,13 +422,13 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
         <TileButton id="model" open={openTile} setOpen={setOpenTile} label="모델" value={modelLabel} />
         <TileButton id="approval" open={openTile} setOpen={setOpenTile} className={auto ? 'risk' : ''} label="승인" value={auto ? '묻지 않고 허용' : '화면에서 물어보기'} />
         <TileButton id="cwd" open={openTile} setOpen={setOpenTile} label="작업 폴더" value={draft.cwd.trim() ? folderName(draft.cwd) : '선택해 주세요'} icon={<Icon name="folder" size={15} />} title={draft.cwd} />
-        <TileButton id="also" open={openTile} setOpen={setOpenTile} label="읽는 주제" value={alsoLabel} />
+        <TileButton id="also" open={openTile} setOpen={setOpenTile} label="주제" value={alsoLabel} />
       </div>
       {openTile && (
         <div
           className="st-pick"
           role="listbox"
-          aria-label={{ engine: 'AI 도구', model: '모델', approval: '승인', cwd: '작업 폴더', also: '읽는 주제' }[openTile]}
+          aria-label={{ engine: 'AI 도구', model: '모델', approval: '승인', cwd: '작업 폴더', also: '주제' }[openTile]}
           onKeyDown={(e) => {
             // Esc 는 창 대신 이 판만 닫는다.
             if (e.key === 'Escape') {
@@ -493,7 +493,7 @@ export function SettingsDialog({ memberId, info, onClose }: { memberId: string |
                 }}
               />
             ))}
-          {openTile === 'also' && ownTopic && <PickRow on locked label={ownTopic.name} hint="이 세션의 주제" onPick={() => undefined} />}
+          {openTile === 'also' && ownTopic && <PickRow on locked label={ownTopic.name} hint="기본" onPick={() => undefined} />}
           {openTile === 'also' &&
             topics.map((t) => (
               <PickRow

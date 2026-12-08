@@ -54,7 +54,7 @@ fn scopes(home: &Path, cwd: &Path, drawers: &crate::drawer::Drawers, memory_root
 
 fn writable<'a>(scopes: &'a [Scope], key: &str) -> Result<&'a Scope> {
     let scope = scopes.iter().find(|s| s.key == key).context("허용된 기억 범위가 아니에요")?;
-    if !scope.writable { bail!("이 주제의 기억은 읽기만 할 수 있어요. 저장은 topic·layer 나 세션 설정에서 같이 읽기로 고른 주제에 해 주세요"); }
+    if !scope.writable { bail!("이 주제의 기억은 읽기만 할 수 있어요. 저장은 topic·layer 나 세션 설정의 「주제」 에서 고른 주제에 해 주세요"); }
     Ok(scope)
 }
 

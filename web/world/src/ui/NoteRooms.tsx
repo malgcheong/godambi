@@ -170,7 +170,7 @@ export function NoteRooms() {
         <div className="rooms-main">
           <div className="rooms-h">
             주제 {folders.length} · 기억 {total}
-            <span className="rooms-hint">세션을 누르면 그 세션이 읽는 주제만 밝아져요</span>
+            <span className="rooms-hint">세션을 누르면 그 세션의 주제만 밝아져요</span>
           </div>
       <div className="rooms-grid">
         {rooms.map((f) => (
