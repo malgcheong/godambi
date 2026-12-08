@@ -296,7 +296,7 @@ pub fn compose_prompt(
     text.push_str(&manual_rules(data_dir, team, manuals));
     text.push_str(&crate::drawer::layer_rules(data_dir, &me.cwd));
     text.push_str(&crate::drawer::also_read_rules(data_dir, &me.cwd, &me.also_read));
-    text.push_str(&crate::shared_memory::rules(data_dir, &me.cwd));
+    text.push_str(&crate::shared_memory::rules(data_dir, &me.cwd, &me.also_read));
     // 사람용 요약 규칙은 11-26 에 세션 지침에 들어갔다. 그 전에 만든 세션의 지침 파일에는 없어서
     // 아무도 요약을 쓰지 않았다. 지침에 없으면 띄울 때마다 여기서 붙인다.
     if !text.contains(SUMMARY_OPEN) {

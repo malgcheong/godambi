@@ -33,9 +33,10 @@ struct Hit { scope: String, file: String, title: String, status: Status, source:
 
 struct Scope { key: String, dir: PathBuf, name: String, writable: bool }
 
-/// 이 세션이 쓰는 범위(자기 주제, 읽는 공용 층)와, 읽기만 하는 다른 주제들(`drawer:<열쇠>`).
+/// 이 세션이 쓰는 범위(자기 주제, 읽는 공용 층)와 다른 주제들(`drawer:<열쇠>`).
+/// 다른 주제는 읽기만 하되, 세션 설정에서 같이 읽기로 고른 주제(`also`)에는 저장도 된다.
 /// `memory_root` 는 주제별 기억 폴더가 모여 있는 곳(`<데이터 폴더>/memory`). 없으면 다른 주제는 넣지 않는다.
-fn scopes(home: &Path, cwd: &Path, drawers: &crate::drawer::Drawers, memory_root: Option<&Path>) -> Vec<Scope> {
+fn scopes(home: &Path, cwd: &Path, drawers: &crate::drawer::Drawers, memory_root: Option<&Path>, also: &[String]) -> Vec<Scope> {
     let own = crate::memory::dir_of(home, &cwd.to_string_lossy());
     let mut out = vec![Scope { key: "topic".into(), dir: own.clone(), name: String::new(), writable: true }];
     for layer in drawers.layers.iter().filter(|l| l.covers(cwd)) {
@@ -45,7 +46,7 @@ fn scopes(home: &Path, cwd: &Path, drawers: &crate::drawer::Drawers, memory_root
         for drawer in &drawers.drawers {
             let dir = root.join(&drawer.key);
             if dir == own { continue; }
-            out.push(Scope { key: format!("drawer:{}", drawer.key), dir, name: drawer.name.clone(), writable: false });
+            out.push(Scope { key: format!("drawer:{}", drawer.key), dir, name: drawer.name.clone(), writable: also.contains(&drawer.key) });
         }
     }
     out
@@ -53,7 +54,7 @@ fn scopes(home: &Path, cwd: &Path, drawers: &crate::drawer::Drawers, memory_root
 
 fn writable<'a>(scopes: &'a [Scope], key: &str) -> Result<&'a Scope> {
     let scope = scopes.iter().find(|s| s.key == key).context("허용된 기억 범위가 아니에요")?;
-    if !scope.writable { bail!("다른 주제의 기억은 읽기만 할 수 있어요. 저장은 topic 이나 layer 범위에 해 주세요"); }
+    if !scope.writable { bail!("이 주제의 기억은 읽기만 할 수 있어요. 저장은 topic·layer 나 세션 설정에서 같이 읽기로 고른 주제에 해 주세요"); }
     Ok(scope)
 }
 
@@ -264,19 +265,33 @@ pub fn run_cli() -> Result<()> {
     std::io::stdin().take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_BYTES { bail!("요청이 너무 커요"); }
     let request: Request = serde_json::from_slice(&bytes)?;
-    let result = execute(&scopes(&home, &cwd, &crate::drawer::load(&data), Some(&crate::memory::gathered_root(&data))), request)?;
+    let also = std::env::var("NH_MEMBER_ID").map(|id| also_read_of(&data, &id)).unwrap_or_default();
+    let result = execute(&scopes(&home, &cwd, &crate::drawer::load(&data), Some(&crate::memory::gathered_root(&data)), &also), request)?;
     println!("{}", serde_json::to_string(&result)?);
     Ok(())
 }
 
-pub fn rules(data_dir: &Path, cwd: &Path) -> String {
+/// 세션 `id` 가 같이 읽기로 고른 주제들. 설정 파일이 없거나 못 읽으면 없는 것으로 본다(저장을 넓히지 않는다).
+/// 세션 번호는 데몬이 세션을 띄울 때 넣어 주는 환경 변수에서 온다.
+fn also_read_of(data_dir: &Path, id: &str) -> Vec<String> {
+    #[derive(Deserialize)]
+    struct Picked { #[serde(default)] also_read: Vec<String> }
+    if id.is_empty() || id.contains(['/', '\\', '.']) { return Vec::new(); }
+    std::fs::read_to_string(data_dir.join("members").join(id).join("member.toml"))
+        .ok()
+        .and_then(|text| toml::from_str::<Picked>(&text).ok())
+        .map(|p| p.also_read)
+        .unwrap_or_default()
+}
+
+pub fn rules(data_dir: &Path, cwd: &Path, also: &[String]) -> String {
     let Ok(exe) = std::env::current_exe() else { return String::new() };
     let Some(home) = crate::memory::claude_home() else { return String::new() };
-    let all = scopes(&home, cwd, &crate::drawer::load(data_dir), Some(&crate::memory::gathered_root(data_dir)));
-    let scope_list: Vec<String> = all.iter().filter(|s| s.writable).map(|s| format!("{}: {}", s.key, s.dir.display())).collect();
+    let all = scopes(&home, cwd, &crate::drawer::load(data_dir), Some(&crate::memory::gathered_root(data_dir)), also);
+    let scope_list: Vec<String> = all.iter().filter(|s| s.writable).map(|s| if s.key.starts_with("drawer:") { format!("{}: {} (같이 읽는 주제 「{}」. 그 주제에 속하는 사실만 저장한다)", s.key, s.dir.display(), s.name) } else { format!("{}: {}", s.key, s.dir.display()) }).collect();
     let others: Vec<String> = all.iter().filter(|s| !s.writable).map(|s| format!("{}({})", s.key, s.name)).collect();
     let others = if others.is_empty() { String::new() } else {
-        format!("다른 주제(읽기 전용): {}\n검색은 다른 주제의 기억까지 함께 찾는다. 지금 일에 다른 주제의 기억이 필요하거나 사용자가 다른 주제를 보라고 하면 검색하고, 결과의 scope(`drawer:열쇠`)와 file 로 읽는다. 다른 주제에는 저장하지 않는다.\n", others.join(", "))
+        format!("다른 주제(읽기 전용): {}\n검색은 다른 주제의 기억까지 함께 찾는다. 지금 일에 다른 주제의 기억이 필요하거나 사용자가 다른 주제를 보라고 하면 검색하고, 결과의 scope(`drawer:열쇠`)와 file 로 읽는다. 이 주제들에는 저장하지 않는다.\n", others.join(", "))
     };
     format!("\n## 엔진 공통 기억\n\nClaude·Codex는 같은 Markdown 기억을 사용한다. 현재 작업 폴더에서 실행 파일 `{}`의 `memory --data-dir` 명령에 데이터 폴더 `{}`를 인자로 넘기고, JSON 요청을 표준 입력으로 전달한다. 경로는 셸에 맞게 인용한다.\n허용 범위:\n{}\n{}검색 요청: {{\"op\":\"search\",\"query\":\"검색어\"}}. 후보까지 보려면 include_candidates:true. 결과의 scope와 file로 {{\"op\":\"read\",\"scope\":\"topic\",\"file\":\"이름\"}}을 보내 원문을 확인한다.\n저장 요청: {{\"op\":\"save\",\"scope\":\"topic\",\"title\":\"제목\",\"summary\":[\"사람용 요약 첫 줄이에요.\",\"기억할 까닭을 적어요.\"],\"body\":\"본문\",\"source\":\"출처 대화 ID와 메시지 또는 근거 위치\",\"status\":\"confirmed\"}}. 사용자가 확정하지 않은 추측은 candidate로 저장한다. source는 실제 확인한 출처를 적고 만들지 않는다. 결정을 바꾸면 supersedes에 옛 file을 넣어 새 기억으로 남긴다. 옛 파일은 보존되며 확정된 대체 기억이 있으면 일반 검색에서 빠진다.\n과거 결정·사용자 선호가 필요한 작업을 시작할 때 관련 검색어로 먼저 검색한다. 새 파일은 이 명령으로 저장한다. 확정 기억은 명령이 목차(MEMORY.md)에 한 줄 올리고 대체된 옛 기억의 줄은 빼므로 목차를 직접 수정하지 않는다. 공용 사실은 허용된 layer 범위에 저장한다. 기존 파일은 원본이며 변경·삭제하지 않는다. 작업 도구 출력 전체를 기억으로 저장하지 않는다. 저장 뒤 file과 출처를 보고한다. 명령의 범위 제한은 OS 파일 접근 격리를 대신하지 않는다.\n", exe.display(), data_dir.display(), scope_list.join("\n"), others)
 }
@@ -297,7 +312,7 @@ mod tests {
             ] };
             Self { root, home, cwd, drawers }
         }
-        fn scopes(&self) -> Vec<Scope> { scopes(&self.home, &self.cwd, &self.drawers, None) }
+        fn scopes(&self) -> Vec<Scope> { scopes(&self.home, &self.cwd, &self.drawers, None, &[]) }
         fn call(&self, req: serde_json::Value) -> Result<serde_json::Value> { execute(&self.scopes(), serde_json::from_value(req)?) }
         fn save(&self, status: &str, old: Option<&str>) -> serde_json::Value {
             serde_json::json!({"op":"save","scope":"topic","title":"배포 결정","summary":["운영 반영은 요청할 때 해요.","대화가 끊기지 않게 하기 위해서예요."],"body":"운영 데몬 재시작은 명시적인 요청이 있을 때 한다.","source":"대화:test/메시지:7","status":status,"supersedes":old})
@@ -360,7 +375,7 @@ mod tests {
         ];
         std::fs::create_dir_all(root.join("english")).unwrap();
         std::fs::write(root.join("english/word.md"), "운영 데몬 재시작을 영어로").unwrap();
-        let scopes = scopes(&f.home, &f.cwd, &f.drawers, Some(&root));
+        let scopes = scopes(&f.home, &f.cwd, &f.drawers, Some(&root), &[]);
         let call = |req: serde_json::Value| execute(&scopes, serde_json::from_value(req).unwrap());
         call(f.save("confirmed", None)).unwrap();
         let hits = call(serde_json::json!({"op":"search","query":"데몬 재시작"})).unwrap();
@@ -373,6 +388,32 @@ mod tests {
         assert!(call(save).unwrap_err().to_string().contains("읽기만"));
         assert!(call(serde_json::json!({"op":"index","scope":"drawer:english"})).is_err());
         assert!(call(serde_json::json!({"op":"read","scope":"drawer:nope","file":"word"})).is_err());
+    }
+
+    #[test]
+    fn 같이_읽기로_고른_주제에는_저장도_되고_고르지_않은_주제는_거부한다() {
+        let mut f = Fixture::new();
+        let root = f.root.join("memory");
+        f.drawers.drawers = vec![
+            crate::drawer::Drawer { key: "english".into(), name: "영어".into(), description: String::new(), cwd: f.root.join("english") },
+            crate::drawer::Drawer { key: "ops".into(), name: "운영".into(), description: String::new(), cwd: f.root.join("ops") },
+        ];
+        let scopes = scopes(&f.home, &f.cwd, &f.drawers, Some(&root), &["english".to_owned()]);
+        let call = |req: serde_json::Value| execute(&scopes, serde_json::from_value(req).unwrap());
+        let mut save = f.save("confirmed", None); save["scope"] = "drawer:english".into();
+        let saved = call(save.clone()).unwrap();
+        let file = saved["file"].as_str().unwrap();
+        assert!(root.join("english").join(format!("{file}.md")).is_file());
+        assert!(std::fs::read_to_string(root.join("english/MEMORY.md")).unwrap().contains(file), "목차에도 오른다");
+        save["scope"] = "drawer:ops".into();
+        assert!(call(save).unwrap_err().to_string().contains("읽기만"));
+
+        // 세션 설정에서 고른 주제를 읽는다. 설정이 없거나 이상한 번호면 아무것도 넓히지 않는다.
+        std::fs::create_dir_all(f.root.join("members/s1")).unwrap();
+        std::fs::write(f.root.join("members/s1/member.toml"), "id = \"s1\"\nalso_read = [\"english\"]\n").unwrap();
+        assert_eq!(also_read_of(&f.root, "s1"), vec!["english".to_owned()]);
+        assert!(also_read_of(&f.root, "s2").is_empty());
+        assert!(also_read_of(&f.root, "../s1").is_empty());
     }
 
     #[test]

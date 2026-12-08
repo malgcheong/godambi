@@ -69,7 +69,7 @@ pub fn layer_rules(data_dir: &Path, cwd: &Path) -> String {
     text
 }
 
-/// 세션이 자기 주제 말고 같이 읽는 주제들의 안내: 주제마다 기억 목차를 붙인다. 읽기만 하고 쓰는 곳은 자기 주제다.
+/// 세션이 자기 주제 말고 같이 읽는 주제들의 안내: 주제마다 기억 목차를 붙인다. 그 주제에 속하는 사실은 거기에 저장할 수 있다.
 /// 자기 주제이거나 목록에 없는 열쇠는 건너뛴다.
 pub fn also_read_rules(data_dir: &Path, cwd: &Path, keys: &[String]) -> String {
     let all = load(data_dir);
@@ -82,7 +82,8 @@ pub fn also_read_rules(data_dir: &Path, cwd: &Path, keys: &[String]) -> String {
         text.push_str(&format!(
             "\n## 같이 읽는 주제: {name}\n\n\
              이 세션이 자기 주제와 함께 읽는 다른 주제의 기억이다. 아래는 목차이고, 파일은 `{dir}/` 에 있다. 필요한 항목은 그 파일을 읽는다.\n\
-             읽기만 한다. 새 기억은 여기에 쓰지 않고 평소대로 자기 주제에 쓴다. 공통 기억 명령에서는 `drawer:{key}` 범위다.\n\n{index}\n",
+             공통 기억 명령에서는 `drawer:{key}` 범위다. 대화 중에 이 주제에 속하는 사실을 새로 알게 되면 자동 메모리 말고 \
+             공통 기억 명령으로 이 범위에 저장한다(목차와 겹치는지 먼저 본다). 이 세션이 하는 일에 대한 것은 평소대로 자기 주제에 쓴다.\n\n{index}\n",
             name = drawer.name,
             key = drawer.key,
             index = if index.trim().is_empty() { "- (아직 없다)\n".to_owned() } else { index },
