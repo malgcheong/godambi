@@ -585,6 +585,7 @@ pre.code code { font: inherit; background: none; padding: 0; }
 .tidy-row input { flex: none; margin: 0; transform: translateY(1px); accent-color: var(--ink); }
 .tidy-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tidy-detail { flex: none; margin-left: auto; font-size: var(--t-xs); color: var(--dim); }
+.tidy-last { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
 .rooms-hint { margin-left: 8px; font-weight: 400; }
 .rooms.focus .nm-card.off { opacity: 0.35; }
 .rooms .nm-card.me { border-color: color-mix(in srgb, var(--ink) 30%, transparent); }

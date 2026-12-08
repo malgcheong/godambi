@@ -6,11 +6,11 @@
 //! - 겹친 기억: 같은 폴더에서 내용이 같은 기억 둘 중 하나를 치운다(모델에게 한 번 묻는다).
 //!
 //! 아무것도 지우지 않는다. `<데이터 폴더>/memory-trash/tidy-<초>/` 로 옮기고 `log.txt` 에 무엇을 했는지 적는다.
-//! 작업 폴더는 건드리지 않는다.
+//! 작업 폴더는 건드리지 않는다. 되돌리기는 그 `log.txt` 를 읽어 거꾸로 한다.
 
 use crate::{drawer::Drawers, memory};
 use anyhow::{Context, Result, bail};
-use nh_proto::{MemoryFolder, TidyItem};
+use nh_proto::{MemoryFolder, TidyItem, TidyLast};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
@@ -207,6 +207,115 @@ pub fn apply(scene: &Scene, dups: &[Dup], ids: &[String], stamp: u64, remove_not
     (done, failed)
 }
 
+/// `log.txt` 한 줄이 뜻하는, 정리 때 한 일.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Did {
+    Topic(String),
+    Moved(PathBuf, PathBuf),
+    Dup { folder: String, file: String },
+}
+
+/// 정리 기록을 읽는다. (한 일, 그 줄). 모르는 줄(실패 기록 등)은 건너뛴다.
+fn parse_log(text: &str) -> Vec<(Did, String)> {
+    text.lines()
+        .filter_map(|line| {
+            let did = if let Some(rest) = line.strip_prefix("주제 뺌: ") {
+                Did::Topic(rest.split_once(" 「")?.0.to_owned())
+            } else if let Some(rest) = line.strip_prefix("폴더 옮김: ") {
+                let (from, to) = rest.split_once(" -> ")?;
+                Did::Moved(PathBuf::from(from), PathBuf::from(to))
+            } else if let Some(rest) = line.strip_prefix("겹친 기억 치움: ") {
+                let (folder, file) = rest.split_once(" -> ")?.0.strip_suffix(".md")?.rsplit_once('/')?;
+                Did::Dup { folder: folder.to_owned(), file: file.to_owned() }
+            } else {
+                return None;
+            };
+            Some((did, line.to_owned()))
+        })
+        .collect()
+}
+
+/// 뺀 주제의 기억 폴더를 옮긴 줄인지(주제와 한 묶음이라 따로 세지 않는다).
+fn part_of_topic(did: &Did, all: &[(Did, String)]) -> bool {
+    let Did::Moved(_, to) = did else { return false };
+    all.iter().any(|(d, _)| matches!(d, Did::Topic(key) if to.file_name().is_some_and(|n| n.to_string_lossy() == *key)))
+}
+
+fn tidy_dir(data_dir: &Path, stamp: u64) -> PathBuf {
+    data_dir.join("memory-trash").join(format!("tidy-{stamp}"))
+}
+
+/// 되돌릴 수 있는 마지막 정리. 이미 되돌렸거나 기록이 없으면 그 앞의 것을 본다.
+pub fn last(data_dir: &Path) -> Option<TidyLast> {
+    let mut stamps: Vec<u64> = std::fs::read_dir(data_dir.join("memory-trash"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().to_string_lossy().strip_prefix("tidy-")?.parse().ok())
+        .collect();
+    stamps.sort_unstable_by(|a, b| b.cmp(a));
+    stamps.into_iter().find_map(|stamp| {
+        let did = parse_log(&std::fs::read_to_string(tidy_dir(data_dir, stamp).join("log.txt")).ok()?);
+        let count = did.iter().filter(|(d, _)| !part_of_topic(d, &did)).count() as u32;
+        (count > 0).then_some(TidyLast { stamp, count })
+    })
+}
+
+/// 정리 한 번을 되돌린다. (되돌린 수, 실패한 것의 제목과 까닭)
+/// `restore_note(폴더 열쇠, 파일)` 은 휴지통의 기억 하나를 제자리로 옮기고 목차 줄을 되살리는 일이다.
+/// 되돌린 줄은 `log.txt` 에서 빠지고(전체 기록은 `log.undone.txt` 에 남는다), 실패한 줄만 남아 다시 해 볼 수 있다.
+pub fn undo(data_dir: &Path, stamp: u64, restore_note: impl Fn(&str, &str) -> Result<()>) -> (u32, Vec<String>) {
+    let trash = tidy_dir(data_dir, stamp);
+    let root = memory::gathered_root(data_dir);
+    let log_path = trash.join("log.txt");
+    let Ok(text) = std::fs::read_to_string(&log_path) else { return (0, vec!["되돌릴 정리 기록이 없어요".into()]) };
+    let all = parse_log(&text);
+    let before = crate::drawer::load(&trash);
+    let mut done = 0;
+    let mut failed = Vec::new();
+    let mut left = Vec::new();
+    // 한 순서의 거꾸로: 폴더를 먼저 제자리에 놓고 주제를 목록에 되돌린다.
+    for (did, line) in all.iter().rev() {
+        let (title, result): (String, Result<()>) = match did {
+            // 기록의 경로를 그대로 믿지 않고 폴더 이름만 쓴다(데이터 폴더를 옮긴 뒤에도 되고, 다른 곳은 건드리지 않는다).
+            Did::Moved(_, to) => {
+                let name = to.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let (from, to) = (root.join(&name), trash.join("memory").join(&name));
+                let result = (|| {
+                    if name.is_empty() || !to.is_dir() {
+                        bail!("휴지통에 폴더가 없어요");
+                    }
+                    // 그 사이 생긴 빈 폴더는 치우고 놓는다. 무언가 들어 있으면 덮어쓰지 않는다.
+                    if from.exists() && std::fs::remove_dir(&from).is_err() {
+                        bail!("같은 이름의 폴더가 이미 있어요");
+                    }
+                    std::fs::rename(&to, &from).context("폴더를 되돌리지 못했어요")
+                })();
+                (name, result)
+            }
+            Did::Topic(key) => match before.drawers.iter().position(|d| d.key == *key) {
+                Some(at) => (before.drawers[at].name.clone(), crate::drawer::restore(data_dir, before.drawers[at].clone(), at)),
+                None => (key.clone(), Err(anyhow::anyhow!("주제 목록 사본에 없어요"))),
+            },
+            Did::Dup { folder, file } => (file.clone(), restore_note(folder, file)),
+        };
+        match result {
+            Ok(()) => done += u32::from(!part_of_topic(did, &all)),
+            Err(e) => {
+                failed.push(format!("{title}: {e:#}"));
+                left.push(line.clone());
+            }
+        }
+    }
+    let _ = std::fs::write(trash.join("log.undone.txt"), &text);
+    left.reverse();
+    let kept = if left.is_empty() { std::fs::remove_file(&log_path) } else { std::fs::write(&log_path, left.join("\n") + "\n") };
+    if let Err(e) = kept {
+        tracing::warn!("기억 정리 기록을 고치지 못했어요: {e}");
+    }
+    (done, failed)
+}
+
 /// 겹친 기억을 찾아 달라는 질문. 기억이 둘 이상인 폴더가 없으면 `None`(물을 것이 없다).
 pub fn dup_prompt(folders: &[MemoryFolder]) -> Option<String> {
     let mut list = String::new();
@@ -329,6 +438,53 @@ mod tests {
         let log = std::fs::read_to_string(trash.join("log.txt")).unwrap();
         assert!(log.contains("주제 뺌: empty") && log.contains("-tmp-kept") && log.contains("f1/b.md"), "{log}");
         assert!(std::fs::read_to_string(trash.join(crate::drawer::FILE)).unwrap().contains("\"empty\""));
+        let _ = std::fs::remove_dir_all(&s.data_dir);
+    }
+
+    #[test]
+    fn 되돌리면_폴더와_주제가_제자리로_온다() {
+        let s = scene("undo");
+        assert_eq!(last(&s.data_dir), None);
+        let dups = vec![Dup { folder: "f1".into(), keep: "a".into(), drop: "b".into(), why: String::new() }];
+        let ids = ["topic:empty", "stray:-tmp-kept", "dup:f1/b"].map(str::to_owned);
+        assert_eq!(apply(&s, &dups, &ids, 7, |_, _| Ok(())).0, 3);
+        assert_eq!(last(&s.data_dir), Some(TidyLast { stamp: 7, count: 3 }));
+        // 그 사이 같은 이름의 빈 폴더가 다시 생겨도 되돌린다.
+        std::fs::create_dir_all(s.data_dir.join("memory/empty")).unwrap();
+
+        let restored = std::cell::RefCell::new(Vec::new());
+        let (done, failed) = undo(&s.data_dir, 7, |folder, file| {
+            restored.borrow_mut().push(format!("{folder}/{file}"));
+            Ok(())
+        });
+        assert_eq!((done, failed.len()), (3, 0), "{failed:?}");
+        assert_eq!(*restored.borrow(), vec!["f1/b".to_owned()]);
+        assert!(s.data_dir.join("memory/-tmp-kept/a.md").is_file() && s.data_dir.join("memory/empty/MEMORY.md").is_file());
+        let keys: Vec<String> = crate::drawer::load(&s.data_dir).drawers.into_iter().map(|d| d.key).collect();
+        assert_eq!(keys, ["empty", "full", "busy", "picked", "filed", "files"]);
+        // 한 번 되돌린 정리는 다시 나오지 않고, 기록은 남는다.
+        assert_eq!(last(&s.data_dir), None);
+        assert!(s.data_dir.join("memory-trash/tidy-7/log.undone.txt").is_file());
+        assert_eq!(undo(&s.data_dir, 7, |_, _| Ok(())).0, 0);
+        let _ = std::fs::remove_dir_all(&s.data_dir);
+    }
+
+    #[test]
+    fn 되돌리다_막힌_것만_기록에_남는다() {
+        let s = scene("undo-fail");
+        let ids = ["topic:empty", "stray:-tmp-kept"].map(str::to_owned);
+        assert_eq!(apply(&s, &[], &ids, 9, |_, _| Ok(())).0, 2);
+        // 같은 이름의 폴더에 무언가 들어 있으면 덮어쓰지 않는다.
+        std::fs::create_dir_all(s.data_dir.join("memory/-tmp-kept")).unwrap();
+        std::fs::write(s.data_dir.join("memory/-tmp-kept/new.md"), "n").unwrap();
+        let (done, failed) = undo(&s.data_dir, 9, |_, _| Ok(()));
+        assert_eq!((done, failed.len()), (1, 1), "{failed:?}");
+        assert!(s.data_dir.join("memory-trash/tidy-9/memory/-tmp-kept/a.md").is_file());
+        assert_eq!(last(&s.data_dir), Some(TidyLast { stamp: 9, count: 1 }));
+        // 기록 밖의 경로는 옮기지 않는다.
+        std::fs::write(s.data_dir.join("memory-trash/tidy-9/log.txt"), format!("폴더 옮김: /tmp/x -> {}\n", s.data_dir.join("memory/full").display())).unwrap();
+        assert_eq!(undo(&s.data_dir, 9, |_, _| Ok(())), (0, vec!["full: 휴지통에 폴더가 없어요".to_owned()]));
+        assert!(s.data_dir.join("memory/full/a.md").is_file());
         let _ = std::fs::remove_dir_all(&s.data_dir);
     }
 

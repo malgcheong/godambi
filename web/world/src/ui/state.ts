@@ -494,8 +494,8 @@ export interface State {
   memoriesLoaded: boolean;
   memoryDoc: { folder: string; file: string; text: string; at: number } | null;
   // 기억 정리 제안(「정리」 를 눌렀을 때 온다)과 마지막 적용 결과.
-  tidy: { items: TidyItem[]; scanning: boolean } | null;
-  tidyDone: { done: number; failed: string[] } | null;
+  tidy: { items: TidyItem[]; scanning: boolean; last: { stamp: number; count: number } | null } | null;
+  tidyDone: { done: number; failed: string[]; undone: boolean } | null;
   // 리포트 폴더와 목록(최근 것부터), 가장 최근에 받은 본문, 열어 달라고 한 리포트.
   reportsDir: string;
   reports: ReportInfo[];
@@ -974,10 +974,11 @@ export function apply(raw: unknown): void {
       return;
     }
     case 'tidy':
-      set({ tidy: { items: (msg.items as TidyItem[]) ?? [], scanning: Boolean(msg.scanning) } });
+      set({ tidy: { items: (msg.items as TidyItem[]) ?? [], scanning: Boolean(msg.scanning), last: (msg.last as { stamp: number; count: number } | undefined) ?? null } });
       return;
     case 'tidy_applied':
-      set({ tidyDone: { done: Number(msg.done) || 0, failed: (msg.failed as string[]) ?? [] } });
+    case 'tidy_undone':
+      set({ tidyDone: { done: Number(msg.done) || 0, failed: (msg.failed as string[]) ?? [], undone: msg.type === 'tidy_undone' } });
       return;
     case 'memories': {
       const folders = (msg.folders as MemoryFolder[]) ?? [];

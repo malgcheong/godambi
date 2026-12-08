@@ -303,7 +303,7 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
         ClientMsg::ListTidy => {
             let scene = tidy_scene(shared);
             let prompt = crate::memory_tidy::dup_prompt(&scene.folders);
-            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&scene, &[]), scanning: prompt.is_some() });
+            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&scene, &[]), scanning: prompt.is_some(), last: crate::memory_tidy::last(&shared.data_dir) });
             if let Some(prompt) = prompt {
                 let shared = shared.clone();
                 tokio::spawn(async move {
@@ -316,7 +316,7 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
                         }
                     };
                     crate::memory_tidy::remember(dups.clone());
-                    shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(&shared), &dups), scanning: false });
+                    shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(&shared), &dups), scanning: false, last: crate::memory_tidy::last(&shared.data_dir) });
                 });
             }
             Ok(())
@@ -336,7 +336,21 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             shared.broadcast(ServerMsg::Memories { folders: memory_folders(shared) });
             shared.broadcast(reports_msg(shared));
             shared.send_to(conn_id, ServerMsg::TidyApplied { done, failed });
-            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(shared), &dups), scanning: false });
+            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(shared), &dups), scanning: false, last: crate::memory_tidy::last(&shared.data_dir) });
+            Ok(())
+        }
+        ClientMsg::UndoTidy { stamp } => {
+            let home = memory::claude_home().ok_or_else(|| "Claude 설정 폴더를 찾지 못했어요".to_owned())?;
+            let readers = memory::readers(&shared.members());
+            let (done, failed) = crate::memory_tidy::undo(&shared.data_dir, stamp, |folder, file| {
+                // 주제가 방금 목록에 돌아왔을 수 있으니 그때그때 다시 읽는다.
+                memory::restore(&home, &shared.data_dir, &readers, &crate::drawer::load(&shared.data_dir), folder, file)
+            });
+            tracing::info!(stamp, done, failed = failed.len(), "기억 정리를 되돌렸어요");
+            shared.broadcast(ServerMsg::Memories { folders: memory_folders(shared) });
+            shared.broadcast(reports_msg(shared));
+            shared.send_to(conn_id, ServerMsg::TidyUndone { done, failed });
+            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(shared), &crate::memory_tidy::remembered()), scanning: false, last: crate::memory_tidy::last(&shared.data_dir) });
             Ok(())
         }
         ClientMsg::ListReports => {

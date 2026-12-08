@@ -380,6 +380,41 @@ pub fn remove(home: &Path, data_dir: &Path, readers: &[Reader], drawers: &Drawer
     Ok(())
 }
 
+/// [`remove`] 로 치운 기억 하나를 되돌린다: 휴지통의 가장 늦은 `<파일>.<초>.md` 를 제자리로 옮기고,
+/// 그때 남긴 목차 사본에서 그 파일을 가리키던 줄을 목차 끝에 다시 적는다.
+pub fn restore(home: &Path, data_dir: &Path, readers: &[Reader], drawers: &Drawers, folder: &str, file: &str) -> Result<()> {
+    let Some(source) = sources(home, readers, drawers).into_iter().find(|s| s.key == folder) else {
+        bail!("세션이 읽지 않는 기억 폴더예요");
+    };
+    if file.is_empty() || file == INDEX || file.starts_with('.') || file.contains(['/', '\\']) || file.contains("..") {
+        bail!("기억 파일 이름이 올바르지 않아요");
+    }
+    let to = source.dir.join(format!("{file}.md"));
+    if to.exists() {
+        bail!("같은 이름의 기억이 이미 있어요");
+    }
+    let trash = data_dir.join("memory-trash").join(folder.replace(':', "-"));
+    let prefix = format!("{file}.");
+    let stamp = std::fs::read_dir(&trash)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().to_string_lossy().strip_prefix(&prefix)?.strip_suffix(".md")?.parse::<u64>().ok())
+        .max()
+        .with_context(|| format!("휴지통에 기억 `{file}` 이 없어요"))?;
+    std::fs::rename(trash.join(format!("{file}.{stamp}.md")), &to).with_context(|| format!("기억 `{file}` 파일을 되돌리지 못했어요"))?;
+
+    let link = format!("({file}.md)");
+    let index = source.dir.join(format!("{INDEX}.md"));
+    let now = std::fs::read_to_string(&index).unwrap_or_default();
+    let old = std::fs::read_to_string(trash.join(format!("{INDEX}.{stamp}.md"))).unwrap_or_default();
+    if let (false, Some(line)) = (now.contains(&link), old.lines().find(|l| l.contains(&link))) {
+        let gap = if now.is_empty() || now.ends_with('\n') { "" } else { "\n" };
+        std::fs::write(&index, format!("{now}{gap}{line}\n")).context("목차에 줄을 되돌리지 못했어요")?;
+    }
+    Ok(())
+}
+
 /// 세션이 스스로 치운 기억(메모리 폴더 옆 `memory-trash/`, 기억 정리 운동이 시키는 곳)을
 /// 노트 화면이 치운 것과 같은 `<데이터 폴더>/memory-trash/<폴더>/<파일>.<초>.md` 로 옮긴다. 옮긴 파일 수를 돌려준다.
 pub fn sweep_trash(home: &Path, data_dir: &Path, cwd: &str) -> Result<usize> {

@@ -210,6 +210,17 @@ pub fn remove(data_dir: &Path, key: &str) -> Result<Drawer> {
     Ok(removed)
 }
 
+/// 뺐던 주제를 목록의 `at` 번째(넘치면 맨 끝)에 되돌린다. 같은 열쇠가 이미 있으면 아무것도 하지 않는다.
+pub fn restore(data_dir: &Path, drawer: Drawer, at: usize) -> Result<()> {
+    let mut all = load(data_dir);
+    if all.drawers.iter().any(|d| d.key == drawer.key) {
+        return Ok(());
+    }
+    let at = at.min(all.drawers.len());
+    all.drawers.insert(at, drawer);
+    save(data_dir, &all)
+}
+
 /// 작업 폴더가 같은지(끝의 `/` 는 무시).
 pub fn same_dir(a: &Path, b: &Path) -> bool {
     a.to_string_lossy().trim_end_matches('/') == b.to_string_lossy().trim_end_matches('/')

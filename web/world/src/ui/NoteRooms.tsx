@@ -50,12 +50,13 @@ function TidyPanel({ onClose }: { onClose: () => void }) {
   const apply = (): void => {
     bridge.send({ type: 'apply_tidy', ids: chosen.map((i) => i.id) });
   };
+  const last = tidy?.last ?? null;
   return (
     <div className="tidy">
       <div className="rooms-pop-head">
         <b>정리</b>
         {tidy?.scanning && <span className="dim">겹친 기억 찾는 중</span>}
-        {done && <span className="dim">{done.done}개 정리함{done.failed.length ? ` · ${done.failed.length}개 실패` : ''}</span>}
+        {done && <span className="dim">{done.done}개 {done.undone ? '되돌림' : '정리함'}{done.failed.length ? ` · ${done.failed.length}개 실패` : ''}</span>}
         <span className="grow" />
         <button type="button" className="rooms-close" onClick={onClose}>
           닫기
@@ -92,6 +93,16 @@ function TidyPanel({ onClose }: { onClose: () => void }) {
         <div className="nm-foot">
           <Button label={`${chosen.length}개 적용`} variant="primary" isDisabled={!connected || chosen.length === 0} onClick={apply} />
           <span className="manual-note">휴지통(memory-trash)으로 옮겨요.</span>
+        </div>
+      )}
+      {last && (
+        <div className="tidy-last">
+          <span className="dim">
+            {dayLabel(last.stamp * 1000)} {timeLabel(last.stamp * 1000)} 정리 · {last.count}개
+          </span>
+          <button type="button" className="rooms-tidy" disabled={!connected} onClick={() => bridge.send({ type: 'undo_tidy', stamp: last.stamp })}>
+            되돌리기
+          </button>
         </div>
       )}
     </div>

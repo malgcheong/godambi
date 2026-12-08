@@ -249,6 +249,15 @@ pub struct MemoryFolder {
     pub layer: bool,
 }
 
+/// 되돌릴 수 있는 마지막 기억 정리.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TidyLast {
+    /// 정리한 때(초). 되돌릴 때 이것으로 가리킨다.
+    pub stamp: u64,
+    /// 그때 치운 것의 수.
+    pub count: u32,
+}
+
 /// 기억 정리 제안 하나.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TidyItem {
@@ -1015,9 +1024,17 @@ pub enum ServerMsg {
     /// [`ClientMsg::GetMemory`] 의 답. `file` 이 `MEMORY` 면 목차다.
     Memory { folder: String, file: String, text: String },
     /// [`ClientMsg::ListTidy`] 의 답. 겹친 기억을 아직 찾는 중이면 `scanning` 이고, 다 찾으면 한 번 더 온다.
-    Tidy { items: Vec<TidyItem>, scanning: bool },
+    /// `last` 는 되돌릴 수 있는 마지막 정리(없으면 빠진다).
+    Tidy {
+        items: Vec<TidyItem>,
+        scanning: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        last: Option<TidyLast>,
+    },
     /// [`ClientMsg::ApplyTidy`] 의 답: 적용한 수와 실패한 것(제목: 까닭).
     TidyApplied { done: u32, failed: Vec<String> },
+    /// [`ClientMsg::UndoTidy`] 의 답: 되돌린 수와 실패한 것(제목: 까닭).
+    TidyUndone { done: u32, failed: Vec<String> },
     /// [`ClientMsg::ListReports`] 의 답. `dir` 은 리포트 폴더, `projects` 는 리포트를 묶을 수 있는 프로젝트(서랍) 전부.
     Reports {
         dir: String,
@@ -1184,6 +1201,8 @@ pub enum ClientMsg {
     ListTidy,
     /// 고른 제안을 적용한다. 지우지 않고 데이터 폴더의 `memory-trash/tidy-<초>` 로 옮긴다.
     ApplyTidy { ids: Vec<String> },
+    /// 정리 한 번(`memory-trash/tidy-<stamp>`)을 되돌린다: 옮긴 폴더·기억을 제자리로, 뺀 주제를 목록으로.
+    UndoTidy { stamp: u64 },
     /// 최근 업무 목록을 달라.
     ListTasks,
     /// 리포트 목록을 달라.

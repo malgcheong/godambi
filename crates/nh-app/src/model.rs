@@ -324,6 +324,7 @@ impl Model {
             | ServerMsg::Memory { .. }
             | ServerMsg::Tidy { .. }
             | ServerMsg::TidyApplied { .. }
+            | ServerMsg::TidyUndone { .. }
             | ServerMsg::Reports { .. }
             | ServerMsg::Report { .. }
             | ServerMsg::TasksRemoved { .. }
