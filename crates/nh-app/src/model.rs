@@ -350,6 +350,7 @@ impl Model {
             | ServerMsg::Files { .. }
             | ServerMsg::FileText { .. }
             | ServerMsg::FilesTrashed { .. }
+            | ServerMsg::ClaudeAccounts { .. }
             | ServerMsg::Settings { .. } => Vec::new(),
         }
     }
