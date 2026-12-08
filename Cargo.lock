@@ -4472,7 +4472,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nh-app"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -4492,7 +4492,7 @@ dependencies = [
 
 [[package]]
 name = "nh-cli"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "nh-proto",
  "serde_json",
@@ -4501,7 +4501,7 @@ dependencies = [
 
 [[package]]
 name = "nh-daemon"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4524,7 +4524,7 @@ dependencies = [
 
 [[package]]
 name = "nh-proto"
-version = "0.2.8"
+version = "0.2.9"
 dependencies = [
  "serde",
  "serde_json",
