@@ -2,7 +2,8 @@
 //! 이 컴퓨터에 깔려 있고 로그인돼 있는지 살핀다.
 //!
 //! 깔기·로그인은 화면의 버튼으로 정해진 명령만 돌린다(`connect_job.rs`). 셸을 열지 않는다.
-//! 메일 주소 같은 계정 정보는 화면에 보내지 않는다.
+//! 계정 정보 가운데 화면에 보내는 것은 이 컴퓨터 로그인의 메일뿐이다(「계정」 줄에서 어느 계정인지 알아보게, `accounts.rs`).
+//! 조직 이름 같은 나머지는 읽지 않는다.
 
 use crate::{member::Shared, process::find_on_path};
 use anyhow::{Context as _, bail};
@@ -72,7 +73,11 @@ pub async fn probe(shared: &Arc<Shared>) -> Vec<EngineInfo> {
         let path = tool_path(shared, tool);
         async move { probe_one(tool, path.as_deref()).await }
     });
+    let email_before = crate::accounts::local_email();
     let engines = futures_util::future::join_all(checks).await;
+    if crate::accounts::local_email() != email_before {
+        shared.broadcast(crate::accounts::msg(shared));
+    }
     if let Some(codex) = engines.iter().find(|e| e.id == "codex") {
         codex_state_seen(shared, codex.logged_in, codex.version.clone());
     }
@@ -147,7 +152,10 @@ async fn probe_one(tool: &Tool, path: Option<&Path>) -> EngineInfo {
     info.latest = latest;
     let (logged_in, method) = match tool.id {
         "claude" => match run(path, &["auth", "status"]).await {
-            Ok((_, out)) => read_claude_status(&out),
+            Ok((_, out)) => {
+                crate::accounts::note_local_email(read_claude_email(&out));
+                read_claude_status(&out)
+            }
             Err(e) => {
                 info.problem.get_or_insert(e);
                 (None, None)
@@ -190,7 +198,33 @@ fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
     })
 }
 
-/// `claude auth status` 는 JSON 을 낸다. 메일·조직 이름은 읽지 않는다.
+/// 이 컴퓨터 로그인의 메일을 다시 물어본다(계정 목록을 처음 달라고 할 때). 달라졌으면 모든 화면에 계정 목록을 다시 보낸다.
+pub async fn refresh_local_email(shared: Arc<Shared>) {
+    let Some(path) = tool("claude").and_then(|tool| tool_path(&shared, tool)) else {
+        crate::accounts::note_local_email(None);
+        return;
+    };
+    let before = crate::accounts::local_email();
+    match run(&path, &["auth", "status"]).await {
+        Ok((_, out)) => crate::accounts::note_local_email(read_claude_email(&out)),
+        Err(e) => tracing::warn!("Claude 로그인 상태를 읽지 못했어요: {e}"),
+    }
+    if crate::accounts::local_email() != before {
+        shared.broadcast(crate::accounts::msg(&shared));
+    }
+}
+
+/// `claude auth status` 의 JSON 에서 로그인한 계정의 메일만 꺼낸다. 로그인하지 않았으면 없다.
+fn read_claude_email(out: &str) -> Option<String> {
+    let value = serde_json::from_str::<serde_json::Value>(out).ok()?;
+    if value.get("loggedIn").and_then(|v| v.as_bool()) != Some(true) {
+        return None;
+    }
+    let email = value.get("email")?.as_str()?.trim();
+    (!email.is_empty() && email.len() <= 200).then(|| email.to_owned())
+}
+
+/// `claude auth status` 는 JSON 을 낸다. 여기서는 메일·조직 이름을 읽지 않는다(엔진 카드에는 보내지 않는다).
 fn read_claude_status(out: &str) -> (Option<bool>, Option<String>) {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(out) else { return (None, None) };
     let logged_in = value.get("loggedIn").and_then(|v| v.as_bool());
@@ -354,6 +388,11 @@ mod tests {
         assert_eq!(read_claude_status(out), (Some(true), Some("Claude 구독".into())));
         assert_eq!(read_claude_status(r#"{"loggedIn":false}"#), (Some(false), None));
         assert_eq!(read_claude_status("not json"), (None, None));
+        // 메일은 「계정」 줄에 쓸 것만 따로 꺼낸다.
+        assert_eq!(read_claude_email(out), Some("x@example.com".into()));
+        assert_eq!(read_claude_email(r#"{"loggedIn":false,"email":"x@example.com"}"#), None);
+        assert_eq!(read_claude_email(r#"{"loggedIn":true,"authMethod":"oauth_token"}"#), None);
+        assert_eq!(read_claude_email("not json"), None);
     }
 
     #[test]

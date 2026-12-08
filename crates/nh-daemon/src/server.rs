@@ -403,12 +403,17 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
         ClientMsg::EngineLoginCode { engine, code } => crate::connect_job::send_code(&engine, &code).map_err(explain),
         ClientMsg::ListClaudeAccounts => {
             shared.send_to(conn_id, crate::accounts::msg(shared));
+            // 이 컴퓨터 로그인의 메일을 아직 물어본 적이 없으면 물어본다. 받으면 계정 목록이 다시 간다.
+            if !crate::accounts::local_email_asked() {
+                tokio::spawn(crate::connect::refresh_local_email(shared.clone()));
+            }
             for job in crate::connect_job::snapshot().into_iter().filter(|j| j.engine == crate::accounts::JOB_ID) {
                 shared.send_to(conn_id, ServerMsg::EngineJob { job });
             }
             Ok(())
         }
-        ClientMsg::AddClaudeAccount { name } => crate::accounts::add(shared, &name).map_err(explain),
+        ClientMsg::AddClaudeAccount { name, email } => crate::accounts::add(shared, &name, email.as_deref()).map_err(explain),
+        ClientMsg::SetClaudeAccountEmail { id, email } => crate::accounts::set_email(shared, &id, email.as_deref()).map_err(explain),
         ClientMsg::UseClaudeAccount { id } => crate::accounts::use_account(shared, id).map_err(explain),
         ClientMsg::RemoveClaudeAccount { id } => crate::accounts::remove(shared, &id).map_err(explain),
         ClientMsg::GetRemote => {

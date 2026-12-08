@@ -151,11 +151,29 @@ export interface DeletedTask {
 }
 
 // 「AI 연결」 화면의 한 줄(nh-proto 의 EngineInfo).
-// 추가로 등록한 Claude 계정(nh-proto 의 ClaudeAccount). 토큰·메일은 오지 않는다.
+// 추가로 등록한 Claude 계정(nh-proto 의 ClaudeAccount). 토큰은 오지 않는다.
+// email 은 어느 계정인지 알아보려고 사용자가 적어 둔 것이다(토큰으로는 알아낼 수 없다).
 export interface ClaudeAccount {
   id: string;
   name: string;
+  email?: string | null;
   added_ms: number;
+}
+
+// 등록한 계정 목록과 지금 쓰는 계정. localEmail 은 이 컴퓨터 로그인의 메일(모르면 null).
+export interface ClaudeAccounts {
+  accounts: ClaudeAccount[];
+  active: string | null;
+  localEmail: string | null;
+}
+
+// 지금 쓰는 Claude 계정을 「이름 · 메일」 로 적는다. 계정 목록을 아직 못 받았으면 null.
+export function claudeAccountLabel(data: ClaudeAccounts | null): string | null {
+  if (!data) return null;
+  const active = data.accounts.find((a) => a.id === data.active);
+  const name = active ? active.name : '이 컴퓨터 로그인';
+  const email = active ? active.email : data.localEmail;
+  return email ? `${name} · ${email}` : name;
 }
 
 export interface EngineInfo {
@@ -485,7 +503,7 @@ export interface State {
   engines: EngineInfo[] | null;
   engineJobs: Record<string, EngineJob>;
   // 등록한 Claude 계정과 지금 쓰는 계정(active 가 null 이면 이 컴퓨터의 로그인). 아직 안 받았으면 null.
-  claudeAccounts: { accounts: ClaudeAccount[]; active: string | null } | null;
+  claudeAccounts: ClaudeAccounts | null;
   // 도구별 모델 목록(설정·구성원 고치기에서 그 도구를 고르면 받아 온다). 열쇠는 도구 id.
   engineModels: Record<string, EngineModels>;
   // 설정 창 작업 폴더 고르기: 마지막으로 받은 폴더 목록(nh-proto ServerMsg::Dirs). 아직 안 받았으면 null.
@@ -814,7 +832,11 @@ export function apply(raw: unknown): void {
     case 'claude_accounts':
       // 계정이 바뀌면 사용량 표시도 그 계정의 마지막 값으로 바뀐다(모르면 비운다).
       set({
-        claudeAccounts: { accounts: (msg.accounts as ClaudeAccount[]) ?? [], active: (msg.active as string | null) ?? null },
+        claudeAccounts: {
+          accounts: (msg.accounts as ClaudeAccount[]) ?? [],
+          active: (msg.active as string | null) ?? null,
+          localEmail: (msg.local_email as string | null) ?? null,
+        },
         rateLimit: (msg.rate_limit as RateLimit | null) ?? null,
       });
       return;

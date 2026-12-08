@@ -146,7 +146,11 @@ function ClaudeAccounts() {
   const job = useStore((s) => s.engineJobs['claude-account']);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [removing, setRemoving] = useState<string | null>(null);
+  // 메일을 고치는 중인 계정과 그 입력 값.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editEmail, setEditEmail] = useState('');
   useEffect(() => {
     if (connected) bridge.send({ type: 'list_claude_accounts' });
   }, [connected]);
@@ -156,11 +160,20 @@ function ClaudeAccounts() {
   const start = (): void => {
     const text = name.trim();
     if (!text) return;
-    bridge.send({ type: 'add_claude_account', name: text });
+    bridge.send({ type: 'add_claude_account', name: text, email: email.trim() || null });
     setAdding(false);
     setName('');
+    setEmail('');
   };
-  const rows: Array<{ id: string | null; name: string }> = [{ id: null, name: '이 컴퓨터 로그인' }, ...data.accounts];
+  const saveEmail = (id: string): void => {
+    bridge.send({ type: 'set_claude_account_email', id, email: editEmail.trim() || null });
+    setEditing(null);
+  };
+  // 이 컴퓨터 로그인의 메일은 Claude 가 알려 준다. 등록한 계정의 메일은 토큰으로 알 수 없어 적어 둔 것을 보인다.
+  const rows: Array<{ id: string | null; name: string; email: string | null }> = [
+    { id: null, name: '이 컴퓨터 로그인', email: data.localEmail },
+    ...data.accounts.map((a) => ({ id: a.id, name: a.name, email: a.email ?? null })),
+  ];
   return (
     <div className="acct">
       <div className="acct-head">
@@ -173,9 +186,31 @@ function ClaudeAccounts() {
             <li key={row.id ?? 'local'} className={on ? 'acct-row on' : 'acct-row'}>
               <i aria-hidden="true" />
               <span className="acct-name">{row.name}</span>
+              {editing === row.id && row.id ? (
+                <input
+                  className="engine-code acct-email-input"
+                  type="email"
+                  value={editEmail}
+                  placeholder="이 계정의 이메일"
+                  maxLength={100}
+                  autoFocus
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing && row.id) saveEmail(row.id);
+                    if (e.key === 'Escape') setEditing(null);
+                  }}
+                />
+              ) : (
+                row.email && <span className="acct-email dim">{row.email}</span>
+              )}
               <span className="grow" />
-              {on ? (
-                <span className="acct-now">사용 중</span>
+              {editing === row.id && row.id ? (
+                <>
+                  <Button label="저장" variant="ghost" size="sm" isDisabled={!connected} onClick={() => row.id && saveEmail(row.id)} />
+                  <Button label="취소" variant="ghost" size="sm" onClick={() => setEditing(null)} />
+                </>
               ) : removing === row.id && row.id ? (
                 <>
                   <span className="dim">삭제할까요?</span>
@@ -184,8 +219,18 @@ function ClaudeAccounts() {
                 </>
               ) : (
                 <>
-                  <Button label="이 계정 쓰기" variant="ghost" size="sm" isDisabled={!connected} onClick={() => use(row.id)} />
-                  {row.id && <IconButton label="삭제" tooltip="삭제" size="sm" variant="ghost" icon={<Icon name="trash" size={15} />} onClick={() => setRemoving(row.id)} />}
+                  {on ? <span className="acct-now">사용 중</span> : <Button label="이 계정 쓰기" variant="ghost" size="sm" isDisabled={!connected} onClick={() => use(row.id)} />}
+                  {row.id && (
+                    <IconButton
+                      label={row.email ? '이메일 고치기' : '이메일 적기'}
+                      tooltip={row.email ? '이메일 고치기' : '이메일 적기'}
+                      size="sm"
+                      variant="ghost"
+                      icon={<Icon name="edit" size={15} />}
+                      onClick={() => { setEditing(row.id); setEditEmail(row.email ?? ''); setRemoving(null); }}
+                    />
+                  )}
+                  {row.id && !on && <IconButton label="삭제" tooltip="삭제" size="sm" variant="ghost" icon={<Icon name="trash" size={15} />} onClick={() => { setRemoving(row.id); setEditing(null); }} />}
                 </>
               )}
             </li>
@@ -204,6 +249,19 @@ function ClaudeAccounts() {
               autoComplete="off"
               spellCheck={false}
               onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) start();
+              }}
+            />
+            <input
+              className="engine-code"
+              type="email"
+              value={email}
+              placeholder="이메일 (어느 계정인지 표시용, 안 적어도 돼요)"
+              maxLength={100}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setEmail(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) start();
               }}

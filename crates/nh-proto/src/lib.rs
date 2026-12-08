@@ -632,6 +632,9 @@ pub struct ClaudeAccount {
     pub id: String,
     /// 사용자가 붙인 이름.
     pub name: String,
+    /// 어느 계정인지 알아보려고 사용자가 적어 둔 메일. 토큰으로는 알아낼 수 없어 직접 적는다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
     pub added_ms: i64,
 }
 
@@ -1034,6 +1037,9 @@ pub enum ServerMsg {
         accounts: Vec<ClaudeAccount>,
         #[serde(default)]
         active: Option<String>,
+        /// 이 컴퓨터 로그인의 메일(`claude auth status` 가 알려 준 것). 로그인하지 않았거나 아직 모르면 없음.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        local_email: Option<String>,
         #[serde(default)]
         rate_limit: Option<RateLimitInfo>,
     },
@@ -1217,7 +1223,18 @@ pub enum ClientMsg {
     ListClaudeAccounts,
     /// Claude 계정을 하나 더 등록한다. 로그인 진행은 `engine: "claude-account"` 인 [`ServerMsg::EngineJob`] 으로 오고,
     /// 받은 코드는 [`ClientMsg::EngineLoginCode`] 로 넘긴다.
-    AddClaudeAccount { name: String },
+    /// `email` 은 어느 계정인지 알아보려고 적어 두는 것이다(없어도 된다).
+    AddClaudeAccount {
+        name: String,
+        #[serde(default)]
+        email: Option<String>,
+    },
+    /// 등록한 Claude 계정에 적어 둔 메일을 고친다. 비우면 지운다.
+    SetClaudeAccountEmail {
+        id: String,
+        #[serde(default)]
+        email: Option<String>,
+    },
     /// 세션이 쓸 Claude 계정을 바꾼다. `id` 가 없으면 이 컴퓨터의 로그인을 쓴다. 다음 응답부터 적용된다.
     UseClaudeAccount {
         #[serde(default)]
