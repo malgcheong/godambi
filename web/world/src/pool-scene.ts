@@ -96,7 +96,6 @@ export const POOL_SCENE: SceneDef = {
     { kind: 'sconce', wall: 'back', at: -4.05, y: 2.55 },
     { kind: 'sconce', wall: 'back', at: -1.35, y: 2.55 },
     { kind: 'sconce', wall: 'back', at: 1.35, y: 2.55 },
-    { kind: 'sconce', wall: 'left', at: -0.4, y: 2.55 },
     { kind: 'whiteboard', wall: 'left', at: 2.3, y: 1.5, width: 1.9, height: 1.0 },
     { kind: 'clock', wall: 'left', at: -0.15, y: 2.45 },
   ],

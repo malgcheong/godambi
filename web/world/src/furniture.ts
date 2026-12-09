@@ -780,6 +780,131 @@ function drawPicture(variant: number): THREE.CanvasTexture {
   });
 }
 
+// 디지털 벽시계의 숫자 판. 일곱 칸 숫자를 직접 그린다(글꼴에 기대지 않는다).
+const LED_ON = '#ff2d1f';
+const LED_OFF = '#2b0705';
+const LED_SEGMENTS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgecd', 'abc', 'abcdefg', 'abcdfg'];
+
+// 숫자 하나. (x, y) 는 왼쪽 위, w·h 는 크기. digit 이 null 이면 꺼진 칸만 그린다.
+function ledDigit(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, digit: number | null): void {
+  const t = Math.max(3, w * 0.2);
+  const half = h / 2;
+  const gap = t * 0.18;
+  // 가로 칸(가운데가 (cx, cy))과 세로 칸(가운데가 (cx, cy)).
+  const across = (cx: number, cy: number): void => {
+    const l = w - t - gap * 2;
+    c.beginPath();
+    c.moveTo(cx - l / 2, cy);
+    c.lineTo(cx - l / 2 + t / 2, cy - t / 2);
+    c.lineTo(cx + l / 2 - t / 2, cy - t / 2);
+    c.lineTo(cx + l / 2, cy);
+    c.lineTo(cx + l / 2 - t / 2, cy + t / 2);
+    c.lineTo(cx - l / 2 + t / 2, cy + t / 2);
+    c.closePath();
+    c.fill();
+  };
+  const down = (cx: number, cy: number): void => {
+    const l = half - t / 2 - gap * 2;
+    c.beginPath();
+    c.moveTo(cx, cy - l / 2);
+    c.lineTo(cx + t / 2, cy - l / 2 + t / 2);
+    c.lineTo(cx + t / 2, cy + l / 2 - t / 2);
+    c.lineTo(cx, cy + l / 2);
+    c.lineTo(cx - t / 2, cy + l / 2 - t / 2);
+    c.lineTo(cx - t / 2, cy - l / 2 + t / 2);
+    c.closePath();
+    c.fill();
+  };
+  const left = x + t / 2;
+  const right = x + w - t / 2;
+  const mid = x + w / 2;
+  const top = y + t / 2;
+  const bottom = y + h - t / 2;
+  const draw: Record<string, () => void> = {
+    a: () => across(mid, top),
+    g: () => across(mid, y + half),
+    d: () => across(mid, bottom),
+    f: () => down(left, y + half / 2 + t / 4),
+    b: () => down(right, y + half / 2 + t / 4),
+    e: () => down(left, y + half + half / 2 - t / 4),
+    c: () => down(right, y + half + half / 2 - t / 4),
+  };
+  const lit = digit === null ? '' : LED_SEGMENTS[digit];
+  for (const pass of [false, true]) {
+    c.fillStyle = pass ? LED_ON : LED_OFF;
+    c.shadowColor = pass ? 'rgba(255, 40, 20, 0.9)' : 'transparent';
+    c.shadowBlur = pass ? t * 1.1 : 0;
+    for (const name of 'abcdefg') {
+      if (lit.includes(name) === pass) draw[name]();
+    }
+  }
+  c.shadowBlur = 0;
+}
+
+function drawLedClock(c: CanvasRenderingContext2D, hour24: number, minute: number, today: Date): void {
+  const w = c.canvas.width;
+  const h = c.canvas.height;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, w, h);
+  const label = (text: string, x: number, y: number, size: number, color: string): void => {
+    c.font = `600 ${size}px sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    c.fillText(text, x, y);
+  };
+  const DIM = '#5d5d63';
+  const PALE = '#c9c9cf';
+
+  // 위: 날짜.
+  const month = today.getMonth() + 1;
+  const day = today.getDate();
+  const dw = 22;
+  const dh = 38;
+  const dy = 22;
+  let x = 250;
+  const pair = (n: number): void => {
+    ledDigit(c, x, dy, dw, dh, n >= 10 ? Math.floor(n / 10) : null);
+    ledDigit(c, x + dw + 7, dy, dw, dh, n % 10);
+    x += dw * 2 + 7;
+  };
+  pair(month);
+  label('월', x + 20, dy + dh / 2 + 4, 24, PALE);
+  x += 46;
+  pair(day);
+  label('일', x + 20, dy + dh / 2 + 4, 24, PALE);
+
+  // 가운데: 오전·오후와 시각. 숫자는 살짝 눕힌다.
+  const pm = hour24 >= 12;
+  const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  label('오전', 52, 118, 26, pm ? DIM : LED_ON);
+  label('오후', 52, 170, 26, pm ? LED_ON : DIM);
+  const bw = 78;
+  const bh = 132;
+  const by = 78;
+  c.save();
+  c.transform(1, 0, -0.07, 1, (by + bh / 2) * 0.07, 0);
+  ledDigit(c, 104, by, bw, bh, hour >= 10 ? 1 : null);
+  ledDigit(c, 104 + bw + 16, by, bw, bh, hour % 10);
+  c.fillStyle = LED_ON;
+  c.shadowColor = 'rgba(255, 40, 20, 0.9)';
+  c.shadowBlur = 14;
+  c.fillRect(293, by + bh * 0.3 - 8, 16, 16);
+  c.fillRect(293, by + bh * 0.7 - 8, 16, 16);
+  c.shadowBlur = 0;
+  ledDigit(c, 322, by, bw, bh, Math.floor(minute / 10));
+  ledDigit(c, 322 + bw + 16, by, bw, bh, minute % 10);
+  c.restore();
+
+  // 아래: 요일. 오늘만 켜진다.
+  const names = ['일', '월', '화', '수', '목', '금', '토'];
+  names.forEach((name, i) => {
+    const on = i === today.getDay();
+    label(name, 110 + i * 56, 250, 26, on ? '#49e06a' : DIM);
+  });
+}
+
 export function buildWallItem(def: WallItemDef, ctx: BuildCtx, g: THREE.Group, live: THREE.Group): void {
   if (def.kind === 'frame') {
     const w = def.width ?? 0.5;
@@ -788,29 +913,30 @@ export function buildWallItem(def: WallItemDef, ctx: BuildCtx, g: THREE.Group, l
     const picture = new THREE.MeshStandardMaterial({ map: drawPicture(def.variant ?? 0), roughness: 0.9 });
     put(g, new THREE.PlaneGeometry(w - 0.07, h - 0.07), picture, [0, 0, 0.0565], { cast: false });
   } else if (def.kind === 'clock') {
-    put(g, cyl(0.23, 0.23, 0.05, 32), WOOD_DARK, [0, 0, 0.03], { rot: [Math.PI / 2, 0, 0] });
-    put(g, cyl(0.195, 0.195, 0.012, 32), WHITE, [0, 0, 0.056], { rot: [Math.PI / 2, 0, 0], cast: false });
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const big = i % 3 === 0;
-      put(g, ball(big ? 0.014 : 0.008, 8, 6), CHARCOAL, [Math.sin(a) * 0.16, Math.cos(a) * 0.16, 0.063], { cast: false });
-    }
-    const hand = (len: number, wid: number, color: number): THREE.Group => {
-      const pivot = new THREE.Group();
-      pivot.position.set(0, 0, 0.068);
-      put(pivot, rbox(wid, len, 0.008, 0.003), mat(color, { rough: 0.5 }), [0, len / 2 - 0.015, 0], { cast: false });
-      live.add(pivot);
-      return pivot;
-    };
-    const hour = hand(0.1, 0.022, PAL.charcoal);
-    const minute = hand(0.15, 0.016, PAL.charcoal);
-    put(live, ball(0.016, 8, 6), mat(PAL.coral), [0, 0, 0.072], { cast: false });
-    ctx.fixtures.tickers.push(() => {
+    // 디지털 벽시계: 은색 테 안의 검은 판에 빨간 숫자가 뜬다. 숫자는 분이 바뀔 때만 다시 그린다.
+    const w = 0.84;
+    const h = 0.48;
+    put(g, rbox(w, h, 0.045, 0.02), STEEL, [0, 0, 0.0225]);
+    put(g, rbox(w - 0.03, h - 0.03, 0.01, 0.004), mat(0x0c0c0f, { rough: 0.3 }), [0, 0, 0.046], { cast: false });
+    const face = canvasTexture(512, 288, () => undefined);
+    const faceMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: face, roughness: 0.35 });
+    const plane = put(live, new THREE.PlaneGeometry(w - 0.05, h - 0.05), faceMat, [0, 0, 0.0515], { cast: false, receive: false });
+    plane.userData.noAO = true;
+    let shown = '';
+    const redraw = (): void => {
       const hours = worldHours();
-      // 벽면을 방 안에서 보면 시계 방향이 -z 회전이다.
-      hour.rotation.z = -((hours % 12) / 12) * Math.PI * 2;
-      minute.rotation.z = -(hours % 1) * Math.PI * 2;
-    });
+      const today = new Date();
+      const total = Math.floor(hours * 60 + 1e-6);
+      const key = `${total}|${today.getDate()}`;
+      if (key === shown) return;
+      shown = key;
+      const c = (face.image as HTMLCanvasElement).getContext('2d');
+      if (!c) return;
+      drawLedClock(c, Math.floor(total / 60) % 24, total % 60, today);
+      face.needsUpdate = true;
+    };
+    redraw();
+    ctx.fixtures.tickers.push(redraw);
   } else if (def.kind === 'fairyLights') {
     const span = def.width ?? 3;
     const sag = 0.2;
