@@ -914,8 +914,8 @@ export function buildWallItem(def: WallItemDef, ctx: BuildCtx, g: THREE.Group, l
     put(g, new THREE.PlaneGeometry(w - 0.07, h - 0.07), picture, [0, 0, 0.0565], { cast: false });
   } else if (def.kind === 'clock') {
     // 디지털 벽시계: 은색 테 안의 검은 판에 빨간 숫자가 뜬다. 숫자는 분이 바뀔 때만 다시 그린다.
-    const w = 0.84;
-    const h = 0.48;
+    const w = 1.08;
+    const h = 0.62;
     put(g, rbox(w, h, 0.045, 0.02), STEEL, [0, 0, 0.0225]);
     put(g, rbox(w - 0.03, h - 0.03, 0.01, 0.004), mat(0x0c0c0f, { rough: 0.3 }), [0, 0, 0.046], { cast: false });
     const face = canvasTexture(512, 288, () => undefined);
