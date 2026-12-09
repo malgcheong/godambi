@@ -619,7 +619,7 @@ impl Actor {
                 }
                 // 인계서를 쓰는 중에 기다리던 말이 다 없어졌으면 다시 한가해 보이게 한다.
                 if self.in_internal_turn() && self.queue.is_empty() && self.member.status == MemberStatus::Thinking {
-                    self.set_status(MemberStatus::Idle);
+                    self.set_status(resting_status(self.translator.background_tasks()));
                 }
                 self.sync_member();
             }
@@ -790,7 +790,9 @@ impl Actor {
     /// 일을 보내 턴을 시작한다. 프로세스가 없으면 띄운다.
     async fn start_turn(&mut self, mut job: Job) {
         self.show_queued(&mut job);
-        if std::mem::take(&mut self.respawn_needed) {
+        // 백그라운드 작업이 돌면 다시 띄우기를 미룬다(바뀐 설정은 작업이 끝난 뒤의 턴부터 든다).
+        if respawn_now(self.respawn_needed, self.translator.background_tasks()) {
+            self.respawn_needed = false;
             // 떨어뜨리면 읽기 작업이 프로세스를 죽인다. 종료 사건은 받는 쪽이 없어 버려진다.
             self.proc = None;
             self.events = None;
@@ -1013,7 +1015,9 @@ impl Actor {
             return self.on_internal_message(raw).await;
         }
         let mut member_changed = false;
-        let mut finished: Option<Job> = None;
+        // 턴이 끝났는지. 백그라운드 작업이 끝나 세션이 스스로 이어 간 턴(맡긴 일 없이 끝난다)도 센다:
+        // 작업이 도는 동안 미뤄 둔 세션 교체를 그 턴이 끝날 때 다시 본다.
+        let mut turn_ended = false;
         // 자동 승인한 툴. 뒤따라오는 "승인 대기" 상태를 "툴 실행 중" 으로 바꿔 읽는다.
         let mut auto_allowed: Option<String> = None;
         for effect in self.translator.handle(&raw) {
@@ -1126,14 +1130,14 @@ impl Actor {
                         cost_usd,
                         duration_ms,
                     });
-                    finished = job;
+                    turn_ended = true;
                 }
             }
         }
         if member_changed {
             self.sync_member();
         }
-        if finished.is_some() {
+        if turn_ended {
             self.rotate_skip = self.rotate_skip.saturating_sub(1);
             self.sweep_memory_trash();
             self.after_turn().await;
@@ -1158,8 +1162,8 @@ impl Actor {
         if let Some(next) = self.queue.pop_front() {
             return self.start_turn(next).await;
         }
-        let over = self.member.context.is_some_and(|c| c.used_tokens >= self.shared.rotate_tokens);
-        if self.shared.rotate_tokens > 0 && over && self.rotate_skip == 0 && self.session_id.is_some() && self.proc.is_some() {
+        let live = self.session_id.is_some() && self.proc.is_some();
+        if should_rotate(self.shared.rotate_tokens, self.member.context, self.rotate_skip, live, self.translator.background_tasks()) {
             tracing::info!(member = %self.member.id, context = ?self.member.context, "세션을 갈아 끼우려고 인계서를 받아요");
             self.internal_text.clear();
             self.start_turn(Job { prompt: HANDOFF_REQUEST.into(), task: None, internal: true, follow: None, shown: Vec::new() }).await;
@@ -1242,7 +1246,7 @@ impl Actor {
         }
         // 인계서를 쓰는 동안 기다리게 된 일이 없으면 다시 한가한 모습으로.
         if self.queue.is_empty() {
-            self.set_status(MemberStatus::Idle);
+            self.set_status(resting_status(self.translator.background_tasks()));
             self.sync_member();
         }
         if let Some(next) = self.queue.pop_front() {
@@ -1394,6 +1398,25 @@ fn status_after_turn(outcome: &TurnOutcome, current: &MemberStatus) -> Option<Me
     }
 }
 
+/// 턴이 끝났을 때 세션을 갈아 끼울지(인계서를 받고 프로세스를 내린다).
+/// `live` 는 이어 갈 세션과 떠 있는 프로세스가 있는지, `background` 는 돌고 있는 백그라운드 작업 수다.
+/// 작업이 돌면 미룬다: 프로세스를 내리면 그 작업과 끝났다는 알림이 같이 사라져, 세션이 「끝나면 알려 주겠다」 던 일이 돌아오지 않는다.
+/// 작업이 끝나 세션이 스스로 이어 간 턴이 끝날 때(또는 그다음 턴이 끝날 때) 다시 본다.
+fn should_rotate(rotate_tokens: u64, context: Option<ContextUsage>, rotate_skip: u32, live: bool, background: u32) -> bool {
+    let over = context.is_some_and(|c| c.used_tokens >= rotate_tokens);
+    rotate_tokens > 0 && over && rotate_skip == 0 && live && background == 0
+}
+
+/// 턴이 없을 때의 겉모습. 백그라운드 작업이 돌면 한가함이 아니다.
+fn resting_status(background: u32) -> MemberStatus {
+    if background > 0 { MemberStatus::Background { count: background } } else { MemberStatus::Idle }
+}
+
+/// 설정이 바뀌어 프로세스를 다시 띄워야 할 때, 지금 내려도 되는지. 백그라운드 작업이 돌면 끝날 때까지 미룬다.
+fn respawn_now(needed: bool, background: u32) -> bool {
+    needed && background == 0
+}
+
 /// CLI 가 낸 실패한 `result` 메시지인지. 세션 시작 신호 없이 이것부터 오면 이어받기가 실패한 것이다.
 fn is_failed_result(raw: &serde_json::Value) -> bool {
     raw["type"].as_str() == Some("result")
@@ -1479,6 +1502,26 @@ mod tests {
         assert_eq!(status_after_turn(&TurnOutcome::Interrupted, &MemberStatus::Idle), None);
         // 백그라운드 작업이 남았으면 건드리지 않는다.
         assert_eq!(status_after_turn(&error, &MemberStatus::Background { count: 1 }), None);
+    }
+
+    #[test]
+    fn 백그라운드_작업이_도는_동안에는_프로세스를_내리지_않는다() {
+        let full = Some(ContextUsage { used_tokens: 160_000, window_tokens: 200_000 });
+        let light = Some(ContextUsage { used_tokens: 10_000, window_tokens: 200_000 });
+        // 작업이 없으면 예전처럼 갈아 끼운다.
+        assert!(should_rotate(150_000, full, 0, true, 0));
+        assert!(!should_rotate(150_000, light, 0, true, 0));
+        assert!(!should_rotate(0, full, 0, true, 0), "0 이면 끔");
+        assert!(!should_rotate(150_000, full, 2, true, 0), "방금 실패했으면 몇 턴 쉰다");
+        assert!(!should_rotate(150_000, full, 0, false, 0), "세션이나 프로세스가 없으면 안 한다");
+        // 실측(12-08 14:14): 「배포가 끝나기를 기다리고 있습니다」 직후 갈아 끼워 작업과 알림이 사라졌다.
+        assert!(!should_rotate(150_000, full, 0, true, 1), "작업이 돌면 미룬다");
+        // 설정이 바뀌어 다시 띄우는 것도 작업이 끝날 때까지 미룬다.
+        assert!(respawn_now(true, 0) && !respawn_now(false, 0));
+        assert!(!respawn_now(true, 2), "작업이 돌면 미룬다");
+        // 인계서 턴 뒤의 겉모습도 작업이 돌면 한가함이 아니다.
+        assert_eq!(resting_status(0), MemberStatus::Idle);
+        assert_eq!(resting_status(2), MemberStatus::Background { count: 2 });
     }
 
     #[test]

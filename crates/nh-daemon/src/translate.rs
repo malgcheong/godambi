@@ -116,6 +116,11 @@ impl Translator {
         true
     }
 
+    /// 지금 돌고 있는 백그라운드 작업 수. 프로세스를 내리면 이 작업들과 끝났다는 알림이 같이 사라진다.
+    pub fn background_tasks(&self) -> u32 {
+        self.background
+    }
+
     fn set_status(&mut self, status: MemberStatus, out: &mut Vec<Effect>) {
         // 턴이 끝났어도 백그라운드 작업이 돌면 「한가함」 이 아니다.
         let status = match status {
@@ -512,6 +517,20 @@ mod tests {
         let first_end = statuses.iter().position(|s| matches!(s, MemberStatus::Background { count: 1 })).expect("첫 턴 뒤 백그라운드");
         assert!(!statuses[..first_end].contains(&MemberStatus::Idle), "첫 턴이 끝날 때 한가함으로 보이면 안 된다");
         assert_eq!(statuses.last(), Some(&MemberStatus::Idle), "작업이 끝나고 마지막 턴 뒤에는 한가함");
+        assert_eq!(t.background_tasks(), 0);
+    }
+
+    #[test]
+    fn 도는_백그라운드_작업_수를_알려_준다() {
+        let mut t = Translator::new(None);
+        assert_eq!(t.background_tasks(), 0);
+        t.handle(&serde_json::json!({"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"a"},{"task_id":"b"}]}));
+        assert_eq!(t.background_tasks(), 2);
+        t.handle(&serde_json::json!({"type":"system","subtype":"background_tasks_changed","tasks":[]}));
+        assert_eq!(t.background_tasks(), 0);
+        t.handle(&serde_json::json!({"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"a"}]}));
+        t.process_started();
+        assert_eq!(t.background_tasks(), 0, "새 프로세스에는 옛 작업이 없다");
     }
 
     /// 실측 로그(stdout 줄만 추린 것)를 흘려 넣는다.

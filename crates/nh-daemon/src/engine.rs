@@ -81,6 +81,13 @@ impl AgentTranslator {
         }
     }
 
+    pub fn background_tasks(&self) -> u32 {
+        match self {
+            Self::Claude(t) => t.background_tasks(),
+            Self::Codex(t) => t.background_tasks(),
+        }
+    }
+
     pub fn force_status(&mut self, status: MemberStatus) -> bool {
         match self {
             Self::Claude(t) => t.force_status(status),
