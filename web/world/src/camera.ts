@@ -2,8 +2,14 @@
 
 import * as THREE from 'three';
 
-const YAW = 45 * (Math.PI / 180);
-const PITCH = 33 * (Math.PI / 180);
+// 시안: 주소의 ?yaw=·?pitch= 로 보는 각도를 바꿔 본다(도 단위).
+const QUERY = new URLSearchParams(location.search);
+const angle = (key: string, base: number): number => {
+  const v = Number(QUERY.get(key));
+  return (QUERY.has(key) && Number.isFinite(v) ? v : base) * (Math.PI / 180);
+};
+const YAW = angle('yaw', 45);
+const PITCH = angle('pitch', 33);
 const DISTANCE = 30;
 const MAX_ZOOM = 4.2;
 const MIN_ZOOM = 0.82;
