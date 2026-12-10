@@ -138,6 +138,52 @@ function ropeGeometry(length: number): THREE.BufferGeometry {
   return geo;
 }
 
+// 배영 깃발: 줄에 매달린 세모 깃발들. 줄은 z 방향이고 깃발은 아래로 늘어진다(원점은 줄 한가운데).
+function flagGeometry(length: number): THREE.BufferGeometry {
+  const pitch = 0.3;
+  const count = Math.max(4, Math.floor(length / pitch));
+  const w = 0.2;
+  const h = 0.2;
+  const palette = [new THREE.Color(0x2f5fb8), new THREE.Color(0xffffff), new THREE.Color(0x8cc8f0)];
+  const pos: number[] = [];
+  const col: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const z = -((count - 1) * pitch) / 2 + i * pitch;
+    pos.push(0, 0, z - w / 2, 0, 0, z + w / 2, 0, -h, z);
+    const color = palette[i % palette.length];
+    for (let k = 0; k < 3; k++) col.push(color.r, color.g, color.b);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  // 얇은 천이라 어느 쪽에서 봐도 바닥처럼 고르게 밝도록 법선을 위로 둔다.
+  const up = new Float32Array(pos.length);
+  for (let i = 1; i < up.length; i += 3) up[i] = 1;
+  geo.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+  return geo;
+}
+
+// 수준 표지판(카메라에 가까운 레인부터).
+const LEVELS = [
+  { name: '초급', color: '#2f8a52' },
+  { name: '중급', color: '#2a66b8' },
+  { name: '상급', color: '#c96f14' },
+  { name: '마스터', color: '#b9382f' },
+];
+
+function levelTexture(name: string, color: string): THREE.CanvasTexture {
+  return canvasTexture(256, 112, // 판 비율(0.78:0.34)과 같다
+    (c, w, h) => {
+    c.fillStyle = color;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ffffff';
+    c.font = `900 ${name.length > 2 ? 72 : 84}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(name, w / 2, h / 2 + 4);
+  });
+}
+
 // 물높이 띠: 안벽 맨 위를 두르는 짙은 파랑 잔타일.
 function bandTexture(): THREE.CanvasTexture {
   const texture = canvasTexture(64, 32, (c, w, h) => {
@@ -204,16 +250,25 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   const laneW = pool.laneWidth ?? Wd / pool.lanes;
   // 레인 뒤에 노는 물이 남으면 그 경계에도 줄을 친다.
   const lastRope = laneW * pool.lanes < Wd - 0.05 ? pool.lanes : pool.lanes - 1;
-  const lineMat = mat(0x12409a, { rough: 0.45 });
+  const lineMat = mat(0x14171c, { rough: 0.45 });
+  // 레인 뒤에 남는 물(자유 수영 칸)에도 바닥 선을 긋는다.
+  const strips = Math.max(pool.lanes, Math.floor((Wd + 0.05) / laneW));
   const lineW = 0.26;
-  // 카메라가 비스듬히 내려다봐서 바닥은 화면에서 깊이만큼 앞쪽(+z)으로 밀려 보인다(33도·45도에서 깊이의 1.09배).
-  // 레인 한가운데에 그으면 딱 레인 줄 밑에 깔려 안 보이므로, 밀리는 만큼 뒤로 당겨 레인 가운데쯤에 보이게 한다.
-  const lineShift = Math.min(depth * 1.09, laneW / 2 - lineW / 2);
-  for (let i = 0; i < pool.lanes; i++) {
-    const z = z0 + laneW * (i + 0.5) - lineShift;
-    // 바닥 선은 벽에서 조금 못 미쳐 T 자로 끝난다.
-    put(g, box(L - 1.6, 0.006, lineW), lineMat, [cx, -depth + 0.006, z], { cast: false });
-    for (const end of [x0 + 0.8, x1 - 0.8]) put(g, box(lineW, 0.006, 0.62), lineMat, [end, -depth + 0.006, z], { cast: false });
+  // 바닥 레인 선은 물 바로 위에 검은 막으로 그린다. 바닥에 그으면 물빛에 물들어 청록이 되고,
+  // 비스듬히 내려다보는 카메라 탓에 화면에서는 레인 줄 밑으로 밀려 가려진다(카메라가 고정이라 물 위에 그려도 바닥 선으로 보인다).
+  const inkMat = new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.93, depthWrite: false, toneMapped: false });
+  const ink = (w: number, d: number, x: number, z: number): void => {
+    const mesh = put(g, new THREE.PlaneGeometry(w, d), inkMat, [x, WATER_Y + 0.002, z], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+    mesh.renderOrder = 3;
+    mesh.userData.noAO = true;
+  };
+  for (let i = 0; i < strips; i++) {
+    const z = z0 + laneW * (i + 0.5);
+    // 선은 벽에서 조금 못 미쳐 T 자로 끝난다. 가로 막대는 긴 선과 겹치지 않게 양쪽 날개만 그린다(겹치면 더 짙어진다).
+    ink(L - 1.6, lineW, cx, z);
+    for (const end of [x0 + 0.8, x1 - 0.8]) {
+      for (const side of [-1, 1]) ink(lineW, (0.62 - lineW) / 2, end, z + (side * (0.62 + lineW)) / 4);
+    }
     // 양 끝 벽의 십자(턴 표시).
     for (const [wx, dir] of [[x0 + 0.008, 1], [x1 - 0.008, -1]] as const) {
       put(g, box(0.006, depth - bandH - 0.1, lineW), lineMat, [wx, -(depth + bandH) / 2 + 0.02, z], { cast: false });
@@ -262,6 +317,39 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
       rope.position.y = WATER_Y + 0.012 + 0.006 * Math.sin(time * 1.7 + i * 1.3);
     });
   });
+
+  // ---------- 배영 깃발 줄 ----------
+  // 양 끝 벽에서 조금 들어온 자리에 물을 가로질러 건다(배영할 때 벽이 가까웠음을 안다).
+  const flagY = 1.15;
+  const poleZ = [z0 - 0.3, z1 + 0.3];
+  const flagMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+  const flagGeo = flagGeometry(poleZ[1] - poleZ[0] - 0.2);
+  for (const fx of [x0 + 1.5, x1 - 1.5]) {
+    for (const pz of poleZ) {
+      put(g, cyl(0.016, 0.02, flagY + 0.06, 10), steel, [fx, (flagY + 0.06) / 2, pz]);
+      put(g, cyl(0.07, 0.08, 0.025, 12), steel, [fx, 0.0125, pz], { cast: false });
+    }
+    put(g, cyl(0.007, 0.007, poleZ[1] - poleZ[0], 6), steel, [fx, flagY, (poleZ[0] + poleZ[1]) / 2], { rot: [Math.PI / 2, 0, 0], cast: false });
+    put(g, flagGeo, flagMat, [fx, flagY, (poleZ[0] + poleZ[1]) / 2], { cast: false });
+  }
+
+  // ---------- 수준 표지판 ----------
+  // 레인 끝 물가에 세운다. 카메라에 가까운 레인부터 초급이다. 들어가는 자리(레인 한가운데)를 피해 레인 뒤쪽 가장자리에 둔다.
+  if (pool.lanes === LEVELS.length) {
+    const white = mat(0xfaf8f2, { rough: 0.6 });
+    LEVELS.forEach((level, n) => {
+      const z = z0 + laneW * (pool.lanes - n - 0.5) - 0.47;
+      const sign = new THREE.Group();
+      sign.position.set(x1 + 0.36, 0, z);
+      sign.rotation.y = Math.PI / 4;
+      g.add(sign);
+      put(sign, cyl(0.11, 0.13, 0.03, 14), steel, [0, 0.015, 0]);
+      put(sign, cyl(0.018, 0.018, 0.6, 8), steel, [0, 0.3, 0]);
+      put(sign, rbox(0.84, 0.4, 0.03, 0.012), white, [0, 0.78, 0]);
+      const plate = new THREE.MeshStandardMaterial({ map: levelTexture(level.name, level.color), roughness: 0.6 });
+      put(sign, new THREE.PlaneGeometry(0.78, 0.34), plate, [0, 0.78, 0.0165], { cast: false });
+    });
+  }
 
   // ---------- 가장자리 돌 ----------
   const stone = mat(0xfaf8f2, { rough: 0.7 });

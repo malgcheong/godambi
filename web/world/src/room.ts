@@ -344,6 +344,20 @@ function tileTexture(base: string, line: string): THREE.CanvasTexture {
   return texture;
 }
 
+// 물가 바닥(수영장): 무늬 없는 밝은 타일. 줄눈만 옅게 보인다.
+function deckTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(128, 128, (c, w, h) => {
+    c.fillStyle = '#eef0ec';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#dde2df';
+    c.fillRect(0, 0, w, 3);
+    c.fillRect(0, 0, 3, h);
+  });
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
 // 고무 바닥(헬스장): 맞물려 깐 네모 매트. 이음매가 옅게 보이고 색 알갱이가 점점이 박혀 있다.
 function rubberTexture(): THREE.CanvasTexture {
   const texture = canvasTexture(256, 256, (c, w, h) => {
@@ -470,8 +484,8 @@ export function buildRoom(scene: SceneDef): Room {
     ring.rotateX(-Math.PI / 2);
     put(live, ring, mat(PAL.base, { rough: 0.9 }), [0, -pool.depth - 0.02, 0]);
     put(live, box(W + T + 0.3, 0.3, D + T + 0.3), mat(PAL.base, { rough: 0.9 }), [-T / 2, -pool.depth - 0.17, -T / 2]);
-    const tiles = tileTexture('#f1f3ee', '#e2e9e6');
-    tiles.repeat.set(1 / 1.2, 1 / 1.2);
+    const tiles = deckTexture();
+    tiles.repeat.set(1 / 0.6, 1 / 0.6);
     floorMat = new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.5 });
     const deck = new THREE.ShapeGeometry(holedShape([-W / 2, -D / 2, W / 2, D / 2], pool.rect, 0, tubs));
     deck.rotateX(-Math.PI / 2);
