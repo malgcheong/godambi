@@ -124,10 +124,8 @@ function plankTexture(): THREE.CanvasTexture {
 }
 
 // 창밖 풍경: 하늘색 하늘과 구름, 세 겹으로 선 빌딩 숲. 옆으로 이어 붙는 긴 그림이라 창마다 다른 자리가 보인다.
-// 낮 그림(sky)은 시각에 따라 바깥에서 색을 곱하고, 밤 그림(lights)은 불 켜진 창만 그려 두었다가 밤에 겹친다.
-// 시안(주소의 ?sky=): live 는 구름이 흐르고 밤 불빛이 깜박인다. 3d 는 그림 대신 방 밖에 건물을 세운다.
-const SKY_MODE = new URLSearchParams(location.search).get('sky');
-const SKY_LAYERED = SKY_MODE === 'live' || SKY_MODE === '3d';
+// 하늘(sky)·빌딩(city)·밤 불빛(lights) 세 겹이다. 하늘과 빌딩은 시각에 따라 바깥에서 색을 곱하고, 불빛은 밤에만 겹친다.
+// 하늘 겹만 옆으로 밀어 구름이 흐르고, 밤에는 불빛 겹의 창이 가끔 켜지고 꺼진다.
 // 구름이 흐르는 빠르기(그림 폭을 1 로 본 초당 거리)와 불빛이 바뀌는 간격(초).
 const CLOUD_DRIFT = 0.006;
 const FLICKER_EVERY = 0.8;
@@ -143,56 +141,22 @@ interface LitCell {
 
 interface SkySet {
   sky: THREE.CanvasTexture;
+  // 바탕이 비치는 빌딩 그림.
+  city: THREE.CanvasTexture;
   lights: THREE.CanvasTexture;
-  // 겹을 나눴을 때만: 바탕이 비치는 빌딩 그림과 불 켜질 수 있는 창 칸들.
-  city: THREE.CanvasTexture | null;
+  // 불 켜질 수 있는 창 칸들.
   cells: LitCell[];
 }
 
 let sharedSky: SkySet | null = null;
 
-// 카메라가 보는 방향(카메라에서 멀어지는 쪽)과 내려다보는 각도. camera.ts 의 YAW 45도, PITCH 33도와 같아야 한다.
-const VIEW_PITCH = 33 * DEG;
-const VIEW_AWAY = new THREE.Vector3(-Math.SQRT1_2 * Math.cos(VIEW_PITCH), -Math.sin(VIEW_PITCH), -Math.SQRT1_2 * Math.cos(VIEW_PITCH));
-// 3d 시안에서 창의 하늘을 뒤로 미는 거리. 방 밖 건물이 모두 이 안에 선다.
-const SKY_PUSH = 34;
-
-// 방 밖 건물의 옆면: 창 8 x 8 칸이 되풀이되는 그림과, 밤에 불 켜진 창만 있는 그림.
-function facadeTextures(color: string, faint: boolean, seed: number): { map: THREE.CanvasTexture; lit: THREE.CanvasTexture } {
-  const random = seeded(seed);
-  const on = Array.from({ length: 64 }, () => random() < 0.36);
-  const cell = 32;
-  const each = (draw: (x: number, y: number, i: number) => void): void => {
-    for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) draw(k * cell + 7, r * cell + 8, r * 8 + k);
-  };
-  const map = canvasTexture(256, 256, (c, w, h) => {
-    c.fillStyle = color;
-    c.fillRect(0, 0, w, h);
-    each((x, y, i) => {
-      c.fillStyle = on[i] ? `rgba(206, 232, 252, ${faint ? 0.14 : 0.24})` : `rgba(12, 34, 78, ${faint ? 0.16 : 0.42})`;
-      c.fillRect(x, y, 18, 15);
-    });
-  });
-  const lit = canvasTexture(256, 256, (c, w, h) => {
-    c.fillStyle = '#000000';
-    c.fillRect(0, 0, w, h);
-    each((x, y, i) => {
-      if (!on[i]) return;
-      c.fillStyle = i % 5 === 0 ? '#bfe3ff' : faint ? '#b89250' : '#ffd27a';
-      c.fillRect(x, y, 18, 15);
-    });
-  });
-  for (const texture of [map, lit]) {
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-  }
-  return { map, lit };
-}
 // 그림 한 장이 덮는 벽 길이(창 높이가 SKY_SPAN_H 일 때)와 그때의 창 높이.
 const SKY_SPAN_W = 6.4;
 const SKY_SPAN_H = 3;
-// 그림에서 가장 높은 빌딩(높이의 0.68)보다 위, 하늘만 있는 부분의 시작.
+// 그림에서 가장 높은 빌딩 머리(높이의 0.7)보다 위, 하늘만 있는 부분의 시작.
 const SKY_ONLY_V = 0.72;
+// 불 켜진 창 둘레의 번짐(그림 픽셀).
+const LIGHT_HALO = 2;
 
 interface Tower {
   x: number;
@@ -207,14 +171,13 @@ interface Tower {
   lit: boolean[];
 }
 
+// 지붕 위로 솟은 것(안테나, 단 쌓은 머리)의 높이.
+function crown(t: Tower): number {
+  return t.roof === 1 ? 34 : t.roof === 5 ? 62 : 4;
+}
+
 function skyline(w: number, h: number): Tower[] {
-  let seed = 20261210;
-  const random = (): number => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  const random = seeded(20261210);
   const palettes = [
     ['#a6cbea', '#9cc3e6', '#aed0ec'],
     ['#6a96c8', '#779fcb', '#7f98b8', '#c4a79a', '#5f8dc2'],
@@ -224,14 +187,15 @@ function skyline(w: number, h: number): Tower[] {
   for (const layer of [0, 1, 2] as const) {
     let x = -random() * 40;
     while (x < w) {
-      const tall = random() < (layer === 2 ? 0.3 : 0.22);
+      const tall = random() < (layer === 2 ? 0.28 : 0.22);
       const bw = (layer === 0 ? 60 : layer === 1 ? 84 : 110) * (0.75 + random() * 0.6) * (tall ? 0.8 : 1);
-      const base = layer === 0 ? 0.36 : layer === 1 ? 0.28 : 0.2;
-      const bh = h * (base + random() * 0.1 + (tall ? 0.1 + random() * 0.12 : 0));
+      // 하늘이 넉넉히 보이게 낮게 깔고, 몇 채만 높이 솟는다.
+      const base = layer === 0 ? 0.3 : layer === 1 ? 0.22 : 0.15;
+      const bh = h * (base + random() * 0.1 + (tall ? (layer === 0 ? 0.08 + random() * 0.14 : 0.1 + random() * 0.18) : 0));
       const glass = layer > 0 && random() < 0.35;
       const colors = palettes[layer];
-      const cols = Math.max(2, Math.round(bw / (layer === 2 ? 24 : 20)));
-      const rows = Math.max(2, Math.round(bh / (layer === 2 ? 26 : 22)));
+      const cols = Math.max(3, Math.round(bw / (layer === 2 ? 19 : 17)));
+      const rows = Math.max(3, Math.round(bh / (layer === 2 ? 19 : 17)));
       towers.push({
         x,
         w: bw,
@@ -239,10 +203,10 @@ function skyline(w: number, h: number): Tower[] {
         layer,
         color: glass ? (layer === 2 ? '#3f8fc8' : '#7db6de') : colors[Math.floor(random() * colors.length)],
         glass,
-        roof: Math.floor(random() * 5),
+        roof: tall && layer > 0 && random() < 0.5 ? 5 : Math.floor(random() * 5),
         cols,
         rows,
-        lit: Array.from({ length: cols * rows }, () => random() < (layer === 2 ? 0.42 : 0.3)),
+        lit: Array.from({ length: cols * rows }, () => random() < (layer === 2 ? 0.4 : 0.28)),
       });
       x += bw * (layer === 2 ? 1.0 + random() * 0.7 : 0.8 + random() * 0.4);
     }
@@ -263,54 +227,76 @@ function skyTexture(): SkySet {
   };
   const sky = canvasTexture(W, Hh, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#4c9fe6');
-    g.addColorStop(0.45, '#86c4f2');
-    g.addColorStop(0.8, '#cbe8fa');
-    g.addColorStop(1, '#e4f3fb');
+    g.addColorStop(0, '#3f93e2');
+    g.addColorStop(0.4, '#79bdf0');
+    g.addColorStop(0.72, '#c2e3f8');
+    g.addColorStop(1, '#e9f5fb');
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
-    // 구름: 바닥이 평평한 뭉게구름. 아래쪽에 옅은 그늘.
-    const cloud = (x: number, y: number, s: number): void => {
+    const random = seeded(771);
+    // 높은 하늘의 엷은 새털구름.
+    for (let i = 0; i < 11; i++) {
+      const x = random() * w;
+      const y = 30 + random() * 250;
+      const len = 110 + random() * 190;
+      c.fillStyle = `rgba(255, 255, 255, ${0.16 + random() * 0.2})`;
       for (const ox of [-w, 0, w]) {
-        for (const [shade, dy] of [['rgba(176, 208, 236, 0.9)', 5 * s], ['#ffffff', 0]] as const) {
+        c.beginPath();
+        c.ellipse(x + ox, y, len, 3 + random() * 5, -0.04, 0, Math.PI * 2);
+        c.ellipse(x + ox + len * 0.5, y + 9, len * 0.6, 3, -0.04, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    // 뭉게구름: 여러 덩이가 봉긋하게 모이고 바닥은 평평하다. 아래쪽에 옅은 그늘, 위쪽에 밝은 머리.
+    const cloud = (x: number, y: number, s: number, alpha = 1): void => {
+      const n = 5 + Math.floor(random() * 3);
+      const parts: Array<[number, number, number]> = [];
+      for (let i = 0; i < n; i++) {
+        const k = i / (n - 1);
+        const arch = Math.sin(k * Math.PI);
+        parts.push([k * 150, -arch * (12 + random() * 18), 15 + arch * (12 + random() * 11)]);
+      }
+      for (const ox of [-w, 0, w]) {
+        for (const [shade, dy, grow] of [
+          [`rgba(160, 198, 232, ${0.9 * alpha})`, 7 * s, 0],
+          [`rgba(236, 246, 253, ${alpha})`, 0, 0],
+          [`rgba(255, 255, 255, ${alpha})`, -5 * s, -4],
+        ] as const) {
+          c.save();
+          c.beginPath();
+          c.rect(0, 0, w, y + dy + 15 * s);
+          c.clip();
           c.fillStyle = shade;
           c.beginPath();
-          for (const [dx, up, r] of [[0, 0, 22], [26, -14, 26], [58, -20, 30], [92, -10, 25], [118, 0, 20]]) {
-            c.moveTo(x + ox + dx * s + r * s, y + up * s + dy);
-            c.arc(x + ox + dx * s, y + up * s + dy, r * s, 0, Math.PI * 2);
+          for (const [dx, up, r] of parts) {
+            c.moveTo(x + ox + dx * s + (r + grow) * s, y + up * s + dy);
+            c.arc(x + ox + dx * s, y + up * s + dy, (r + grow) * s, 0, Math.PI * 2);
           }
-          c.rect(x + ox - 6 * s, y + dy - 4 * s, 130 * s, 22 * s);
           c.fill();
+          c.restore();
         }
       }
     };
-    cloud(120, 150, 1.25);
-    cloud(520, 90, 0.9);
-    cloud(860, 210, 1.1);
-    cloud(1290, 120, 1.4);
-    cloud(1700, 190, 0.85);
-    cloud(1930, 70, 0.7);
-    if (!SKY_LAYERED) drawTowers(c, w, h);
+    // 멀리 낮게 깔린 작은 구름(빌딩 뒤로 반쯤 가린다).
+    for (const [x, y, s] of [[260, 372, 0.8], [760, 400, 0.65], [1180, 356, 0.9], [1560, 410, 0.7], [1900, 380, 0.6]]) cloud(x, y, s, 0.72);
+    for (const [x, y, s] of [[90, 210, 1.7], [470, 120, 1.15], [800, 290, 1.5], [1130, 150, 1.0], [1400, 250, 1.9], [1760, 110, 1.3], [1930, 300, 1.1]]) cloud(x, y, s);
   });
-  function drawTowers(c: CanvasRenderingContext2D, w: number, h: number): void {
-    for (const t of towers) {
+  const city = canvasTexture(W, Hh, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    towers.forEach((t, index) => {
       wrapped(t, (x) => {
         const top = h - t.h;
-        // 몸통: 유리 건물은 위가 밝은 그러데이션, 나머지는 한 색에 오른쪽 그늘.
+        // 몸통: 유리 건물은 위가 밝은 그러데이션, 나머지는 한 색.
         if (t.glass) {
           const gg = c.createLinearGradient(0, top, 0, h);
-          gg.addColorStop(0, t.layer === 2 ? '#7fc2ea' : '#a6d2ee');
+          gg.addColorStop(0, t.layer === 2 ? '#8fcdf0' : '#b4daf2');
           gg.addColorStop(1, t.color);
           c.fillStyle = gg;
         } else {
           c.fillStyle = t.color;
         }
         c.fillRect(x, top, t.w, t.h);
-        if (t.layer > 0) {
-          c.fillStyle = 'rgba(20, 44, 84, 0.16)';
-          c.fillRect(x + t.w * 0.72, top, t.w * 0.28, t.h);
-        }
-        // 지붕: 단, 물탱크, 안테나, 비스듬한 머리.
+        // 지붕: 단, 물탱크, 안테나, 비스듬한 머리, 단 쌓은 머리.
         c.fillStyle = t.color;
         if (t.roof === 0) c.fillRect(x + t.w * 0.2, top - 10, t.w * 0.6, 10);
         if (t.roof === 1) {
@@ -325,47 +311,78 @@ function skyTexture(): SkySet {
           c.fill();
         }
         if (t.roof === 3 && t.layer > 0) c.fillRect(x + t.w * 0.12, top - 12, t.w * 0.22, 12);
+        if (t.roof === 5) {
+          c.fillRect(x + t.w * 0.16, top - 20, t.w * 0.68, 20);
+          c.fillRect(x + t.w * 0.32, top - 36, t.w * 0.36, 16);
+          c.fillRect(x + t.w * 0.5 - 1.5, top - 62, 3, 26);
+        }
         if (t.layer === 0) return;
-        // 창: 유리 건물은 가로 띠, 나머지는 격자.
+        // 해를 받는 왼쪽은 밝게, 오른쪽은 그늘지게 해 두께가 느껴지게 한다.
+        c.fillStyle = 'rgba(255, 255, 255, 0.13)';
+        c.fillRect(x, top, t.w * 0.1, t.h);
+        c.fillStyle = 'rgba(20, 44, 84, 0.18)';
+        c.fillRect(x + t.w * 0.74, top, t.w * 0.26, t.h);
+        // 창: 유리 건물은 가로 띠와 비친 하늘, 나머지는 격자.
         const mx = t.w * 0.12;
         const cw = (t.w - mx * 2) / t.cols;
         const rh = (t.h - 10) / t.rows;
         if (t.glass) {
-          c.fillStyle = 'rgba(20, 60, 110, 0.3)';
-          for (let r = 0; r < t.rows; r++) c.fillRect(x + 3, top + 6 + r * rh, t.w - 6, 3);
-          c.fillStyle = 'rgba(255, 255, 255, 0.2)';
-          c.fillRect(x + t.w * 0.16, top, t.w * 0.14, t.h);
+          c.fillStyle = 'rgba(20, 60, 110, 0.26)';
+          for (let r = 0; r < t.rows; r++) c.fillRect(x + 3, top + 6 + r * rh, t.w - 6, 2.5);
+          c.fillStyle = 'rgba(20, 60, 110, 0.14)';
+          for (let k = 1; k < t.cols; k++) c.fillRect(x + mx + k * cw, top + 4, 1.5, t.h);
+          c.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          c.beginPath();
+          c.moveTo(x + t.w * 0.16, top);
+          c.lineTo(x + t.w * 0.36, top);
+          c.lineTo(x + t.w * 0.2, top + t.h);
+          c.lineTo(x, top + t.h);
+          c.fill();
         } else {
           for (let r = 0; r < t.rows; r++) {
             for (let k = 0; k < t.cols; k++) {
-              c.fillStyle = t.lit[r * t.cols + k] ? 'rgba(206, 232, 252, 0.22)' : 'rgba(12, 34, 78, 0.42)';
+              c.fillStyle = t.lit[r * t.cols + k] ? 'rgba(214, 238, 255, 0.3)' : 'rgba(12, 34, 78, 0.4)';
               c.fillRect(x + mx + k * cw + cw * 0.14, top + 10 + r * rh, cw * 0.72, rh * 0.56);
             }
           }
         }
+        // 지붕 선.
+        c.fillStyle = 'rgba(255, 255, 255, 0.34)';
+        c.fillRect(x, top, t.w, 2);
       });
-      // 겹 사이에 옅은 안개를 깔아 뒤 건물이 멀어 보이게 한다.
-      if (t.layer < 2 && towers[towers.indexOf(t) + 1]?.layer !== t.layer) {
-        const haze = c.createLinearGradient(0, h * 0.45, 0, h);
+      // 겹 사이에 옅은 안개를 빌딩 위에만 깔아 뒤 건물이 멀어 보이게 한다.
+      if (t.layer < 2 && towers[index + 1]?.layer !== t.layer) {
+        const haze = c.createLinearGradient(0, h * 0.5, 0, h);
         haze.addColorStop(0, 'rgba(214, 236, 250, 0)');
-        haze.addColorStop(1, 'rgba(214, 236, 250, 0.28)');
-        if (SKY_LAYERED) c.globalCompositeOperation = 'source-atop';
+        haze.addColorStop(1, 'rgba(214, 236, 250, 0.3)');
+        c.globalCompositeOperation = 'source-atop';
         c.fillStyle = haze;
-        c.fillRect(0, h * 0.45, w, h * 0.55);
+        c.fillRect(0, h * 0.5, w, h * 0.5);
         c.globalCompositeOperation = 'source-over';
       }
-    }
-  }
-  // 겹을 나누면 빌딩만 따로 그린다(안개는 빌딩 위에만 얹는다).
-  const city = SKY_LAYERED
-    ? canvasTexture(W, Hh, (c, w, h) => {
-        c.clearRect(0, 0, w, h);
-        drawTowers(c, w, h);
-      })
-    : null;
+    });
+  });
   const cells: LitCell[] = [];
   const lights = canvasTexture(W, Hh, (c, w, h) => {
     c.clearRect(0, 0, w, h);
+    // 별: 빌딩 머리 위 하늘에만.
+    const random = seeded(909);
+    const roofline = (px: number): number => {
+      let top = h;
+      for (const t of towers) for (const ox of [-w, 0, w]) if (px >= t.x + ox - 8 && px <= t.x + ox + t.w + 8) top = Math.min(top, h - t.h - crown(t) - 14);
+      return top;
+    };
+    for (let i = 0; i < 230; i++) {
+      const sx = random() * w;
+      const sy = random() * h * 0.86;
+      const r = random() < 0.12 ? 3.6 + random() * 1.6 : 1.6 + random() * 1.6;
+      const alpha = 0.45 + random() * 0.55;
+      if (sy > roofline(sx)) continue;
+      c.fillStyle = `rgba(${random() < 0.3 ? '255, 236, 200' : '236, 244, 255'}, ${alpha})`;
+      c.beginPath();
+      c.arc(sx, sy, r, 0, Math.PI * 2);
+      c.fill();
+    }
     for (const t of towers) {
       if (t.layer === 0) continue;
       wrapped(t, (x) => {
@@ -373,29 +390,42 @@ function skyTexture(): SkySet {
         const mx = t.w * 0.12;
         const cw = (t.w - mx * 2) / t.cols;
         const rh = (t.h - 10) / t.rows;
+        const warm = t.layer === 2 ? ['#ffd27a', '#ffe3a6', '#ffbd6e'] : ['#e8b86a', '#f0cc8c', '#dca25c'];
         for (let r = 0; r < t.rows; r++) {
           for (let k = 0; k < t.cols; k++) {
-            const color = (r * 7 + k * 3) % 5 === 0 ? '#bfe3ff' : t.layer === 2 ? '#ffd27a' : '#e8b86a';
-            const on = t.lit[r * t.cols + k];
-            if (x === t.x) cells.push({ x: x + mx + k * cw + cw * 0.14, y: top + 10 + r * rh, w: cw * 0.72, h: rh * 0.56, color, on });
-            if (!on) continue;
-            c.fillStyle = color;
-            c.fillRect(x + mx + k * cw + cw * 0.14, top + 10 + r * rh, cw * 0.72, rh * 0.56);
+            const pick = (r * 7 + k * 3 + Math.round(t.x)) % 7;
+            const cell: LitCell = { x: x + mx + k * cw + cw * 0.14, y: top + 10 + r * rh, w: cw * 0.72, h: rh * 0.56, color: pick === 0 ? '#bfe3ff' : warm[pick % 3], on: t.lit[r * t.cols + k] };
+            if (x === t.x) cells.push(cell);
+            if (cell.on) paintCell(c, cell, 0);
           }
         }
         // 높은 건물 꼭대기의 빨간 등.
-        if (t.h > h * 0.46) {
+        if (t.h > h * 0.36) {
+          const cy = top - crown(t);
+          c.fillStyle = 'rgba(255, 90, 74, 0.3)';
+          c.beginPath();
+          c.arc(x + t.w * 0.5, cy, 8, 0, Math.PI * 2);
+          c.fill();
           c.fillStyle = '#ff5a4a';
           c.beginPath();
-          c.arc(x + t.w * 0.5, top - (t.roof === 1 ? 34 : 4), 3.5, 0, Math.PI * 2);
+          c.arc(x + t.w * 0.5, cy, 3.5, 0, Math.PI * 2);
           c.fill();
         }
       });
     }
   });
-  for (const texture of [sky, lights, city]) if (texture) texture.wrapS = THREE.RepeatWrapping;
+  for (const texture of [sky, lights, city]) texture.wrapS = THREE.RepeatWrapping;
   sharedSky = { sky, lights, city, cells };
   return sharedSky;
+}
+
+// 불 켜진 창 한 칸: 옅게 번진 빛 위에 창을 그린다.
+function paintCell(c: CanvasRenderingContext2D, cell: LitCell, ox: number): void {
+  c.fillStyle = cell.color;
+  c.globalAlpha = 0.22;
+  c.fillRect(cell.x + ox - LIGHT_HALO, cell.y - LIGHT_HALO, cell.w + LIGHT_HALO * 2, cell.h + LIGHT_HALO * 2);
+  c.globalAlpha = 1;
+  c.fillRect(cell.x + ox, cell.y, cell.w, cell.h);
 }
 
 // 밤 불빛 그림에서 창 몇 칸을 켜거나 끈다.
@@ -403,14 +433,13 @@ function flickerLights(set: SkySet, count: number): void {
   const canvas = set.lights.image as HTMLCanvasElement;
   const c = canvas.getContext('2d');
   if (!c || set.cells.length === 0) return;
+  const pad = LIGHT_HALO + 0.5;
   for (let i = 0; i < count; i++) {
     const cell = set.cells[Math.floor(Math.random() * set.cells.length)];
     cell.on = !cell.on;
     for (const ox of [0, canvas.width, -canvas.width]) {
-      c.clearRect(cell.x + ox - 0.5, cell.y - 0.5, cell.w + 1, cell.h + 1);
-      if (!cell.on) continue;
-      c.fillStyle = cell.color;
-      c.fillRect(cell.x + ox, cell.y, cell.w, cell.h);
+      c.clearRect(cell.x + ox - pad, cell.y - pad, cell.w + pad * 2, cell.h + pad * 2);
+      if (cell.on) paintCell(c, cell, ox);
     }
   }
   set.lights.needsUpdate = true;
@@ -653,7 +682,7 @@ export function buildRoom(scene: SceneDef): Room {
 
   const skyMats: THREE.MeshStandardMaterial[] = [];
   const cityLights: THREE.MeshBasicMaterial[] = [];
-  const cityFacades: THREE.MeshStandardMaterial[] = [];
+  const cityMats: THREE.MeshStandardMaterial[] = [];
   const sunWindows: WindowDef[] = [];
 
   // 벽 하나의 창(벽을 따라 순서대로)과 휘는 구간. ribbed 창이 난 벽은 첫 창과 끝 창에서 기둥 하나만큼 더 휘고, 벽 끝까지 얼마 안 남으면 끝까지 휜다.
@@ -851,14 +880,13 @@ export function buildRoom(scene: SceneDef): Room {
     const lightMat = new THREE.MeshBasicMaterial({ map: lights, transparent: true, opacity: 0, depthWrite: false, side, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     cityLights.push(lightMat);
     const layers: THREE.Material[] = [skyMat];
-    // 3d 시안은 빌딩을 방 밖에 진짜로 세우므로 창에는 하늘만 둔다. 하늘만 보이는 짧은 창에도 빌딩 겹은 필요 없다.
-    const flat = SKY_MODE !== '3d' && v0 === 0;
-    if (city && flat) {
+    // 하늘만 보이는 짧은 창에는 빌딩 겹이 필요 없다.
+    if (v0 === 0) {
       const cityMat = new THREE.MeshStandardMaterial({ color: 0x000000, map: city, emissive: 0xffffff, emissiveMap: city, emissiveIntensity: 1, roughness: 1, transparent: true, depthWrite: false, side, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-      skyMats.push(cityMat);
+      cityMats.push(cityMat);
       layers.push(cityMat);
     }
-    if (SKY_MODE !== '3d') layers.push(lightMat);
+    layers.push(lightMat);
     for (const material of layers) {
       const geo = make();
       const uv = geo.attributes.uv as THREE.BufferAttribute;
@@ -866,12 +894,6 @@ export function buildRoom(scene: SceneDef): Room {
       const mesh = put(l, geo, material, pos, { cast: false, receive: false });
       if (material !== skyMat) {
         mesh.renderOrder = material === lightMat ? 2 : 1;
-        mesh.userData.noAO = true;
-      } else if (SKY_MODE === '3d') {
-        // 원근이 없는 카메라라, 하늘을 시선 방향으로 멀리 밀어도 화면에서는 창 안에 그대로 들어온다. 그 사이에 선 건물이 하늘 앞에 보인다.
-        l.updateWorldMatrix(true, false);
-        const away = VIEW_AWAY.clone().applyQuaternion(l.getWorldQuaternion(new THREE.Quaternion()).invert());
-        mesh.position.addScaledVector(away, SKY_PUSH);
         mesh.userData.noAO = true;
       }
     }
@@ -1125,8 +1147,8 @@ export function buildRoom(scene: SceneDef): Room {
     fixtures.lamps.push({ light, night: def.night, shadow: def.shadow === true });
   }
 
-  // 시안: 구름이 흐르고, 밤에는 건물 불빛이 가끔 켜지고 꺼진다.
-  if (SKY_LAYERED && skyMats.length > 0) {
+  // 구름이 흐르고, 밤에는 건물 불빛이 가끔 켜지고 꺼진다.
+  if (skyMats.length > 0) {
     const set = skyTexture();
     let since = 0;
     fixtures.tickers.push((time, dt) => {
@@ -1134,70 +1156,8 @@ export function buildRoom(scene: SceneDef): Room {
       since += dt;
       if (since < FLICKER_EVERY) return;
       since = 0;
-      if (SKY_MODE === 'live' && cityLights[0]?.visible) flickerLights(set, 3);
+      if (cityLights[0]?.visible) flickerLights(set, 3);
     });
-  }
-  if (SKY_MODE === '3d' && skyMats.length > 0) buildCity();
-
-  // 3d 시안: 뒤쪽 두 벽 너머에 건물을 세 줄로 세운다. 화면에서의 옆 자리(lat)와 벽에서 떨어진 거리(gap)로 자리를 잡는다.
-  function buildCity(): void {
-    const random = seeded(20261210);
-    const cos = Math.cos(VIEW_PITCH);
-    const sin = Math.sin(VIEW_PITCH);
-    const tan = Math.tan(VIEW_PITCH);
-    const lat0 = (D - W) / 2 / Math.SQRT2;
-    const away0 = (W + D) / 2 / Math.SQRT2;
-    const wallAway = (lat: number): number => away0 - Math.abs(lat - lat0);
-    // 뒤 모서리의 벽 꼭대기가 화면에서 놓이는 높이. 건물 머리를 이 언저리에 맞춘다.
-    const peak = H * cos + away0 * sin;
-    const rows = [
-      { gap: [2.2, 4], rise: [-3.4, -1.4], size: [1.3, 2.0], faint: false, colors: ['#3a639c', '#4875ad', '#526f96', '#c8926a', '#30568e', '#d8b486', '#5b84b8'] },
-      { gap: [8.5, 10.5], rise: [-2.4, -0.7], size: [1.5, 2.3], faint: false, colors: ['#6a96c8', '#779fcb', '#7f98b8', '#c4a79a', '#5f8dc2'] },
-      { gap: [15, 17], rise: [-1.4, 0.3], size: [1.6, 2.6], faint: true, colors: ['#a6cbea', '#9cc3e6', '#aed0ec'] },
-    ];
-    const made = new Map<string, { side: THREE.MeshStandardMaterial; roof: THREE.MeshStandardMaterial }>();
-    const pick = (range: number[]): number => range[0] + random() * (range[1] - range[0]);
-    for (const row of rows) {
-      let lat = -away0 + 0.4;
-      while (true) {
-        const s = pick(row.size);
-        const half = s / Math.SQRT2;
-        lat += half;
-        if (lat + half > away0 - 0.4) break;
-        const away = wallAway(lat) + pick(row.gap) + half;
-        const top = (peak + pick(row.rise) - 0.3 * Math.abs(lat - lat0) - away * sin) / cos;
-        // 건물 밑동이 화면에서 벽 밑선보다 아래로 내려오지 않게 한다(벽과 바닥에 가려진다).
-        const clear = Math.min(away - wallAway(lat - half), away - wallAway(lat + half), away - half - wallAway(lat));
-        const bottom = -clear * tan + 0.05;
-        const height = top - bottom;
-        if (height > 2) {
-          const color = row.colors[Math.floor(random() * row.colors.length)];
-          let pair = made.get(color);
-          if (!pair) {
-            const { map, lit } = facadeTextures(color, row.faint, made.size + 7);
-            const side = new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0, roughness: 0.9 });
-            const roof = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.12), roughness: 1 });
-            cityFacades.push(side);
-            pair = { side, roof };
-            made.set(color, pair);
-          }
-          const geo = new THREE.BoxGeometry(s, height, s);
-          const uv = geo.attributes.uv as THREE.BufferAttribute;
-          const shift = Math.floor(random() * 8) / 8;
-          for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * s) / 2.4 + shift, (uv.getY(i) * height) / 2 + shift);
-          const x = (lat - away) / Math.SQRT2;
-          const z = (-lat - away) / Math.SQRT2;
-          const tower = put(live, geo, [pair.side, pair.side, pair.roof, pair.roof, pair.side, pair.side] as unknown as THREE.Material, [x, bottom + height / 2, z], { cast: false, receive: false });
-          tower.userData.noAO = true;
-          // 옥상 설비.
-          if (random() < 0.6) {
-            const cap = put(live, new THREE.BoxGeometry(s * 0.45, 0.3, s * 0.45), pair.roof, [x + (random() - 0.5) * s * 0.3, top + 0.15, z + (random() - 0.5) * s * 0.3], { cast: false, receive: false });
-            cap.userData.noAO = true;
-          }
-        }
-        lat += half + random() * 0.25;
-      }
-    }
   }
 
   // ---------- 마무리 ----------
@@ -1226,7 +1186,11 @@ export function buildRoom(scene: SceneDef): Room {
       skyMat.emissive.copy(m.skyTint);
       skyMat.emissiveIntensity = m.skyGlow;
     }
-    for (const facade of cityFacades) facade.emissiveIntensity = Math.min(1, m.night * 1.4);
+    // 밤에는 빌딩을 하늘보다 어둡게 해 윤곽이 서게 한다.
+    for (const cityMat of cityMats) {
+      cityMat.emissive.copy(m.skyTint);
+      cityMat.emissiveIntensity = m.skyGlow * (1 - 0.5 * Math.min(1, m.night * 1.4));
+    }
     for (const lightMat of cityLights) {
       lightMat.opacity = Math.min(1, m.night * 1.4);
       lightMat.visible = m.night > 0.02;
