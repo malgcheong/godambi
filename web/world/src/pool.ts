@@ -60,9 +60,11 @@ function basinTexture(): THREE.CanvasTexture {
 }
 
 // 물결: 물 위에서 일렁이는 밝은 그물 무늬(온수탕도 쓴다).
-export function rippleTexture(): THREE.CanvasTexture {
+// clear 를 주면 바탕이 그만큼 비쳐서 물결 선은 남고 바닥이 더 또렷이 보인다.
+export function rippleTexture(clear = 0): THREE.CanvasTexture {
   const texture = canvasTexture(256, 256, (c, w, h) => {
-    c.fillStyle = '#6fcbe6';
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = `rgba(111, 203, 230, ${1 - clear})`;
     c.fillRect(0, 0, w, h);
     c.strokeStyle = 'rgba(255, 255, 255, 0.5)';
     c.lineWidth = 3;
@@ -204,8 +206,11 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   const lastRope = laneW * pool.lanes < Wd - 0.05 ? pool.lanes : pool.lanes - 1;
   const lineMat = mat(0x12409a, { rough: 0.45 });
   const lineW = 0.26;
+  // 카메라가 비스듬히 내려다봐서 바닥은 화면에서 깊이만큼 앞쪽(+z)으로 밀려 보인다(33도·45도에서 깊이의 1.09배).
+  // 레인 한가운데에 그으면 딱 레인 줄 밑에 깔려 안 보이므로, 밀리는 만큼 뒤로 당겨 레인 가운데쯤에 보이게 한다.
+  const lineShift = Math.min(depth * 1.09, laneW / 2 - lineW / 2);
   for (let i = 0; i < pool.lanes; i++) {
-    const z = z0 + laneW * (i + 0.5);
+    const z = z0 + laneW * (i + 0.5) - lineShift;
     // 바닥 선은 벽에서 조금 못 미쳐 T 자로 끝난다.
     put(g, box(L - 1.6, 0.006, lineW), lineMat, [cx, -depth + 0.006, z], { cast: false });
     for (const end of [x0 + 0.8, x1 - 0.8]) put(g, box(lineW, 0.006, 0.62), lineMat, [end, -depth + 0.006, z], { cast: false });
@@ -232,13 +237,13 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   }
 
   // ---------- 물 ----------
-  const ripples = rippleTexture();
+  const ripples = rippleTexture(0.4);
   ripples.repeat.set(L / 3.2, Wd / 3.2);
   const waterMat = new THREE.MeshStandardMaterial({
     map: ripples,
     color: 0xffffff,
     transparent: true,
-    opacity: 0.58,
+    opacity: 0.62,
     roughness: 0.12,
     metalness: 0,
     depthWrite: false,
