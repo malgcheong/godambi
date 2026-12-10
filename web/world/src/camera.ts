@@ -10,6 +10,18 @@ const angle = (key: string, base: number): number => {
 };
 const YAW = angle('yaw', 45);
 const PITCH = angle('pitch', 33);
+// 시안(?view=guard): 방 안 높은 자리(라이프가드)에서 원근으로 본다. ?fov= 시야각, ?eye= 눈높이, ?at= 좌우 자리(-1 ~ 1).
+const GUARD = QUERY.get('view') === 'guard';
+const num = (key: string, base: number): number => {
+  const v = Number(QUERY.get(key));
+  return QUERY.has(key) && Number.isFinite(v) ? v : base;
+};
+const GUARD_FOV = num('fov', 62);
+const GUARD_EYE = num('eye', 2.3);
+const GUARD_AT = num('at', 0.55);
+// 보는 곳(?tx=·?tz=, -1 ~ 1). 적지 않으면 창문 벽을 본다.
+const GUARD_TX = num('tx', -GUARD_AT * 0.25);
+const GUARD_TZ = num('tz', -1);
 const DISTANCE = 30;
 const MAX_ZOOM = 4.2;
 const MIN_ZOOM = 0.82;
@@ -23,7 +35,7 @@ export interface Bounds {
 }
 
 export class DioramaCamera {
-  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
+  readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera = GUARD ? new THREE.PerspectiveCamera(GUARD_FOV, 1, 0.1, 80) : new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
   // 카메라가 있는 쪽(수평 방향).
   readonly side: [number, number] = [Math.sin(YAW), Math.cos(YAW)];
   private readonly dir = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH));
@@ -164,6 +176,19 @@ export class DioramaCamera {
     const halfH = this.fitHeight / 2;
     const halfW = halfH * this.aspect;
     const cam = this.camera;
+    if (cam instanceof THREE.PerspectiveCamera) {
+      // 앞쪽(벽 없는 쪽) 가장자리 안쪽에 서서 창문 벽을 본다.
+      const b = this.bounds;
+      const midX = (b.minX + b.maxX) / 2;
+      const halfX = (b.maxX - b.minX) / 2;
+      cam.aspect = this.aspect;
+      cam.zoom = this.zoom;
+      cam.position.set(midX + halfX * GUARD_AT, GUARD_EYE, b.maxZ - 0.3);
+      cam.lookAt(midX + halfX * GUARD_TX, GUARD_EYE * 0.45, ((b.minZ + b.maxZ) / 2) + ((b.maxZ - b.minZ) / 2) * GUARD_TZ);
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+      return;
+    }
     cam.left = -halfW;
     cam.right = halfW;
     cam.top = halfH;
