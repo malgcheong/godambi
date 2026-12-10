@@ -9,7 +9,7 @@ import { POOL_CATALOG, tubHole } from './furniture-pool';
 import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
-import { SKIN, leanPlane, lightMat, paneLight, skinTexture, skinWall, streakLight } from './skin';
+import { SKIN, leanPlane, lightMat, paneLight, skinTexture, skinWall, wetFloor } from './skin';
 import { DEG, PAL, box, canvasTexture, cyl, ball, glowMat, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
@@ -679,6 +679,8 @@ export function buildRoom(scene: SceneDef): Room {
   let floor: THREE.Mesh;
   // 받침 밑면 깊이(그림자 판을 그 아래에 깐다).
   let baseBottom = -0.52;
+  // 그림 질감: 젖은 바닥 반사 판(안에서 볼 때는 앞바닥까지 잇는다).
+  let wet: ReturnType<typeof wetFloor> | null = null;
   if (pool) {
     // 수영장이 있는 방: 받침과 바닥에 구멍을 내고 그 안에 물을 채운다. 바닥은 모두 타일이다.
     baseBottom = -(pool.depth + 0.32);
@@ -698,10 +700,14 @@ export function buildRoom(scene: SceneDef): Room {
     floor = put(live, deck, floorMat, [0, 0, 0], { cast: false });
     if (SKIN) {
       // 따뜻한 햇빛과 섞이면 분홍빛이 돌아, 찬 색을 조금 곱하고 그림 색으로 살짝 밝힌다.
-      floorMat.color.set(0xc2d6fa);
+      floorMat.color.set(0xbcd8ff);
       floorMat.emissive.set(0xdfe8ff);
       floorMat.emissiveMap = tiles;
       lifts.push({ material: floorMat, gain: 0.16 });
+      wet = wetFloor(new THREE.ShapeGeometry(holedShape([-W / 2, -D / 2, W / 2, D / 2], pool.rect, 0, tubs)));
+      wet.rotation.x = -Math.PI / 2;
+      wet.position.y = 0.008;
+      live.add(wet);
     }
     buildPool(pool, ctx);
   } else {
@@ -742,7 +748,7 @@ export function buildRoom(scene: SceneDef): Room {
   // ---------- 벽 ----------
   const wallMat = SKIN && pool ? skinWall(3.2) : mat(scene.style?.wall ?? PAL.wall, { rough: 0.95 });
   if (SKIN && pool) {
-    wallMat.color.set(0xd2e0ff);
+    wallMat.color.set(0xcbe2ff);
     wallMat.emissive.set(0xffffff);
     lifts.push({ material: wallMat, gain: 0.22 });
   }
@@ -1222,39 +1228,18 @@ export function buildRoom(scene: SceneDef): Room {
   // 그림 질감: 벽에 든 창 모양 햇빛과, 젖은 바닥에 비친 창을 빛 판으로 덧그린다(낮에만 보인다).
   const lightDecals: Array<{ material: THREE.MeshBasicMaterial; gain: number; tint: THREE.Color }> = [];
   const sunPatch = lightMat(paneLight());
-  const skyStreak = lightMat(streakLight());
   const decal = (parent: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Material, pos: [number, number, number], rot: [number, number, number]): void => {
     const mesh = put(parent, geo, material, pos, { rot, cast: false, receive: false });
     mesh.userData.noAO = true;
     mesh.renderOrder = 4;
   };
-  const STREAK_REACH = 3.2;
-  const streakTails: Array<{ geo: THREE.BufferGeometry; at: [number, number, number] }> = [];
   if (SKIN && pool && sunBack) {
-    lightDecals.push({ material: sunPatch, gain: 0.62, tint: new THREE.Color(1, 0.84, 0.62) }, { material: skyStreak, gain: 0.46, tint: new THREE.Color(1, 0.93, 0.85) });
+    lightDecals.push({ material: sunPatch, gain: 0.8, tint: new THREE.Color(1, 0.82, 0.58) });
     // 왼쪽 벽: 뒤 창으로 든 해가 비스듬히 떨어진 조각 둘.
     decal(live, leanPlane(1.7, 2.3, 0.7), sunPatch, [-W / 2 + 0.012, 1.55, -3.6], [0, Math.PI / 2, 0]);
     decal(live, leanPlane(1.3, 1.7, 0.45), sunPatch, [-W / 2 + 0.012, 1.15, -1.85], [0, Math.PI / 2, 0]);
-    // 앞쪽 물가 바닥: 뒤 창이 길게 비친다.
-    const [, , , poolFront] = pool.rect;
-    for (const w of litWindows) {
-      if (w.bottom > 1) continue;
-      // 안에서 볼 때 이어지는 앞바닥까지 한 줄로 뻗는다(방 안쪽 토막과 앞바닥 토막이 그림을 나눠 쓴다).
-      const z0s = poolFront + 0.3;
-      const mid = D / 2;
-      const z1s = D / 2 + STREAK_REACH;
-      const cut = 1 - (mid - z0s) / (z1s - z0s);
-      const near = new THREE.PlaneGeometry(w.width - 0.2, mid - z0s);
-      const far = new THREE.PlaneGeometry(w.width - 0.2, z1s - mid);
-      const uvNear = near.attributes.uv as THREE.BufferAttribute;
-      const uvFar = far.attributes.uv as THREE.BufferAttribute;
-      for (let i = 0; i < 4; i++) {
-        uvNear.setY(i, cut + uvNear.getY(i) * (1 - cut));
-        uvFar.setY(i, uvFar.getY(i) * cut);
-      }
-      decal(live, near, skyStreak, [w.at, 0.006, (z0s + mid) / 2], [-Math.PI / 2, 0, 0]);
-      streakTails.push({ geo: far, at: [w.at, 0.006, (mid + z1s) / 2] });
-    }
+    // 뒤 벽의 문 오른쪽에도 한 조각.
+    decal(live, leanPlane(1.25, 1.7, -0.45), sunPatch, [6.15, 1.2, -D / 2 + 0.012], [0, 0, 0]);
   }
 
   const sunDir = new THREE.Vector3();
@@ -1442,6 +1427,15 @@ export function buildRoom(scene: SceneDef): Room {
     }
   }
   put(shell, more, floorMat, [0, 0, 0], { cast: false });
+  // 반사 판의 자식으로 달아, 거울 그림을 그릴 때 함께 숨는다.
+  let wetMore: THREE.Mesh | null = null;
+  if (wet && back) {
+    wetMore = new THREE.Mesh(new THREE.PlaneGeometry(W, lip).translate(0, -(D / 2 + lip / 2), 0), wet.material);
+    wetMore.userData.noAO = true;
+    wetMore.renderOrder = 3;
+    wetMore.visible = false;
+    wet.add(wetMore);
+  }
   shellRight.visible = sunWall === 'back';
   shellFront.visible = sunWall === 'left';
   // 수영장: 창을 천장으로 이어 천창을 내고, 천장에 보와 매달린 등을 달고, 오른쪽 벽에 큰 창을 낸다.
@@ -1502,12 +1496,16 @@ export function buildRoom(scene: SceneDef): Room {
     }
     put(shell, box(0.035, 0.13, D + lz), trimMat, [W / 2 - 0.0175, 0.065, lz / 2], { cast: false });
     // 그림 질감: 오른쪽 창으로 든 빛이 바닥에 떨어진 조각(온수탕 자리는 비운다).
-    for (const tail of streakTails) decal(shell, tail.geo, skyStreak, tail.at, [-Math.PI / 2, 0, 0]);
+    if (SKIN) {
+      // 오른쪽 벽: 창 사이 벽에 좁은 햇빛 조각.
+      for (const zc of [-1.4, 2.0]) decal(right, leanPlane(0.8, 1.9, 0.35), sunPatch, [zc, 1.45, 0.006], [0, 0, 0]);
+    }
     if (SKIN) for (const zc of [-3.1, 3.7]) decal(shell, leanPlane(rw - 0.2, 2.4, -0.8), sunPatch, [W / 2 - 1.9, 0.006, zc], [-Math.PI / 2, 0, Math.PI / 2]);
   }
   group.add(shell);
   const setInside = (on: boolean): void => {
     shell.visible = on;
+    if (wetMore) wetMore.visible = on;
   };
 
   return {

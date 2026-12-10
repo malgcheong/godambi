@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 
 // 그림 질감(시안): 주소에 `?paint=3d` 를 붙이면 수영장의 벽·바닥·안쪽 타일·물에 받은 그림을 질감으로 붙인다.
 // 방은 3D 그대로라 어느 자리에서 봐도 된다.
@@ -145,4 +146,67 @@ export function leanPlane(width: number, height: number, lean: number): THREE.Bu
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + lean * (pos.getY(i) / height));
   return geo;
+}
+
+// ---------- 젖은 바닥 ----------
+// 바닥 바로 위에 얹는 반사 판. 방을 거울처럼 한 번 더 그려, 세로로 번지게 흐린 뒤 바닥 위에 옅게 덮는다.
+const WET_SHADER = {
+  name: 'WetFloor',
+  uniforms: {
+    color: { value: null },
+    tDiffuse: { value: null },
+    textureMatrix: { value: null },
+    strength: { value: 0.9 },
+  },
+  vertexShader: /* glsl */ `
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    varying vec3 vWorld;
+    void main() {
+      vUv = textureMatrix * vec4(position, 1.0);
+      vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float strength;
+    varying vec4 vUv;
+    varying vec3 vWorld;
+    void main() {
+      // 세로로 길게 번진다(젖은 타일에 비친 모습).
+      vec3 sum = vec3(0.0);
+      float total = 0.0;
+      for (int i = -8; i <= 8; i++) {
+        float k = float(i);
+        float weight = 1.0 - abs(k) / 9.0;
+        sum += texture2DProj(tDiffuse, vUv + vec4(0.0, k * 0.003 * vUv.w, 0.0, 0.0)).rgb * weight;
+        total += weight;
+      }
+      vec3 shown = sum / total;
+      // 비스듬히 볼수록 잘 비친다.
+      vec3 toEye = normalize(cameraPosition - vWorld);
+      float graze = pow(1.0 - clamp(toEye.y, 0.0, 1.0), 1.5);
+      // 밝은 것(창, 하늘)이 더 또렷이 비친다.
+      float bright = clamp(dot(shown, vec3(0.3, 0.5, 0.2)), 0.0, 1.4);
+      float alpha = strength * (0.4 + 0.6 * graze) * (0.25 + 0.75 * bright);
+      gl_FragColor = vec4(shown, clamp(alpha, 0.0, 0.92));
+    }`,
+};
+
+export function wetFloor(geo: THREE.BufferGeometry): Reflector {
+  const mirror = new Reflector(geo, { textureWidth: 896, textureHeight: 560, clipBias: 0.003, shader: WET_SHADER, multisample: 0 });
+  const material = mirror.material as THREE.ShaderMaterial;
+  material.transparent = true;
+  material.depthWrite = false;
+  // 선·그늘을 뽑느라 장면을 다른 재질로 다시 그릴 때는 거울 그림을 새로 그리지 않는다.
+  const render = mirror.onBeforeRender;
+  mirror.onBeforeRender = function (renderer, scene, camera, geometry, mat, group) {
+    if ((scene as THREE.Scene).overrideMaterial) return;
+    render.call(this, renderer, scene, camera, geometry, mat, group);
+  };
+  mirror.userData.noAO = true;
+  mirror.renderOrder = 3;
+  mirror.castShadow = false;
+  mirror.receiveShadow = false;
+  return mirror;
 }
