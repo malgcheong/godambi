@@ -21,6 +21,7 @@ mod manuals;
 mod member;
 mod memory;
 mod memory_tidy;
+mod memory_watch;
 mod shared_memory;
 mod privacy;
 mod process;
@@ -240,6 +241,12 @@ async fn main() -> Result<()> {
     tokio::spawn(fold::run(shared.clone()));
     // 세션이 만든 worktree 중 오래 안 쓰고 커밋 안 한 변경이 없는 것을 지운다(tidy.rs).
     tokio::spawn(tidy::run(shared.clone(), cfg.worktree_idle_hours));
+    // 세션이 쉴 때 그 사이 사용자 글을 살펴 기억할 것을 남긴다(memory_watch.rs).
+    if cfg.auto_memory {
+        tokio::spawn(memory_watch::run(shared.clone()));
+    } else {
+        tracing::info!("자동 기억을 끕니다(auto_memory = false)");
+    }
     // 승인 대기·끝남 등을 짝지은 아이폰에 알린다(push.rs). 중계기 주소가 없으면 바로 끝난다.
     tokio::spawn(push::run(shared.clone()));
     // 새 판이 나오면 받아 두고, 모두 쉴 때 바꿔 끼운다(update.rs). 소스에서 띄운 데몬은 하지 않는다.

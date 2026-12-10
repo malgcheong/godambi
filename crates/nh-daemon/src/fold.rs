@@ -609,7 +609,7 @@ fn first_line(text: &str, max: usize) -> String {
 
 /// 보고를 max 자 안으로 줄이되, 끝의 「정할 것」 부분(그 제목 줄부터 끝까지)은 되도록 남긴다.
 /// 그 부분이 max 의 절반을 넘으면 그것도 잘린다.
-fn clip_keeping_ask(text: &str, max: usize) -> String {
+pub(crate) fn clip_keeping_ask(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         return text.to_owned();
     }
@@ -627,7 +627,7 @@ fn clip(text: &str, max: usize) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn item(kind: ChatItemKind) -> ChatItem {
@@ -671,7 +671,7 @@ mod tests {
         assert!(bundle(&[], "x").contains("받은 일: 없음"));
     }
 
-    fn test_shared(dir: &Path) -> Arc<Shared> {
+    pub(crate) fn test_shared(dir: &Path) -> Arc<Shared> {
         let (bus, _) = tokio::sync::broadcast::channel(64);
         Arc::new(Shared {
             store: Arc::new(crate::store::Store::in_memory().unwrap()),

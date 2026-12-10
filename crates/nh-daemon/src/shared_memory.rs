@@ -250,6 +250,41 @@ fn execute(scopes: &[Scope], request: Request) -> Result<serde_json::Value> {
     }
 }
 
+/// 작업 폴더 `cwd` 의 세션이 늘 읽는 기억 목차(자기 주제와 공용 층의 `MEMORY.md`)를 이어 붙인 글.
+/// 자동 기억([`crate::memory_watch`])이 이미 있는 기억을 다시 적지 않게 모델에 보여 준다.
+pub(crate) fn index_of(data_dir: &Path, cwd: &Path) -> String {
+    let Some(home) = crate::memory::claude_home() else { return String::new() };
+    index_text(&scopes(&home, cwd, &crate::drawer::load(data_dir), None, &[]))
+}
+
+fn index_text(scopes: &[Scope]) -> String {
+    let mut out = String::new();
+    for scope in scopes {
+        if let Ok(text) = std::fs::read_to_string(scope.dir.join("MEMORY.md")) {
+            if !text.trim().is_empty() {
+                out.push_str(text.trim());
+                out.push('\n');
+            }
+        }
+    }
+    out
+}
+
+/// 자동 기억이 찾은 것을 작업 폴더 `cwd` 의 주제에 확정 기억으로 남기고 파일 이름을 돌려준다.
+/// 세션이 `memory` 명령으로 저장하는 것과 같은 길을 탄다(같은 검사, 목차에 한 줄).
+pub(crate) fn save_watched(data_dir: &Path, cwd: &Path, title: &str, summary: Vec<String>, body: &str, source: &str, supersedes: Option<&str>) -> Result<String> {
+    let home = crate::memory::claude_home().context("기억 폴더를 찾지 못했어요")?;
+    save_in(&scopes(&home, cwd, &crate::drawer::load(data_dir), None, &[]), title, summary, body, source, supersedes)
+}
+
+fn save_in(scopes: &[Scope], title: &str, summary: Vec<String>, body: &str, source: &str, supersedes: Option<&str>) -> Result<String> {
+    // 모델이 댄 옛 기억이 그 주제에 없으면 대신하지 않고 새 기억으로만 남긴다.
+    let topic = scopes.iter().find(|s| s.key == "topic").context("주제의 기억 폴더가 없어요")?;
+    let supersedes = supersedes.map(|old| old.trim().trim_end_matches(".md").to_owned()).filter(|old| old != "MEMORY" && checked_file(&topic.dir, old).is_ok());
+    let saved = execute(scopes, Request::Save { scope: "topic".into(), title: title.to_owned(), summary, body: body.to_owned(), source: source.to_owned(), status: Status::Confirmed, supersedes })?;
+    Ok(saved["file"].as_str().unwrap_or_default().to_owned())
+}
+
 pub fn run_cli() -> Result<()> {
     let mut args = std::env::args().skip(2);
     let data = match args.next().as_deref() {
@@ -502,6 +537,22 @@ mod tests {
         std::os::unix::fs::symlink(outside, dir.join("link.md")).unwrap();
         assert!(f.call(serde_json::json!({"op":"read","scope":"topic","file":"link"})).is_err());
         assert!(f.search(false)["hits"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn 자동_기억은_확정으로_남고_목차에_오르며_없는_옛_기억은_대신하지_않는다() {
+        let f = Fixture::new();
+        let summary = || vec!["설명 글을 줄여요.".to_owned(), "AI가 쓴 티가 나서예요.".to_owned()];
+        let file = save_in(&f.scopes(), "설명 글 줄이기", summary(), "화면에 설명 글을 많이 넣지 않는다.", "자동 기억: 세션 s1", Some("없는-파일")).unwrap();
+        let dir = crate::memory::dir_of(&f.home, &f.cwd.to_string_lossy());
+        let text = std::fs::read_to_string(dir.join(format!("{file}.md"))).unwrap();
+        assert!(text.contains("\"status\":\"confirmed\""));
+        assert!(text.contains("\"supersedes\":null"));
+        assert!(index_text(&f.scopes()).contains(&format!("[설명 글 줄이기]({file}.md) — 설명 글을 줄여요.")));
+        // 있는 옛 기억을 대면 대신하고, 목차에서 옛 줄이 빠진다.
+        let newer = save_in(&f.scopes(), "설명 글은 한 줄만", summary(), "한 줄까지만 넣는다.", "자동 기억: 세션 s1", Some(&format!("{file}.md"))).unwrap();
+        let index = index_text(&f.scopes());
+        assert!(index.contains(&newer) && !index.contains(&file));
     }
 }
 

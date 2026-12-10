@@ -42,6 +42,9 @@ pub struct Config {
     /// 0 이면 지우지 않는다(`tidy` 모듈).
     #[serde(default = "default_worktree_idle_hours")]
     pub worktree_idle_hours: u64,
+    /// 세션이 쉴 때 그 사이 사용자 글을 살펴 기억할 것을 주제의 기억으로 남긴다(`memory_watch` 모듈). 끄려면 false.
+    #[serde(default = "default_auto_memory")]
+    pub auto_memory: bool,
     /// 리포트를 모아 두는 폴더. 없으면 데이터 폴더 아래 `reports`.
     pub reports_dir: Option<PathBuf>,
     /// 새 세션이 일을 시작하는 폴더. 없으면 데이터 폴더 아래 `workspace`.
@@ -202,6 +205,10 @@ fn default_worktree_idle_hours() -> u64 {
     24
 }
 
+fn default_auto_memory() -> bool {
+    true
+}
+
 /// 플랫폼별 기본 데이터 폴더.
 pub fn default_data_dir() -> Result<PathBuf> {
     let var = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty()).map(PathBuf::from);
@@ -258,6 +265,9 @@ pub fn load_or_create(data_dir: &Path) -> Result<Config> {
                  # 세션이 만든 git worktree를 이 시간 동안 안 쓰면 폴더를 지워 디스크를 비워요.\n\
                  # 커밋 안 한 변경이 있으면 두고, 브랜치와 커밋은 그대로 남아요. 0이면 지우지 않아요.\n\
                  # worktree_idle_hours = 24\n\
+                 \n\
+                 # 세션이 쉴 때 그 사이 내가 쓴 글을 살펴, 다음에도 쓸 것을 주제의 기억으로 자동 저장해요. 끄려면 false.\n\
+                 # auto_memory = true\n\
                  \n\
                  # 「시키기」 입력창에서 새로 만드는 세션의 승인 방식. ask는 셸 명령 등을 실행하기 전에 화면에서 물어요.\n\
                  # auto로 두면 묻지 않고 허용해요(위험: 확인 없이 아무 명령이나 실행해요).\n\
