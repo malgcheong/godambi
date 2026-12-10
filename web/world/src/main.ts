@@ -1,6 +1,7 @@
 // 우리 집 디오라마: 데몬이 알려 주는 구성원 상태를 작은 방 안의 가족으로 보여 준다(읽기 전용).
 
 import * as THREE from 'three';
+import { Paint } from './paint';
 import { onViewSize, viewSize } from './viewport';
 import { bridge } from './bridge';
 import { mountUi } from './ui/mount';
@@ -267,6 +268,8 @@ function collectAOExclusions(): void {
 }
 collectAOExclusions();
 
+// 그림 배경(시안). 아래 「그림 배경」 에서 켜고 끈다.
+const paint = new Paint(scene);
 let viewW = 1;
 let viewH = 1;
 // 화질 조절기가 낮춘 화소 배율(1 이면 낮추지 않음).
@@ -289,6 +292,8 @@ function resize(): void {
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(viewW, viewH, false);
   post.setSize(viewW, viewH, pixelRatio);
+  // 그림 배경은 그림 밖을 이어 그릴 수 없으니 창 전체 폭에 맞춘다.
+  if (paint.on) fitW = viewW;
   view.resize(fitW, viewH);
   // 왼쪽 fitW 폭에 맞춘 그림을 오른쪽으로 창 끝까지 이어 그린다.
   if (fitW < viewW) view.camera.setViewOffset(fitW, viewH, 0, 0, viewW, viewH);
@@ -298,11 +303,28 @@ function resize(): void {
 resize();
 view.update(0, true);
 
+// ---------- 그림 배경(시안) ----------
+// 주소에 `?paint=1` 을 붙이면 수영장을 안에서 볼 때 방 대신 받은 그림을 깐다.
+const PAINT = params.get('paint') === '1';
+function refreshPaint(): void {
+  if (PAINT && view.isInside && layoutNow === 'pool') {
+    paint.enable(room.group, view, room.bounds);
+    view.setPaint(paint.spec);
+    post.setPaint([room.group], [paint.backdrop, paint.floor]);
+  } else {
+    paint.disable();
+    view.setPaint(null);
+    post.setPaint(null);
+  }
+  needFresh = true;
+}
+
 // ---------- 안에서 보기 ----------
 const INSIDE_KEY = 'godambi.view.inside';
 function setInside(on: boolean, remember = true): void {
   view.setInside(on);
   room.setInside(on);
+  refreshPaint();
   post.setCamera(view.camera);
   resize();
   view.update(0, true);
@@ -382,6 +404,7 @@ function refreshMood(force = false): void {
   background.copy(mood.bg);
   renderer.toneMappingExposure = mood.exposure;
   post.setMood(mood.bloom, mood.night);
+  paint.setNight(mood.night);
   bridge.night.emit(mood.night);
   setRestNight(mood.night > 0.5);
   needFresh = true;
@@ -1652,6 +1675,7 @@ function buildStage(next: RoomName): void {
   characters.clear();
   lookKeys.clear();
   speciesOf.clear();
+  paint.disable(true);
   scene.remove(room.group);
   disposeTree(room.group);
 
@@ -1666,6 +1690,7 @@ function buildStage(next: RoomName): void {
   collectLiftBars();
   view.setBounds(room.bounds, room.face);
   room.setInside(view.isInside);
+  refreshPaint();
   hand.setBounds(room.bounds);
   placeHandDoor();
   sim = makeSim();

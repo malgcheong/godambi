@@ -187,10 +187,16 @@ const POSTER_FRAGMENT = /* glsl */ `
   uniform float flatten;
   uniform vec3 ink;
   uniform float inkStrength;
+  uniform float paint;
   varying vec2 vUv;
 
   void main() {
     vec3 col = texture2D(tDiffuse, vUv).rgb;
+    // 그림 배경(시안): 캐릭터가 아닌 곳은 그림 그대로 둔다(단계 음영도 선도 넣지 않는다).
+    if (paint > 0.5 && texture2D(tNormal, vUv).a < 0.5) {
+      gl_FragColor = vec4(col, 1.0);
+      return;
+    }
 
     // 밝기를 단계로 끊는다(방 안만. 배경과 방 밑 그림자는 부드럽게 둔다). 단계 사이는 좁게 이어서 계단 가장자리가 지글거리지 않게 한다.
     float d = texture2D(tDepth, vUv).r;
@@ -229,6 +235,9 @@ const POSTER_FRAGMENT = /* glsl */ `
 
 class PosterPass extends Pass {
   hidden: THREE.Object3D[] = [];
+  // 그림 배경(시안): 가리기만 하는 것(방)과 아예 빼는 것(그림 판).
+  occluders: THREE.Object3D[] | null = null;
+  skipped: THREE.Object3D[] = [];
   private readonly normals = new THREE.WebGLRenderTarget(4, 4, { depthTexture: new THREE.DepthTexture(4, 4) });
   private readonly normalMaterial = new THREE.MeshNormalMaterial();
   private readonly material = new THREE.ShaderMaterial({
@@ -242,6 +251,7 @@ class PosterPass extends Pass {
       flatten: { value: 0.6 },
       ink: { value: new THREE.Color(0x2a2622) },
       inkStrength: { value: 0.9 },
+      paint: { value: 0 },
     },
     vertexShader: QUAD_VERTEX,
     fragmentShader: POSTER_FRAGMENT,
@@ -276,12 +286,13 @@ class PosterPass extends Pass {
 
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
     const restore: THREE.Object3D[] = [];
-    for (const object of this.hidden) {
+    for (const object of this.occluders ? [...this.hidden, ...this.skipped] : this.hidden) {
       if (object.visible) {
         object.visible = false;
         restore.push(object);
       }
     }
+    this.material.uniforms.paint.value = this.occluders ? 1 : 0;
     const background = this.scene.background;
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.getClearColor(this.clearColor);
@@ -289,10 +300,21 @@ class PosterPass extends Pass {
     this.scene.background = null;
     this.scene.overrideMaterial = this.normalMaterial;
     renderer.shadowMap.autoUpdate = false;
-    renderer.setClearColor(0x8080ff, 1);
+    renderer.setClearColor(0x8080ff, this.occluders ? 0 : 1);
     renderer.setRenderTarget(this.normals);
     renderer.clear();
     renderer.render(this.scene, this.camera);
+    if (this.occluders) {
+      // 깊이는 방까지 넣은 채로 두고, 색(면 방향)은 캐릭터만 다시 그린다. 알파가 0 인 곳이 그림이다.
+      const auto = renderer.autoClear;
+      renderer.clear(true, false, false);
+      const shown = this.occluders.filter((object) => object.visible);
+      for (const object of shown) object.visible = false;
+      renderer.autoClear = false;
+      renderer.render(this.scene, this.camera);
+      renderer.autoClear = auto;
+      for (const object of shown) object.visible = true;
+    }
     this.scene.overrideMaterial = null;
     this.scene.background = background;
     renderer.shadowMap.autoUpdate = shadows;
@@ -365,6 +387,8 @@ export interface Post {
   setCamera(camera: THREE.Camera): void;
   setSize(width: number, height: number, pixelRatio: number): void;
   setMood(bloom: number, night: number): void;
+  // 그림 배경(시안): 가리기만 하는 것과 빼는 것을 알린다. null 이면 끈다.
+  setPaint(occluders: THREE.Object3D[] | null, skipped?: THREE.Object3D[]): void;
   // 그늘 계산에서 뺄 것을 등록한다.
   excludeFromAO(objects: THREE.Object3D[]): void;
 }
@@ -437,6 +461,11 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, fi
       ao.camera = next;
       ao.gtaoMaterial.defines.PERSPECTIVE_CAMERA = (next as THREE.PerspectiveCamera).isPerspectiveCamera ? 1 : 0;
       ao.gtaoMaterial.needsUpdate = true;
+    },
+    setPaint(occluders, skipped = []) {
+      if (!poster) return;
+      poster.occluders = occluders;
+      poster.skipped = skipped;
     },
     setAO(enabled) {
       ao.enabled = enabled && options.ao && !options.poster;

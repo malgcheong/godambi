@@ -39,6 +39,8 @@ export class DioramaCamera {
   // 안에서 볼 때 고개를 돌린 만큼(x: 왼쪽으로, y: 위로. 라디안).
   private readonly turn = new THREE.Vector2();
   private readonly turnTarget = new THREE.Vector2();
+  // 그림 배경(시안): 그림이 덮는 시야각의 절반(라디안). 있으면 그림 밖이 보이지 않게 시야와 고개를 묶는다.
+  private paint: { halfH: number; halfV: number } | null = null;
   // 카메라가 있는 쪽(수평 방향).
   readonly side: [number, number] = [Math.sin(YAW), Math.cos(YAW)];
   private readonly dir = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH));
@@ -193,7 +195,34 @@ export class DioramaCamera {
     this.clamp();
   }
 
+  setPaint(paint: { halfH: number; halfV: number } | null): void {
+    this.paint = paint;
+    this.clampTurn();
+  }
+
+  // 그림 배경 판을 눈앞 `dist` 거리에, 고개를 돌리지 않았을 때의 시야에 꼭 맞게 놓는다.
+  placeBackdrop(mesh: THREE.Object3D, dist: number, halfH: number, halfV: number): void {
+    const eye = new THREE.Vector3();
+    const base = this.eyeSpot(eye);
+    mesh.rotation.set(-EYE_DIP, base, 0, 'YXZ');
+    mesh.updateMatrix();
+    const dir = new THREE.Vector3(0, 0, -1).applyEuler(mesh.rotation);
+    mesh.position.copy(eye).addScaledVector(dir, dist);
+    mesh.scale.set(2 * dist * Math.tan(halfH), 2 * dist * Math.tan(halfV), 1);
+  }
+
   private clampTurn(): void {
+    if (this.paint) {
+      const half = this.eyeFov() / 2;
+      const viewV = Math.atan(Math.tan(half) / this.zoomTarget);
+      const viewH = Math.atan((Math.tan(half) * this.aspect) / this.zoomTarget);
+      // 고개를 비스듬히 돌리면 모서리가 먼저 그림 밖으로 나가므로 조금 덜 돌게 한다.
+      const yaw = Math.max(0, (this.paint.halfH - viewH) * 0.86);
+      const pitch = Math.max(0, (this.paint.halfV - viewV) * 0.86);
+      this.turnTarget.x = Math.min(yaw, Math.max(-yaw, this.turnTarget.x));
+      this.turnTarget.y = Math.min(pitch, Math.max(-pitch, this.turnTarget.y));
+      return;
+    }
     // 당겨 볼수록 더 멀리 돌릴 수 있다.
     const more = (this.zoomTarget - 1) * 0.18;
     this.turnTarget.x = Math.min(TURN_YAW + more, Math.max(-TURN_YAW - more, this.turnTarget.x));
@@ -203,6 +232,7 @@ export class DioramaCamera {
   // 안에서 볼 때의 세로 시야각: 가로로 넓게 보이도록 화면 비율에 맞춘다.
   private eyeFov(): number {
     const v = 2 * Math.atan(Math.tan(EYE_WIDE / 2) / Math.max(0.3, this.aspect));
+    if (this.paint) return Math.min(v, 2 * this.paint.halfV);
     return Math.min(64 * (Math.PI / 180), Math.max(40 * (Math.PI / 180), v));
   }
 

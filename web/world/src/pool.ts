@@ -308,6 +308,7 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   ctx.fixtures.glows.push({ material: waterMat, day: 0, night: 0.55 });
   const water = put(g, new THREE.PlaneGeometry(L, Wd), waterMat, [cx, WATER_Y, cz], { rot: [-Math.PI / 2, 0, 0], cast: false });
   water.userData.noAO = true;
+  water.userData.paintWater = true;
   water.renderOrder = 2;
   ctx.fixtures.tickers.push((time) => {
     ripples.offset.set(time * 0.035, Math.sin(time * 0.31) * 0.06);
