@@ -439,6 +439,7 @@ export function App() {
   const [night, setNight] = useState(false);
   // 지금 그리는 방(버튼에 없는 배치면 null: 사무실은 꾸미기 버튼이 보인다).
   const [currentRoom, setCurrentRoom] = useState<RoomName | null>(null);
+  const [inside, setInside] = useState(false);
   // 왼쪽에 보이는 것: 사무실, 리포트, 설정, 사용량.
   const [view, setView] = useState<'room' | 'reports' | 'notes' | 'usage' | 'settings'>('room');
   // 처음 쓰는 사람 안내를 닫았는지(이 기기에 기억한다).
@@ -543,6 +544,7 @@ export function App() {
       }, true),
       bridge.night.on((amount) => setNight(amount > 0.5), true),
       bridge.room.on(setCurrentRoom, true),
+      bridge.inside.on(setInside, true),
       // 사무실의 화이트보드를 누르면 리포트를 연다(휴대폰·아이패드 폭에서는 떠 있던 대화를 닫는다).
       bridge.roomAction.on((action) => {
         if (action !== 'reports') return;
@@ -852,6 +854,11 @@ export function App() {
           />
           {/* 탭·서버·종 다음 줄에 사용량 표 하나(도구마다 칸을 따로 두면 줄이 들쭉날쭉해진다). */}
           <UsageTable claude={rateLimit} codex={codexRateLimit} onOpen={() => changeView(view === 'usage' ? 'room' : 'usage')} />
+          {view === 'room' && !decorating && (
+            <button type="button" className="usage decor-open" onClick={() => bridge.insideSet.emit(!inside)}>
+              {inside ? '위에서 보기' : '안에서 보기'}
+            </button>
+          )}
           {view === 'room' && !decorating && currentRoom === null && (
             <button type="button" className="usage decor-open" title="가구를 옮기고 색을 바꿔요" onClick={startDecor}>
               꾸미기

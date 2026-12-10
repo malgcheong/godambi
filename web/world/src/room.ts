@@ -55,6 +55,10 @@ export interface Room {
   nav: NavGrid;
   spots: Record<SpotKind, Spot[]>;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; height: number };
+  // 해가 드는 창이 난 벽. 안에서 볼 때 이 벽을 마주 본다.
+  face: WallName;
+  // 안에서 보기: 위에서 볼 때는 없는 천장과 맞은편 벽을 채운다.
+  setInside(on: boolean): void;
   applyMood(mood: Mood): void;
   setShadowDetail(scale: number): void;
   tick(time: number, dt: number): void;
@@ -222,6 +226,8 @@ function flickerPhoto(set: PhotoSky, count: number): void {
 // 그림 한 장이 덮는 벽 길이(창 높이가 SKY_SPAN_H 일 때)와 그때의 창 높이.
 const SKY_SPAN_W = 6.4;
 const SKY_SPAN_H = 3;
+// 받은 그림의 가로:세로.
+const PHOTO_ASPECT = 3;
 // 그림에서 가장 높은 빌딩 머리(높이의 0.7)보다 위, 하늘만 있는 부분의 시작.
 const SKY_ONLY_V = 0.72;
 // 불 켜진 창 둘레의 번짐(그림 픽셀).
@@ -749,6 +755,14 @@ export function buildRoom(scene: SceneDef): Room {
     return { group: g, live: l, along: (at) => at, from: -W / 2, to: W / 2 };
   }
 
+  // 벽마다 창이 차지하는 구간(가운데와 길이). 받은 창밖 그림을 이 구간에 한 장으로 펼친다.
+  const skyRange = {} as Record<WallName, { mid: number; span: number }>;
+  for (const name of ['left', 'back'] as const) {
+    const on = scene.room.windows.filter((w) => w.wall === name);
+    const lo = Math.min(...on.map((w) => frames[name].along(w.at) - w.width / 2));
+    const hi = Math.max(...on.map((w) => frames[name].along(w.at) + w.width / 2));
+    skyRange[name] = on.length > 0 ? { mid: (lo + hi) / 2, span: hi - lo + 0.4 } : { mid: 0, span: SKY_SPAN_W };
+  }
   const skyMats: THREE.MeshStandardMaterial[] = [];
   const cityLights: THREE.MeshBasicMaterial[] = [];
   const cityMats: THREE.MeshStandardMaterial[] = [];
@@ -942,9 +956,18 @@ export function buildRoom(scene: SceneDef): Room {
   function addScenery(l: THREE.Group, make: () => THREE.BufferGeometry, pos: [number, number, number], x: number, w: number, h: number, both: boolean, v0 = 0): void {
     const photo = SKY_IMG ? photoSky() : null;
     const { sky, lights, city } = photo ? { sky: photo.daySky, lights: photo.lights, city: photo.dayCity } : skyTexture();
-    const span = SKY_SPAN_W * (h / SKY_SPAN_H);
-    const u0 = (x - w / 2) / span;
-    const u1 = (x + w / 2) / span;
+    let span = SKY_SPAN_W * (h / SKY_SPAN_H);
+    let u0 = (x - w / 2) / span;
+    let u1 = (x + w / 2) / span;
+    let v1 = 1;
+    if (photo) {
+      // 받은 그림은 그 벽의 창 전체에 한 장을 펼친다(되풀이하면 뒤집힌 그림이 맞붙어 보인다). 비율이 맞게 위쪽 하늘을 잘라 낸다.
+      const range = skyRange[l === frames.left.live ? 'left' : 'back'];
+      span = range.span;
+      u0 = (x - w / 2 - range.mid) / span + 0.5;
+      u1 = (x + w / 2 - range.mid) / span + 0.5;
+      if (v0 === 0) v1 = Math.min(1, (h * PHOTO_ASPECT) / span);
+    }
     const side = both ? THREE.DoubleSide : THREE.FrontSide;
     const skyMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: sky, emissiveIntensity: 1, roughness: 1, side });
     skyMats.push(skyMat);
@@ -974,7 +997,7 @@ export function buildRoom(scene: SceneDef): Room {
     for (const [material, order] of layers) {
       const geo = make();
       const uv = geo.attributes.uv as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (1 - v0) * uv.getY(i));
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i));
       const mesh = put(l, geo, material, pos, { cast: false, receive: false });
       if (order > 0) {
         mesh.renderOrder = order;
@@ -1253,7 +1276,9 @@ export function buildRoom(scene: SceneDef): Room {
   const merged = mergeStatic(fixed);
   group.add(merged, live);
 
+  const shellMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   const applyMood = (m: Mood): void => {
+    shellMat.emissiveIntensity = 0.5 * (1 - 0.8 * m.night);
     hemi.color.copy(m.hemiSky);
     hemi.groundColor.copy(m.hemiGround);
     hemi.intensity = m.hemiInt;
@@ -1325,12 +1350,53 @@ export function buildRoom(scene: SceneDef): Room {
     for (const ticker of fixtures.tickers) ticker(time, dt);
   };
 
+  // ---------- 안에서 볼 때만 보이는 천장과 벽 ----------
+  // 주광이 위·앞에서 오므로 그림자는 드리우지 않는다(드리우면 방이 통째로 어두워진다).
+  const shell = new THREE.Group();
+  shell.visible = false;
+  // 빛을 등진 면이라 그대로 두면 검게 죽는다. 벽 색으로 스스로 조금 밝게 한다(밝기는 applyMood 가 낮밤에 맞춘다).
+  shellMat.color.copy(wallMat.color);
+  shellMat.emissive.copy(wallMat.color);
+  // 보는 쪽(카메라가 선 쪽)으로 방을 lip 만큼 더 이어 붙인다. 고개를 돌려도 바닥 끝이나 빈 곳이 보이지 않는다.
+  const lip = 4;
+  const back = sunWall === 'back';
+  const lx = back ? 0 : lip;
+  const lz = back ? lip : 0;
+  put(shell, box(W + T + lx, 0.14, D + T + lz), shellMat, [-T / 2 + lx / 2, H + 0.07, -T / 2 + lz / 2], { cast: false });
+  const shellRight = put(shell, box(T, H, D + T + lz), shellMat, [W / 2 + T / 2, H / 2, -T / 2 + lz / 2], { cast: false });
+  const shellFront = put(shell, box(W + T + lx, H, T), shellMat, [-T / 2 + lx / 2, H / 2, D / 2 + T / 2], { cast: false });
+  // 있던 벽도 같은 길이만큼 잇는다.
+  if (back) put(shell, box(T, H, lip), shellMat, [-W / 2 - T / 2, H / 2, D / 2 + lip / 2], { cast: false });
+  else put(shell, box(lip, H, T), shellMat, [W / 2 + lip / 2, H / 2, -D / 2 - T / 2], { cast: false });
+  // 바닥: 무늬가 끊기지 않게 원래 바닥과 같은 좌표로 잇는다.
+  const more = new THREE.PlaneGeometry(back ? W : lip, back ? lip : D);
+  more.rotateX(-Math.PI / 2);
+  more.translate(back ? 0 : W / 2 + lip / 2, 0, back ? D / 2 + lip / 2 : 0);
+  {
+    const at = more.attributes.position as THREE.BufferAttribute;
+    const uv = more.attributes.uv as THREE.BufferAttribute;
+    // 수영장 바닥은 세계 좌표를, 나무 바닥은 방 크기에 맞춘 0~1 을 무늬 좌표로 쓴다.
+    for (let i = 0; i < uv.count; i++) {
+      if (pool) uv.setXY(i, at.getX(i), -at.getZ(i));
+      else uv.setXY(i, at.getX(i) / W + 0.5, 0.5 - at.getZ(i) / D);
+    }
+  }
+  put(shell, more, floorMat, [0, 0, 0], { cast: false });
+  shellRight.visible = sunWall === 'back';
+  shellFront.visible = sunWall === 'left';
+  group.add(shell);
+  const setInside = (on: boolean): void => {
+    shell.visible = on;
+  };
+
   return {
     group,
     fixtures,
     nav,
     spots,
     bounds: { minX: -W / 2, maxX: W / 2, minZ: -D / 2, maxZ: D / 2, height: H },
+    face: sunWall,
+    setInside,
     applyMood,
     setShadowDetail,
     tick,

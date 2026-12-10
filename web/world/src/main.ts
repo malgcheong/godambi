@@ -231,6 +231,7 @@ scene.add(room.group);
 let decor: Decorator | null = null;
 
 const view = new DioramaCamera(room.bounds);
+view.setBounds(room.bounds, room.face);
 // 세로로 긴 휴대폰 화면에서는 방 전체가 너무 작게 보인다. 사람이 모이는 쪽을 당겨서 시작한다(두 손가락으로 줄일 수 있다).
 if (window.innerWidth < 640 && window.innerHeight > window.innerWidth) {
   if (baseDef === HOUSE) view.focus({ x: 1.2, z: 1.0 }, 2.1);
@@ -296,6 +297,35 @@ function resize(): void {
 }
 resize();
 view.update(0, true);
+
+// ---------- 안에서 보기 ----------
+const INSIDE_KEY = 'godambi.view.inside';
+function setInside(on: boolean, remember = true): void {
+  view.setInside(on);
+  room.setInside(on);
+  post.setCamera(view.camera);
+  resize();
+  view.update(0, true);
+  bridge.inside.emit(on);
+  if (remember) {
+    try {
+      localStorage.setItem(INSIDE_KEY, on ? '1' : '0');
+    } catch {
+      // 저장이 막힌 창에서는 기억하지 않는다.
+    }
+  }
+}
+{
+  let remembered = false;
+  try {
+    remembered = localStorage.getItem(INSIDE_KEY) === '1';
+  } catch {
+    remembered = false;
+  }
+  const asked = params.get('view');
+  if (asked === 'inside' || (asked === null && remembered)) setInside(true, false);
+  else bridge.inside.emit(false);
+}
 
 // ---------- 화질 조절기 ----------
 // 프레임 시간이 예산을 계속 넘으면 위에서부터 차례로 켠다(되돌릴 때는 거꾸로).
@@ -757,6 +787,10 @@ const connection = connect(
   },
 );
 bridge.send = (msg) => connection.send(msg);
+bridge.insideSet.on((on) => {
+  setInside(on);
+  pacer.wake();
+});
 bridge.inset.on((width) => {
   rightInset = Math.max(0, Math.round(width));
   resize();
@@ -1630,7 +1664,8 @@ function buildStage(next: RoomName): void {
   pads = sceneDef.room.pads ?? [];
   scene.add(room.group);
   collectLiftBars();
-  view.setBounds(room.bounds);
+  view.setBounds(room.bounds, room.face);
+  room.setInside(view.isInside);
   hand.setBounds(room.bounds);
   placeHandDoor();
   sim = makeSim();

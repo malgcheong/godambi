@@ -89,6 +89,9 @@ export const bridge = {
 
   // 지금 그리는 방(버튼으로 고르는 방일 때만 알린다). 방 바꾸기 버튼이 본다.
   room: new Signal<RoomName>(),
+  // 방을 안에서 보고 있는가(방 → 화면), 그렇게 바꿔 달라(화면 → 방).
+  inside: new Signal<boolean>(),
+  insideSet: new Signal<boolean>(),
 
   // ---- 화면 → 방 ----
   // 「시키기」 를 분류하는 중인가(방은 출입문 위에 「?」 를 띄운다).

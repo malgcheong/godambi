@@ -21,7 +21,7 @@ class SceneRenderPass extends Pass {
 
   constructor(
     private readonly scene: THREE.Scene,
-    private readonly camera: THREE.Camera,
+    public camera: THREE.Camera,
     samples: number,
   ) {
     super();
@@ -253,7 +253,7 @@ class PosterPass extends Pass {
 
   constructor(
     private readonly scene: THREE.Scene,
-    private readonly camera: THREE.Camera,
+    public camera: THREE.Camera,
   ) {
     super();
     this.needsSwap = true;
@@ -361,6 +361,8 @@ export interface Post {
   precompile(): void;
   // 구석 그늘을 켜고 끈다(품질 조절기가 부른다).
   setAO(enabled: boolean): void;
+  // 그리는 카메라를 바꾼다(위에서 보기 ↔ 안에서 보기).
+  setCamera(camera: THREE.Camera): void;
   setSize(width: number, height: number, pixelRatio: number): void;
   setMood(bloom: number, night: number): void;
   // 그늘 계산에서 뺄 것을 등록한다.
@@ -378,10 +380,12 @@ export interface PostOptions {
   poster: boolean;
 }
 
-export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, options: PostOptions): Post {
+export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, firstCamera: THREE.Camera, options: PostOptions): Post {
+  let camera = firstCamera;
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
   const composer = new EffectComposer(renderer, target);
-  composer.addPass(options.msaa > 0 ? new SceneRenderPass(scene, camera, options.msaa) : new RenderPass(scene, camera));
+  const scenePass = options.msaa > 0 ? new SceneRenderPass(scene, camera, options.msaa) : new RenderPass(scene, camera);
+  composer.addPass(scenePass);
 
   const ao = new RoomAOPass(scene, camera);
   ao.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.4, thickness: 1.3, scale: 1.2, samples: options.aoSamples, distanceFallOff: 1, screenSpaceRadius: false });
@@ -425,6 +429,14 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       grade.uniforms.vignette.value = poster ? night * 0.3 : 0.1 + night * 0.4;
       poster?.setNight(night);
       grade.uniforms.saturation.value = 1.08 + night * 0.04;
+    },
+    setCamera(next) {
+      camera = next;
+      scenePass.camera = next;
+      if (poster) poster.camera = next;
+      ao.camera = next;
+      ao.gtaoMaterial.defines.PERSPECTIVE_CAMERA = (next as THREE.PerspectiveCamera).isPerspectiveCamera ? 1 : 0;
+      ao.gtaoMaterial.needsUpdate = true;
     },
     setAO(enabled) {
       ao.enabled = enabled && options.ao && !options.poster;

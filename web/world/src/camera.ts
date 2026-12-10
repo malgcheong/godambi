@@ -10,18 +10,15 @@ const angle = (key: string, base: number): number => {
 };
 const YAW = angle('yaw', 45);
 const PITCH = angle('pitch', 33);
-// 시안(?view=guard): 방 안 높은 자리(라이프가드)에서 원근으로 본다. ?fov= 시야각, ?eye= 눈높이, ?at= 좌우 자리(-1 ~ 1).
-const GUARD = QUERY.get('view') === 'guard';
-const num = (key: string, base: number): number => {
-  const v = Number(QUERY.get(key));
-  return QUERY.has(key) && Number.isFinite(v) ? v : base;
-};
-const GUARD_FOV = num('fov', 62);
-const GUARD_EYE = num('eye', 2.3);
-const GUARD_AT = num('at', 0.55);
-// 보는 곳(?tx=·?tz=, -1 ~ 1). 적지 않으면 창문 벽을 본다.
-const GUARD_TX = num('tx', -GUARD_AT * 0.25);
-const GUARD_TZ = num('tz', -1);
+// 안에서 보기: 창 맞은편 벽 자리의 높은 곳(관람석)에서 원근으로 본다.
+const EYE_OUT = 2.6;
+const EYE_DIP = 17 * (Math.PI / 180);
+const EYE_WIDE = 84 * (Math.PI / 180);
+const TURN_YAW = 0.5;
+const TURN_UP = 0.3;
+const TURN_DOWN = 0.2;
+const EYE_MAX_ZOOM = 3;
+export type Face = 'back' | 'left';
 const DISTANCE = 30;
 const MAX_ZOOM = 4.2;
 const MIN_ZOOM = 0.82;
@@ -35,7 +32,13 @@ export interface Bounds {
 }
 
 export class DioramaCamera {
-  readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera = GUARD ? new THREE.PerspectiveCamera(GUARD_FOV, 1, 0.1, 80) : new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
+  private readonly top = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
+  private readonly eye = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
+  private inside = false;
+  private face: Face = 'back';
+  // 안에서 볼 때 고개를 돌린 만큼(x: 왼쪽으로, y: 위로. 라디안).
+  private readonly turn = new THREE.Vector2();
+  private readonly turnTarget = new THREE.Vector2();
   // 카메라가 있는 쪽(수평 방향).
   readonly side: [number, number] = [Math.sin(YAW), Math.cos(YAW)];
   private readonly dir = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH));
@@ -54,9 +57,47 @@ export class DioramaCamera {
     this.setBounds(bounds);
   }
 
+  get camera(): THREE.OrthographicCamera | THREE.PerspectiveCamera {
+    return this.inside ? this.eye : this.top;
+  }
+
+  get isInside(): boolean {
+    return this.inside;
+  }
+
+  // 위에서 보기와 안에서 보기를 바꾼다. 바꾼 뒤 resize 를 불러 다시 맞춘다.
+  setInside(on: boolean): void {
+    this.inside = on;
+    this.zoom = this.zoomTarget = 1;
+    this.turn.set(0, 0);
+    this.turnTarget.set(0, 0);
+    this.center.copy(this.home);
+    this.centerTarget.copy(this.home);
+    this.aimSide();
+    this.apply();
+  }
+
+  // 카메라가 있는 쪽을 맞춘다(캐릭터가 카메라를 볼 때 쓴다).
+  private aimSide(): void {
+    if (!this.inside) {
+      this.side[0] = Math.sin(YAW);
+      this.side[1] = Math.cos(YAW);
+    } else if (this.face === 'back') {
+      this.side[0] = 0;
+      this.side[1] = 1;
+    } else {
+      this.side[0] = 1;
+      this.side[1] = 0;
+    }
+  }
+
   // 방이 바뀌었다: 새 방 한가운데를 전체 보기로 잡는다(이어서 resize 를 불러 배율을 다시 맞춘다).
-  setBounds(bounds: Bounds): void {
+  setBounds(bounds: Bounds, face: Face = 'back'): void {
     this.bounds = bounds;
+    this.face = face;
+    this.turn.set(0, 0);
+    this.turnTarget.set(0, 0);
+    this.aimSide();
     this.home.set((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
     this.center.copy(this.home);
     this.centerTarget.copy(this.home);
@@ -109,6 +150,19 @@ export class DioramaCamera {
   // 휠: 커서 아래 지점이 제자리에 있도록 확대한다. `nx`, `ny` 는 -1 ~ 1 의 화면 좌표.
   zoomBy(factor: number, nx: number, ny: number): void {
     const before = this.zoomTarget;
+    if (this.inside) {
+      const after = Math.min(EYE_MAX_ZOOM, Math.max(1, before * factor));
+      if (after === before) return;
+      // 커서 쪽으로 고개를 조금 돌려, 가리킨 곳이 커지게 한다.
+      const halfV = Math.atan(Math.tan(this.eyeFov() / 2));
+      const halfH = Math.atan(Math.tan(halfV) * this.aspect);
+      const shift = 1 / before - 1 / after;
+      this.zoomTarget = after;
+      this.turnTarget.x -= nx * halfH * shift;
+      this.turnTarget.y += ny * halfV * shift;
+      this.clampTurn();
+      return;
+    }
     const after = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, before * factor));
     if (after === before) return;
     const halfH = this.fitHeight / 2;
@@ -121,6 +175,13 @@ export class DioramaCamera {
 
   // 끌기: 화면 픽셀만큼 방을 민다.
   dragBy(dxPixels: number, dyPixels: number, viewHeight: number): void {
+    if (this.inside) {
+      const perPixel = this.eyeFov() / this.zoomTarget / Math.max(1, viewHeight);
+      this.turnTarget.x += dxPixels * perPixel;
+      this.turnTarget.y += dyPixels * perPixel;
+      this.clampTurn();
+      return;
+    }
     const unitsPerPixel = this.fitHeight / this.zoomTarget / Math.max(1, viewHeight);
     this.pan(-dxPixels * unitsPerPixel, dyPixels * unitsPerPixel);
   }
@@ -130,6 +191,31 @@ export class DioramaCamera {
     this.centerTarget.addScaledVector(this.right, rightUnits);
     this.centerTarget.addScaledVector(this.forward, upUnits / Math.sin(PITCH));
     this.clamp();
+  }
+
+  private clampTurn(): void {
+    // 당겨 볼수록 더 멀리 돌릴 수 있다.
+    const more = (this.zoomTarget - 1) * 0.18;
+    this.turnTarget.x = Math.min(TURN_YAW + more, Math.max(-TURN_YAW - more, this.turnTarget.x));
+    this.turnTarget.y = Math.min(TURN_UP, Math.max(-TURN_DOWN - more, this.turnTarget.y));
+  }
+
+  // 안에서 볼 때의 세로 시야각: 가로로 넓게 보이도록 화면 비율에 맞춘다.
+  private eyeFov(): number {
+    const v = 2 * Math.atan(Math.tan(EYE_WIDE / 2) / Math.max(0.3, this.aspect));
+    return Math.min(64 * (Math.PI / 180), Math.max(40 * (Math.PI / 180), v));
+  }
+
+  // 안에서 볼 때 눈의 자리와 기본으로 보는 방향(y 축 회전).
+  private eyeSpot(out: THREE.Vector3): number {
+    const b = this.bounds;
+    const y = Math.min(2.4, b.height * 0.7);
+    if (this.face === 'back') {
+      out.set((b.minX + b.maxX) / 2, y, b.maxZ + EYE_OUT);
+      return 0;
+    }
+    out.set(b.maxX + EYE_OUT, y, (b.minZ + b.maxZ) / 2);
+    return Math.PI / 2;
   }
 
   private clamp(): void {
@@ -147,6 +233,20 @@ export class DioramaCamera {
     if (!target) {
       this.zoomTarget = 1;
       this.centerTarget.copy(this.home);
+      this.turnTarget.set(0, 0);
+      return;
+    }
+    if (this.inside) {
+      // 그쪽으로 고개를 돌리고 조금 당긴다.
+      const eye = new THREE.Vector3();
+      const base = this.eyeSpot(eye);
+      const dx = target.x - eye.x;
+      const dz = target.z - eye.z;
+      let yaw = Math.atan2(-dx, -dz) - base;
+      yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      this.zoomTarget = Math.min(EYE_MAX_ZOOM, Math.max(1, zoom * 0.8));
+      this.turnTarget.set(yaw, -Math.atan2(eye.y - 0.75, Math.hypot(dx, dz)) + EYE_DIP);
+      this.clampTurn();
       return;
     }
     this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
@@ -158,12 +258,13 @@ export class DioramaCamera {
   // 부드럽게 따라간다. `instant` 면 바로 맞춘다. 아직 움직이는 중이면 true 를 돌려준다.
   update(dt: number, instant = false): boolean {
     const zoomGap = Math.abs(this.zoomTarget - this.zoom);
-    const centerGap = this.center.distanceTo(this.centerTarget);
+    const centerGap = this.center.distanceTo(this.centerTarget) + this.turn.distanceTo(this.turnTarget);
     if (zoomGap < 1e-4 && centerGap < 1e-4) return false;
     // 거의 다 왔으면 딱 맞춰 끝낸다(끝없이 조금씩 다가가며 그리지 않도록).
     const k = instant || (zoomGap < 0.002 && centerGap < 0.004) ? 1 : 1 - Math.exp(-dt * 10);
     this.zoom += (this.zoomTarget - this.zoom) * k;
     this.center.lerp(this.centerTarget, k);
+    this.turn.lerp(this.turnTarget, k);
     this.apply();
     return k < 1;
   }
@@ -177,14 +278,11 @@ export class DioramaCamera {
     const halfW = halfH * this.aspect;
     const cam = this.camera;
     if (cam instanceof THREE.PerspectiveCamera) {
-      // 앞쪽(벽 없는 쪽) 가장자리 안쪽에 서서 창문 벽을 본다.
-      const b = this.bounds;
-      const midX = (b.minX + b.maxX) / 2;
-      const halfX = (b.maxX - b.minX) / 2;
+      const base = this.eyeSpot(cam.position);
       cam.aspect = this.aspect;
+      cam.fov = this.eyeFov() * (180 / Math.PI);
       cam.zoom = this.zoom;
-      cam.position.set(midX + halfX * GUARD_AT, GUARD_EYE, b.maxZ - 0.3);
-      cam.lookAt(midX + halfX * GUARD_TX, GUARD_EYE * 0.45, ((b.minZ + b.maxZ) / 2) + ((b.maxZ - b.minZ) / 2) * GUARD_TZ);
+      cam.rotation.set(-EYE_DIP + this.turn.y, base + this.turn.x, 0, 'YXZ');
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
       return;
