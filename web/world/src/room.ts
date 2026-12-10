@@ -9,7 +9,7 @@ import { POOL_CATALOG, tubHole } from './furniture-pool';
 import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
-import { SKIN, skinTexture, skinWall } from './skin';
+import { SKIN, leanPlane, lightMat, paneLight, skinTexture, skinWall, streakLight } from './skin';
 import { DEG, PAL, box, canvasTexture, cyl, ball, glowMat, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
@@ -698,10 +698,10 @@ export function buildRoom(scene: SceneDef): Room {
     floor = put(live, deck, floorMat, [0, 0, 0], { cast: false });
     if (SKIN) {
       // 따뜻한 햇빛과 섞이면 분홍빛이 돌아, 찬 색을 조금 곱하고 그림 색으로 살짝 밝힌다.
-      floorMat.color.set(0xe4eeff);
+      floorMat.color.set(0xc2d6fa);
       floorMat.emissive.set(0xdfe8ff);
       floorMat.emissiveMap = tiles;
-      lifts.push({ material: floorMat, gain: 0.2 });
+      lifts.push({ material: floorMat, gain: 0.16 });
     }
     buildPool(pool, ctx);
   } else {
@@ -742,8 +742,9 @@ export function buildRoom(scene: SceneDef): Room {
   // ---------- 벽 ----------
   const wallMat = SKIN && pool ? skinWall(3.2) : mat(scene.style?.wall ?? PAL.wall, { rough: 0.95 });
   if (SKIN && pool) {
+    wallMat.color.set(0xd2e0ff);
     wallMat.emissive.set(0xffffff);
-    lifts.push({ material: wallMat, gain: 0.28 });
+    lifts.push({ material: wallMat, gain: 0.22 });
   }
   const capMat = mat(PAL.wallCap, { rough: 0.95 });
   const trimMat = mat(PAL.wallTrim, { rough: 0.8 });
@@ -1218,6 +1219,44 @@ export function buildRoom(scene: SceneDef): Room {
     return { def, geo };
   });
 
+  // 그림 질감: 벽에 든 창 모양 햇빛과, 젖은 바닥에 비친 창을 빛 판으로 덧그린다(낮에만 보인다).
+  const lightDecals: Array<{ material: THREE.MeshBasicMaterial; gain: number; tint: THREE.Color }> = [];
+  const sunPatch = lightMat(paneLight());
+  const skyStreak = lightMat(streakLight());
+  const decal = (parent: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Material, pos: [number, number, number], rot: [number, number, number]): void => {
+    const mesh = put(parent, geo, material, pos, { rot, cast: false, receive: false });
+    mesh.userData.noAO = true;
+    mesh.renderOrder = 4;
+  };
+  const STREAK_REACH = 3.2;
+  const streakTails: Array<{ geo: THREE.BufferGeometry; at: [number, number, number] }> = [];
+  if (SKIN && pool && sunBack) {
+    lightDecals.push({ material: sunPatch, gain: 0.62, tint: new THREE.Color(1, 0.84, 0.62) }, { material: skyStreak, gain: 0.46, tint: new THREE.Color(1, 0.93, 0.85) });
+    // 왼쪽 벽: 뒤 창으로 든 해가 비스듬히 떨어진 조각 둘.
+    decal(live, leanPlane(1.7, 2.3, 0.7), sunPatch, [-W / 2 + 0.012, 1.55, -3.6], [0, Math.PI / 2, 0]);
+    decal(live, leanPlane(1.3, 1.7, 0.45), sunPatch, [-W / 2 + 0.012, 1.15, -1.85], [0, Math.PI / 2, 0]);
+    // 앞쪽 물가 바닥: 뒤 창이 길게 비친다.
+    const [, , , poolFront] = pool.rect;
+    for (const w of litWindows) {
+      if (w.bottom > 1) continue;
+      // 안에서 볼 때 이어지는 앞바닥까지 한 줄로 뻗는다(방 안쪽 토막과 앞바닥 토막이 그림을 나눠 쓴다).
+      const z0s = poolFront + 0.3;
+      const mid = D / 2;
+      const z1s = D / 2 + STREAK_REACH;
+      const cut = 1 - (mid - z0s) / (z1s - z0s);
+      const near = new THREE.PlaneGeometry(w.width - 0.2, mid - z0s);
+      const far = new THREE.PlaneGeometry(w.width - 0.2, z1s - mid);
+      const uvNear = near.attributes.uv as THREE.BufferAttribute;
+      const uvFar = far.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < 4; i++) {
+        uvNear.setY(i, cut + uvNear.getY(i) * (1 - cut));
+        uvFar.setY(i, uvFar.getY(i) * cut);
+      }
+      decal(live, near, skyStreak, [w.at, 0.006, (z0s + mid) / 2], [-Math.PI / 2, 0, 0]);
+      streakTails.push({ geo: far, at: [w.at, 0.006, (mid + z1s) / 2] });
+    }
+  }
+
   const sunDir = new THREE.Vector3();
   const updateSun = (elev: number): void => {
     // 뒤 벽의 높은 창으로 드는 해는 더 가파르게 내리쬔다(빛 조각이 벽에서 너무 멀리 가지 않게).
@@ -1331,7 +1370,12 @@ export function buildRoom(scene: SceneDef): Room {
       lightMat.opacity = dusk;
       lightMat.visible = SKY_IMG ? dusk > 0.01 : m.night > 0.02;
     }
-    shaftMat.color.copy(m.sunColor).multiplyScalar(0.036 * m.shaft);
+    shaftMat.color.copy(m.sunColor).multiplyScalar(0.036 * m.shaft * (SKIN && pool ? 2.4 : 1));
+    for (const d of lightDecals) {
+      const level = Math.min(1.2, m.sunInt / 7);
+      d.material.color.copy(m.sunColor).multiply(d.tint).multiplyScalar(d.gain * level);
+      d.material.visible = level > 0.02;
+    }
     shaftMat.visible = m.shaft > 0.01;
     for (const glow of fixtures.glows) {
       glow.material.emissiveIntensity = glow.day + (glow.night - glow.day) * m.lamp;
@@ -1457,6 +1501,9 @@ export function buildRoom(scene: SceneDef): Room {
       }
     }
     put(shell, box(0.035, 0.13, D + lz), trimMat, [W / 2 - 0.0175, 0.065, lz / 2], { cast: false });
+    // 그림 질감: 오른쪽 창으로 든 빛이 바닥에 떨어진 조각(온수탕 자리는 비운다).
+    for (const tail of streakTails) decal(shell, tail.geo, skyStreak, tail.at, [-Math.PI / 2, 0, 0]);
+    if (SKIN) for (const zc of [-3.1, 3.7]) decal(shell, leanPlane(rw - 0.2, 2.4, -0.8), sunPatch, [W / 2 - 1.9, 0.006, zc], [-Math.PI / 2, 0, Math.PI / 2]);
   }
   group.add(shell);
   const setInside = (on: boolean): void => {

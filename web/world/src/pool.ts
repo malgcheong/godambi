@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { BuildCtx } from './furniture';
 import { box, canvasTexture, cyl, mat, put, rbox } from './kit';
 import type { PoolDef } from './scene-data';
-import { SKIN, skinTexture } from './skin';
+import { SKIN, glintLight, skinTexture } from './skin';
 
 // 물 윗면 높이(바닥보다 조금 낮다).
 export const WATER_Y = -0.07;
@@ -312,8 +312,19 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   water.userData.noAO = true;
   water.userData.paintWater = true;
   water.renderOrder = 2;
+  // 그림 질감: 물 위에 햇빛 반짝임을 얹는다(밤에는 거의 꺼진다).
+  const glints = SKIN ? glintLight() : null;
+  if (glints) {
+    glints.repeat.set(L / 3, Wd / 3);
+    const glintMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: glints, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    ctx.fixtures.glows.push({ material: glintMat, day: 1.5, night: 0.2 });
+    const shine = put(g, new THREE.PlaneGeometry(L, Wd), glintMat, [cx, WATER_Y + 0.004, cz], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+    shine.userData.noAO = true;
+    shine.renderOrder = 3;
+  }
   ctx.fixtures.tickers.push((time) => {
     ripples.offset.set(time * 0.035, Math.sin(time * 0.31) * 0.06);
+    glints?.offset.set(-time * 0.02, time * 0.012);
     ropes.forEach((rope, i) => {
       rope.position.y = WATER_Y + 0.012 + 0.006 * Math.sin(time * 1.7 + i * 1.3);
     });

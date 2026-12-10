@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { Paint } from './paint';
+import { SKIN } from './skin';
 import { onViewSize, viewSize } from './viewport';
 import { bridge } from './bridge';
 import { mountUi } from './ui/mount';
@@ -404,7 +405,7 @@ function refreshMood(force = false): void {
   decor?.applyMood(mood);
   background.copy(mood.bg);
   renderer.toneMappingExposure = mood.exposure;
-  post.setMood(mood.bloom, mood.night);
+  post.setMood(mood.bloom + (SKIN ? 0.16 * (1 - mood.night) : 0), mood.night);
   paint.setNight(mood.night);
   bridge.night.emit(mood.night);
   setRestNight(mood.night > 0.5);
