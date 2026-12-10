@@ -342,8 +342,9 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
       const z = z0 + laneW * (pool.lanes - n - 0.5) - 0.42;
       const sign = new THREE.Group();
       sign.position.set(x1 + 0.5, 0, z);
-      // 카메라(45도)를 조금 비껴 보게 세워 A 자로 벌어진 옆모습이 보이게 한다.
-      sign.rotation.y = Math.PI / 4 - 0.55;
+      // 앞면이 수영장 바깥(물가를 걷는 사람 쪽)을 본다.
+      sign.rotation.y = Math.PI / 2;
+      sign.scale.setScalar(0.6);
       g.add(sign);
       for (const side of [1, -1]) {
         // 두 판이 꼭대기에서 만나 아래로 벌어진다.
