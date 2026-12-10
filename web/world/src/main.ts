@@ -304,12 +304,13 @@ resize();
 view.update(0, true);
 
 // ---------- 그림 배경(시안) ----------
-// 주소에 `?paint=1` 을 붙이면 수영장을 안에서 볼 때 방 대신 받은 그림을 깐다.
-const PAINT = params.get('paint') === '1';
+// 주소에 `?paint=1` 을 붙이면 수영장을 안에서 볼 때 받은 그림을 방 표면에 입힌다. `?paint=flat` 이면 그림 한 장을 판으로 세운다.
+const PAINT = params.get('paint');
+const PAINT_WRAP = PAINT === '1';
 function refreshPaint(): void {
-  if (PAINT && view.isInside && layoutNow === 'pool') {
-    paint.enable(room.group, view, room.bounds);
-    view.setPaint(paint.spec);
+  if ((PAINT_WRAP || PAINT === 'flat') && view.isInside && layoutNow === 'pool') {
+    paint.enable(room.group, view, room.bounds, PAINT_WRAP ? renderer : null);
+    view.setPaint(PAINT_WRAP ? { ...paint.spec, tight: 0.9 } : paint.spec);
     post.setPaint([room.group], [paint.backdrop, paint.floor]);
   } else {
     paint.disable();
@@ -1198,6 +1199,12 @@ canvas.addEventListener('pointerdown', (event) => {
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', (event) => {
+  // 그림을 방에 입혔을 때: 마우스를 따라 눈이 조금 움직여 입체로 보인다.
+  if (paint.wrapped && event.pointerType === 'mouse') {
+    const box = canvas.getBoundingClientRect();
+    view.setSway(((event.clientX - box.left) / box.width - 0.5) * 1.1, (0.5 - (event.clientY - box.top) / box.height) * 0.5);
+    pacer.wake();
+  }
   if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (touches.size >= 2) {
     const span = pinchSpan();
