@@ -30,8 +30,11 @@ export function skinWall(size: number): THREE.MeshStandardMaterial {
         '#include <map_fragment>',
         `vec3 skinN = normalize(cross(dFdx(vSkinPos), dFdy(vSkinPos)));
         vec2 skinUv = abs(skinN.x) > 0.7 ? vSkinPos.zy : vec2(vSkinPos.x, vSkinPos.y + vSkinPos.z);
-        diffuseColor.rgb *= texture2D(skinMap, skinUv / ${size.toFixed(2)}).rgb;`,
-      );
+        vec3 skinTexel = texture2D(skinMap, skinUv / ${size.toFixed(2)}).rgb;
+        diffuseColor.rgb *= skinTexel;`,
+      )
+      // 스스로 내는 밝기에도 그림을 곱한다(곱하지 않으면 그림이 뿌옇게 뜬다).
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= skinTexel;');
   };
   return material;
 }

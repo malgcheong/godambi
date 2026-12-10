@@ -10,7 +10,7 @@ import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
 import { SKIN, skinTexture, skinWall } from './skin';
-import { DEG, PAL, box, canvasTexture, cyl, ball, mat, mergeStatic, put, rbox, seeded } from './kit';
+import { DEG, PAL, box, canvasTexture, cyl, ball, glowMat, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
 
@@ -670,6 +670,8 @@ export function buildRoom(scene: SceneDef): Room {
   const live = new THREE.Group();
   const fixtures: Fixtures = { screens: [], glows: [], lamps: [], tickers: [], flags: { tv: false }, doors: [] };
   const ctx: BuildCtx = { fixed, live, fixtures };
+  // 빛을 등져 어둡게 죽는 면을 스스로 조금 밝히는 재질들(밝기는 applyMood 가 낮밤에 맞춘다).
+  const lifts: Array<{ material: THREE.MeshStandardMaterial; gain: number }> = [];
 
   // ---------- 받침과 바닥 ----------
   const pool = scene.room.pool;
@@ -694,6 +696,13 @@ export function buildRoom(scene: SceneDef): Room {
     const deck = new THREE.ShapeGeometry(holedShape([-W / 2, -D / 2, W / 2, D / 2], pool.rect, 0, tubs));
     deck.rotateX(-Math.PI / 2);
     floor = put(live, deck, floorMat, [0, 0, 0], { cast: false });
+    if (SKIN) {
+      // 따뜻한 햇빛과 섞이면 분홍빛이 돌아, 찬 색을 조금 곱하고 그림 색으로 살짝 밝힌다.
+      floorMat.color.set(0xe4eeff);
+      floorMat.emissive.set(0xdfe8ff);
+      floorMat.emissiveMap = tiles;
+      lifts.push({ material: floorMat, gain: 0.2 });
+    }
     buildPool(pool, ctx);
   } else {
     put(fixed, rbox(W + T + 0.3, 0.5, D + T + 0.3, 0.12), mat(PAL.base, { rough: 0.9 }), [-T / 2, -0.27, -T / 2]);
@@ -732,6 +741,10 @@ export function buildRoom(scene: SceneDef): Room {
 
   // ---------- 벽 ----------
   const wallMat = SKIN && pool ? skinWall(3.2) : mat(scene.style?.wall ?? PAL.wall, { rough: 0.95 });
+  if (SKIN && pool) {
+    wallMat.emissive.set(0xffffff);
+    lifts.push({ material: wallMat, gain: 0.28 });
+  }
   const capMat = mat(PAL.wallCap, { rough: 0.95 });
   const trimMat = mat(PAL.wallTrim, { rough: 0.8 });
   const frames: Record<WallName, WallFrame> = {
@@ -1278,9 +1291,10 @@ export function buildRoom(scene: SceneDef): Room {
   const merged = mergeStatic(fixed);
   group.add(merged, live);
 
-  const shellMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  const shellMat = SKIN && pool ? skinWall(3.2) : new THREE.MeshStandardMaterial({ roughness: 0.95 });
   const applyMood = (m: Mood): void => {
     shellMat.emissiveIntensity = 0.5 * (1 - 0.8 * m.night);
+    for (const lift of lifts) lift.material.emissiveIntensity = lift.gain * (1 - 0.8 * m.night);
     hemi.color.copy(m.hemiSky);
     hemi.groundColor.copy(m.hemiGround);
     hemi.intensity = m.hemiInt;
@@ -1386,6 +1400,64 @@ export function buildRoom(scene: SceneDef): Room {
   put(shell, more, floorMat, [0, 0, 0], { cast: false });
   shellRight.visible = sunWall === 'back';
   shellFront.visible = sunWall === 'left';
+  // 수영장: 창을 천장으로 이어 천창을 내고, 천장에 보와 매달린 등을 달고, 오른쪽 벽에 큰 창을 낸다.
+  if (pool && back) {
+    const white = new THREE.MeshStandardMaterial({ color: 0xf6f5f0, roughness: 0.6, emissive: 0xf6f5f0 });
+    lifts.push({ material: white, gain: 0.35 });
+    const wins = scene.room.windows.filter((w) => w.wall === 'back').sort((a, b) => a.at - b.at);
+    const z0 = -D / 2 + VAULT.depth;
+    const zFront = D / 2 + lz;
+    const skyLen = 4.6;
+    // 보: 창 사이 기둥에서 앞으로 뻗는 세로 보와, 천창 끝에서 가로지르는 보.
+    const beamX = [wins[0].at - wins[0].width / 2 - 0.2];
+    for (let i = 1; i < wins.length; i++) beamX.push((wins[i - 1].at + wins[i - 1].width / 2 + wins[i].at - wins[i].width / 2) / 2);
+    beamX.push(wins[wins.length - 1].at + wins[wins.length - 1].width / 2 + 0.2);
+    for (const x of beamX) put(shell, box(0.2, 0.22, zFront - z0), white, [x, H - 0.11, (z0 + zFront) / 2], { cast: false });
+    for (const z of [z0 + 0.06, z0 + skyLen, z0 + skyLen + 2.6, z0 + skyLen + 5.2, z0 + skyLen + 7.8]) put(shell, box(W, 0.16, 0.16), white, [0, H - 0.08, z], { cast: false });
+    // 천창: 뒤 벽의 창과 같은 자리·폭으로 하늘만 보인다.
+    const roof = new THREE.Group();
+    roof.position.set(0, 0, -D / 2);
+    shell.add(roof);
+    for (const w of wins) {
+      const gw = w.width - 0.1;
+      addScenery(roof, () => new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2), [w.at, H - 0.004, VAULT.depth + skyLen / 2], w.at, gw, skyLen, true, SKY_ONLY_V);
+      for (let i = 1; i < 4; i++) put(shell, box(0.05, 0.05, skyLen), white, [w.at - gw / 2 + (gw * i) / 4, H - 0.03, z0 + skyLen / 2], { cast: false });
+      for (let i = 1; i < 6; i++) put(shell, box(gw, 0.05, 0.05), white, [w.at, H - 0.03, z0 + (skyLen * i) / 6], { cast: false });
+    }
+    // 매달린 등: 파란 갓에 둥근 전구. 밤에 켜진다.
+    const shade = mat(0x2f6fb5, { rough: 0.5 });
+    const cord = mat(0x3a3d44, { rough: 0.6 });
+    const bulb = glowMat(0xfff3d6, 0xffe2a8, 0.25);
+    fixtures.glows.push({ material: bulb, day: 0.25, night: 1.8 });
+    for (const x of beamX.slice(1, -1)) {
+      for (const z of [-0.6, 2.4]) {
+        put(shell, cyl(0.008, 0.008, 0.5, 6), cord, [x, H - 0.47, z], { cast: false });
+        put(shell, cyl(0.05, 0.21, 0.15, 20), shade, [x, H - 0.79, z], { cast: false });
+        put(shell, ball(0.065, 14, 10), bulb, [x, H - 0.87, z], { cast: false, receive: false });
+      }
+    }
+    // 오른쪽 벽: 큰 창 셋과 걸레받이.
+    const right = new THREE.Group();
+    right.position.set(W / 2 - 0.012, 0, 0);
+    right.rotation.y = -Math.PI / 2;
+    shell.add(right);
+    const rw = 2.4;
+    const rBottom = 0.75;
+    const rTop = 3.15;
+    const rh = rTop - rBottom;
+    const rcy = (rTop + rBottom) / 2;
+    for (const zc of [-3.1, 0.3, 3.7]) {
+      addScenery(right, () => new THREE.PlaneGeometry(rw, rh), [zc, rcy, 0], 2 + zc, rw, rh, false);
+      for (const y of [rBottom, rTop]) put(right, box(rw + 0.16, 0.08, 0.09), white, [zc, y, 0.03], { cast: false });
+      put(right, box(rw + 0.3, 0.05, 0.2), white, [zc, rBottom - 0.02, 0.08], { cast: false });
+      for (const side of [-1, 1]) put(right, box(0.08, rh, 0.09), white, [zc + side * (rw / 2), rcy, 0.03], { cast: false });
+      for (let i = 1; i < 4; i++) {
+        put(right, box(0.045, rh, 0.045), white, [zc - rw / 2 + (rw * i) / 4, rcy, 0.02], { cast: false });
+        put(right, box(rw, 0.045, 0.045), white, [zc, rBottom + (rh * i) / 4, 0.02], { cast: false });
+      }
+    }
+    put(shell, box(0.035, 0.13, D + lz), trimMat, [W / 2 - 0.0175, 0.065, lz / 2], { cast: false });
+  }
   group.add(shell);
   const setInside = (on: boolean): void => {
     shell.visible = on;
