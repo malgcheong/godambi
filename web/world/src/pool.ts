@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { BuildCtx } from './furniture';
 import { box, canvasTexture, cyl, mat, put, rbox } from './kit';
 import type { PoolDef } from './scene-data';
+import { SKIN, skinTexture } from './skin';
 
 // 물 윗면 높이(바닥보다 조금 낮다).
 export const WATER_Y = -0.07;
@@ -220,8 +221,9 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
 
   // ---------- 안벽과 바닥 ----------
   const tile = (w: number, h: number): THREE.MeshStandardMaterial => {
-    const map = basinTexture();
-    map.repeat.set(w / 1.2, h / 1.2);
+    // 그림 질감은 한 장에 잔타일이 8칸씩 들어 있다.
+    const map = SKIN ? skinTexture('basin') : basinTexture();
+    map.repeat.set(SKIN ? w / 2.4 : w / 1.2, SKIN ? h / 2.4 : h / 1.2);
     return new THREE.MeshStandardMaterial({ map, roughness: 0.35 });
   };
   const wallY = -depth / 2;
@@ -290,7 +292,7 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   }
 
   // ---------- 물 ----------
-  const ripples = rippleTexture(0.4);
+  const ripples = SKIN ? skinTexture('water') : rippleTexture(0.4);
   ripples.repeat.set(L / 3.2, Wd / 3.2);
   const waterMat = new THREE.MeshStandardMaterial({
     map: ripples,

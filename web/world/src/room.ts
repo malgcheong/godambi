@@ -9,6 +9,7 @@ import { POOL_CATALOG, tubHole } from './furniture-pool';
 import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
+import { SKIN, skinTexture, skinWall } from './skin';
 import { DEG, PAL, box, canvasTexture, cyl, ball, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
@@ -686,8 +687,9 @@ export function buildRoom(scene: SceneDef): Room {
     ring.rotateX(-Math.PI / 2);
     put(live, ring, mat(PAL.base, { rough: 0.9 }), [0, -pool.depth - 0.02, 0]);
     put(live, box(W + T + 0.3, 0.3, D + T + 0.3), mat(PAL.base, { rough: 0.9 }), [-T / 2, -pool.depth - 0.17, -T / 2]);
-    const tiles = deckTexture();
-    tiles.repeat.set(1 / 0.6, 1 / 0.6);
+    // 그림 질감은 한 장에 타일이 4칸씩 들어 있다.
+    const tiles = SKIN ? skinTexture('floor') : deckTexture();
+    tiles.repeat.set(SKIN ? 1 / 2.4 : 1 / 0.6, SKIN ? 1 / 2.4 : 1 / 0.6);
     floorMat = new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.5 });
     const deck = new THREE.ShapeGeometry(holedShape([-W / 2, -D / 2, W / 2, D / 2], pool.rect, 0, tubs));
     deck.rotateX(-Math.PI / 2);
@@ -729,7 +731,7 @@ export function buildRoom(scene: SceneDef): Room {
   }
 
   // ---------- 벽 ----------
-  const wallMat = mat(scene.style?.wall ?? PAL.wall, { rough: 0.95 });
+  const wallMat = SKIN && pool ? skinWall(3.2) : mat(scene.style?.wall ?? PAL.wall, { rough: 0.95 });
   const capMat = mat(PAL.wallCap, { rough: 0.95 });
   const trimMat = mat(PAL.wallTrim, { rough: 0.8 });
   const frames: Record<WallName, WallFrame> = {
