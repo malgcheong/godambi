@@ -22,6 +22,18 @@ export class Paint {
   readonly spec = { halfH: HALF_H, halfV: HALF_V };
   private readonly material = new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, fog: false });
   readonly backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.material);
+  // 밤 그림: 낮 그림 위에 겹쳐 두고 밤이 깊어질수록 짙게 한다.
+  // 비치는 재질로 두면 캐릭터보다 나중에 그려져 캐릭터를 덮는다. 불투명 차례에 그리되 섞는 비율만 상수로 준다.
+  private readonly nightMat = new THREE.MeshBasicMaterial({
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.ConstantAlphaFactor,
+    blendDst: THREE.OneMinusConstantAlphaFactor,
+    blendAlpha: 0,
+  });
+  private readonly nightLayer = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.nightMat);
   private readonly shadowMat = new THREE.ShadowMaterial({ color: 0x1b2a4a, opacity: 0.24, depthWrite: false });
   readonly floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.shadowMat);
   private kept: Kept[] = [];
@@ -29,10 +41,19 @@ export class Paint {
   private active = false;
 
   constructor(scene: THREE.Scene) {
-    const map = new THREE.TextureLoader().load('./paint/pool-day.jpg');
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    this.material.map = map;
+    const loader = new THREE.TextureLoader();
+    const load = (url: string): THREE.Texture => {
+      const map = loader.load(url);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 4;
+      return map;
+    };
+    this.material.map = load('./paint/pool-day.jpg');
+    this.nightMat.map = load('./paint/pool-night.jpg');
+    this.nightLayer.renderOrder = -999;
+    this.nightLayer.frustumCulled = false;
+    this.nightLayer.visible = false;
+    this.backdrop.add(this.nightLayer);
     this.backdrop.renderOrder = -1000;
     this.backdrop.frustumCulled = false;
     this.backdrop.visible = false;
@@ -47,10 +68,11 @@ export class Paint {
     return this.active;
   }
 
-  // 밤에는 그림을 어둡고 푸르게 누른다(밤 그림이 생기면 바꾼다).
+  // 밤에는 밤 그림이 낮 그림을 덮는다.
   setNight(night: number): void {
     const k = Math.min(1, Math.max(0, night));
-    this.material.color.setRGB(1 - 0.62 * k, 1 - 0.55 * k, 1 - 0.38 * k);
+    this.nightMat.blendAlpha = k;
+    this.nightLayer.visible = k > 0.001;
     this.shadowMat.opacity = 0.24 - 0.1 * k;
   }
 
