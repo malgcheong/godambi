@@ -150,8 +150,8 @@ interface SkySet {
 
 let sharedSky: SkySet | null = null;
 
-// 시안(주소의 ?sky=img): 코드로 그린 그림 대신 받은 그림을 겹으로 잘라 쓴다. 낮 그림과 밤 그림이 따로라 밤에는 밤 그림을 덮는다.
-const SKY_IMG = new URLSearchParams(location.search).get('sky') === 'img';
+// 창밖은 받은 그림을 겹으로 잘라 쓴다(주소에 ?sky=code 를 붙이면 코드로 그린 그림). 낮 그림과 밤 그림이 따로라 밤에는 밤 그림을 덮는다.
+const SKY_IMG = new URLSearchParams(location.search).get('sky') !== 'code';
 
 interface PhotoCell {
   x: number;
