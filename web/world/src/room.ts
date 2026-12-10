@@ -150,6 +150,75 @@ interface SkySet {
 
 let sharedSky: SkySet | null = null;
 
+// 시안(주소의 ?sky=img): 코드로 그린 그림 대신 받은 그림을 겹으로 잘라 쓴다. 낮 그림과 밤 그림이 따로라 밤에는 밤 그림을 덮는다.
+const SKY_IMG = new URLSearchParams(location.search).get('sky') === 'img';
+
+interface PhotoCell {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  on: boolean;
+}
+
+interface PhotoSky {
+  daySky: THREE.Texture;
+  dayCity: THREE.Texture;
+  nightSky: THREE.Texture;
+  nightCity: THREE.Texture;
+  lights: THREE.CanvasTexture;
+  // 불 켜진 창 덩어리와, 다시 켤 때 베껴 올 원래 불빛 그림.
+  cells: PhotoCell[];
+  lit: HTMLImageElement | null;
+}
+
+let sharedPhoto: PhotoSky | null = null;
+
+function photoSky(): PhotoSky {
+  if (sharedPhoto) return sharedPhoto;
+  const loader = new THREE.TextureLoader();
+  const tune = <T extends THREE.Texture>(texture: T): T => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    // 그림 양 끝이 이어지지 않아, 뒤집어 가며 이어 붙인다.
+    texture.wrapS = THREE.MirroredRepeatWrapping;
+    texture.anisotropy = 8;
+    return texture;
+  };
+  const load = (name: string): THREE.Texture => tune(loader.load(`./sky/${name}.webp`));
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 683;
+  const set: PhotoSky = { daySky: load('day-sky'), dayCity: load('day-city'), nightSky: load('night-sky'), nightCity: load('night-city'), lights: tune(new THREE.CanvasTexture(canvas)), cells: [], lit: null };
+  const lit = new Image();
+  lit.onload = () => {
+    canvas.getContext('2d')?.drawImage(lit, 0, 0);
+    set.lights.needsUpdate = true;
+    set.lit = lit;
+  };
+  lit.src = './sky/night-lights.webp';
+  fetch('./sky/night-cells.json')
+    .then((r) => r.json())
+    .then((cells: number[][]) => {
+      set.cells = cells.map(([x, y, w, h]) => ({ x, y, w, h, on: true }));
+    })
+    .catch(() => undefined);
+  sharedPhoto = set;
+  return set;
+}
+
+// 받은 밤 그림에서 창 몇 덩이를 끄거나 다시 켠다.
+function flickerPhoto(set: PhotoSky, count: number): void {
+  const c = (set.lights.image as HTMLCanvasElement).getContext('2d');
+  if (!c || !set.lit || set.cells.length === 0) return;
+  for (let i = 0; i < count; i++) {
+    const cell = set.cells[Math.floor(Math.random() * set.cells.length)];
+    cell.on = !cell.on;
+    c.clearRect(cell.x, cell.y, cell.w, cell.h);
+    if (cell.on) c.drawImage(set.lit, cell.x, cell.y, cell.w, cell.h, cell.x, cell.y, cell.w, cell.h);
+  }
+  set.lights.needsUpdate = true;
+}
+
 // 그림 한 장이 덮는 벽 길이(창 높이가 SKY_SPAN_H 일 때)와 그때의 창 높이.
 const SKY_SPAN_W = 6.4;
 const SKY_SPAN_H = 3;
@@ -683,6 +752,7 @@ export function buildRoom(scene: SceneDef): Room {
   const skyMats: THREE.MeshStandardMaterial[] = [];
   const cityLights: THREE.MeshBasicMaterial[] = [];
   const cityMats: THREE.MeshStandardMaterial[] = [];
+  const nightMats: THREE.MeshBasicMaterial[] = [];
   const sunWindows: WindowDef[] = [];
 
   // 벽 하나의 창(벽을 따라 순서대로)과 휘는 구간. ribbed 창이 난 벽은 첫 창과 끝 창에서 기둥 하나만큼 더 휘고, 벽 끝까지 얼마 안 남으면 끝까지 휜다.
@@ -870,30 +940,44 @@ export function buildRoom(scene: SceneDef): Room {
 
   // 창 한 칸의 창밖 풍경: 낮 그림 위에 밤의 불빛 그림을 겹친다. 벽을 따라 x 자리만큼 그림을 밀어 창마다 다른 빌딩이 보인다.
   function addScenery(l: THREE.Group, make: () => THREE.BufferGeometry, pos: [number, number, number], x: number, w: number, h: number, both: boolean, v0 = 0): void {
-    const { sky, lights, city } = skyTexture();
+    const photo = SKY_IMG ? photoSky() : null;
+    const { sky, lights, city } = photo ? { sky: photo.daySky, lights: photo.lights, city: photo.dayCity } : skyTexture();
     const span = SKY_SPAN_W * (h / SKY_SPAN_H);
     const u0 = (x - w / 2) / span;
     const u1 = (x + w / 2) / span;
     const side = both ? THREE.DoubleSide : THREE.FrontSide;
     const skyMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: sky, emissiveIntensity: 1, roughness: 1, side });
     skyMats.push(skyMat);
-    const lightMat = new THREE.MeshBasicMaterial({ map: lights, transparent: true, opacity: 0, depthWrite: false, side, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const lightMat = new THREE.MeshBasicMaterial({ map: lights, transparent: true, opacity: 0, depthWrite: false, side, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     cityLights.push(lightMat);
-    const layers: THREE.Material[] = [skyMat];
+    const layers: Array<[THREE.Material, number]> = [[skyMat, 0]];
+    // 밤 그림은 낮 그림과 같은 깊이에 그대로 덮는다. 앞으로 당기면 창틀·지붕 모서리 위로 샌다.
+    const over = (map: THREE.Texture): THREE.MeshBasicMaterial =>
+      new THREE.MeshBasicMaterial({ map, color: 0x9a9aa6, transparent: true, opacity: 0, depthWrite: false, side });
+    if (photo) {
+      const nightSky = over(photo.nightSky);
+      nightMats.push(nightSky);
+      layers.push([nightSky, 2]);
+    }
     // 하늘만 보이는 짧은 창에는 빌딩 겹이 필요 없다.
     if (v0 === 0) {
       const cityMat = new THREE.MeshStandardMaterial({ color: 0x000000, map: city, emissive: 0xffffff, emissiveMap: city, emissiveIntensity: 1, roughness: 1, transparent: true, depthWrite: false, side, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       cityMats.push(cityMat);
-      layers.push(cityMat);
+      layers.push([cityMat, 1]);
+      if (photo) {
+        const nightCity = over(photo.nightCity);
+        nightMats.push(nightCity);
+        layers.push([nightCity, 3]);
+      }
     }
-    layers.push(lightMat);
-    for (const material of layers) {
+    layers.push([lightMat, 4]);
+    for (const [material, order] of layers) {
       const geo = make();
       const uv = geo.attributes.uv as THREE.BufferAttribute;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (1 - v0) * uv.getY(i));
       const mesh = put(l, geo, material, pos, { cast: false, receive: false });
-      if (material !== skyMat) {
-        mesh.renderOrder = material === lightMat ? 2 : 1;
+      if (order > 0) {
+        mesh.renderOrder = order;
         mesh.userData.noAO = true;
       }
     }
@@ -1149,14 +1233,19 @@ export function buildRoom(scene: SceneDef): Room {
 
   // 구름이 흐르고, 밤에는 건물 불빛이 가끔 켜지고 꺼진다.
   if (skyMats.length > 0) {
-    const set = skyTexture();
+    const set = SKY_IMG ? null : skyTexture();
+    const photo = SKY_IMG ? photoSky() : null;
     let since = 0;
     fixtures.tickers.push((time, dt) => {
-      set.sky.offset.x = (time * CLOUD_DRIFT) % 1;
+      if (set) set.sky.offset.x = (time * CLOUD_DRIFT) % 1;
+      // 뒤집어 이어 붙인 그림은 두 장이 한 바퀴다.
+      if (photo) photo.daySky.offset.x = photo.nightSky.offset.x = (time * CLOUD_DRIFT) % 2;
       since += dt;
       if (since < FLICKER_EVERY) return;
       since = 0;
-      if (cityLights[0]?.visible) flickerLights(set, 3);
+      if (!cityLights[0]?.visible) return;
+      if (set) flickerLights(set, 3);
+      if (photo) flickerPhoto(photo, 4);
     });
   }
 
@@ -1191,9 +1280,15 @@ export function buildRoom(scene: SceneDef): Room {
       cityMat.emissive.copy(m.skyTint);
       cityMat.emissiveIntensity = m.skyGlow * (1 - 0.5 * Math.min(1, m.night * 1.4));
     }
+    // 받은 그림 시안: 해가 지면 밤 그림이 덮이고 그 위에 불빛이 켜진다.
+    const dusk = SKY_IMG ? Math.min(1, Math.max(0, (m.night - 0.45) / 0.45)) : Math.min(1, m.night * 1.4);
+    for (const nightMat of nightMats) {
+      nightMat.opacity = dusk;
+      nightMat.visible = dusk > 0.01;
+    }
     for (const lightMat of cityLights) {
-      lightMat.opacity = Math.min(1, m.night * 1.4);
-      lightMat.visible = m.night > 0.02;
+      lightMat.opacity = dusk;
+      lightMat.visible = SKY_IMG ? dusk > 0.01 : m.night > 0.02;
     }
     shaftMat.color.copy(m.sunColor).multiplyScalar(0.036 * m.shaft);
     shaftMat.visible = m.shaft > 0.01;
