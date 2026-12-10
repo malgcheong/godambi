@@ -486,11 +486,6 @@ export function buildOfficeWallItem(def: WallItemDef, ctx: BuildCtx, g: THREE.Gr
       put(hinge, ball(0.035, 10, 8), STEEL, [cx + w / 2 - 0.12, h * 0.47, side * 0.06], { cast: false });
       put(hinge, rbox(0.12, 0.025, 0.03, 0.01, 1), STEEL, [cx + w / 2 - 0.17, h * 0.47, side * 0.08], { cast: false });
     }
-    // 문 위 초록 표지(밤에 은은하게 빛난다).
-    const sign = glowMat(0x56b77f, 0x3fcf7f, 0.2);
-    put(live, rbox(0.34, 0.13, 0.03, 0.01, 1), sign, [0, h + 0.27, 0.03], { cast: false, receive: false });
-    ctx.fixtures.glows.push({ material: sign, day: 0.2, night: 1.1 });
-    put(g, rbox(0.16, 0.04, 0.01, 0.005, 1), WHITE, [0, h + 0.27, 0.05], { cast: false });
   } else {
     // 메모판(코르크).
     const w = def.width ?? 0.9;

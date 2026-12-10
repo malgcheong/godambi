@@ -129,6 +129,8 @@ let sharedSky: { sky: THREE.CanvasTexture; lights: THREE.CanvasTexture } | null 
 // 그림 한 장이 덮는 벽 길이(창 높이가 SKY_SPAN_H 일 때)와 그때의 창 높이.
 const SKY_SPAN_W = 6.4;
 const SKY_SPAN_H = 3;
+// 그림에서 가장 높은 빌딩(높이의 0.68)보다 위, 하늘만 있는 부분의 시작.
+const SKY_ONLY_V = 0.72;
 
 interface Tower {
   x: number;
@@ -736,11 +738,12 @@ export function buildRoom(scene: SceneDef): Room {
       const [y, z, angle] = vaultPoint(bottom, i / rows);
       put(g, box(w, VAULT.bar, VAULT.bar), frameMat, [x, y, z], { rot: [angle, 0, 0] });
     }
-    addScenery(l, () => vaultGlass(bottom, w - f), [x, 0, 0], x, w - f, (H - bottom) * 1.12, true);
+    // 창턱이 높은 짧은 창(문 위)은 올려다보는 자리라 빌딩 없이 하늘만 보인다.
+    addScenery(l, () => vaultGlass(bottom, w - f), [x, 0, 0], x, w - f, (H - bottom) * 1.12, true, bottom > 1.8 ? SKY_ONLY_V : 0);
   }
 
   // 창 한 칸의 창밖 풍경: 낮 그림 위에 밤의 불빛 그림을 겹친다. 벽을 따라 x 자리만큼 그림을 밀어 창마다 다른 빌딩이 보인다.
-  function addScenery(l: THREE.Group, make: () => THREE.BufferGeometry, pos: [number, number, number], x: number, w: number, h: number, both: boolean): void {
+  function addScenery(l: THREE.Group, make: () => THREE.BufferGeometry, pos: [number, number, number], x: number, w: number, h: number, both: boolean, v0 = 0): void {
     const { sky, lights } = skyTexture();
     const span = SKY_SPAN_W * (h / SKY_SPAN_H);
     const u0 = (x - w / 2) / span;
@@ -753,7 +756,7 @@ export function buildRoom(scene: SceneDef): Room {
     for (const material of [skyMat, lightMat]) {
       const geo = make();
       const uv = geo.attributes.uv as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) uv.setX(i, u0 + (u1 - u0) * uv.getX(i));
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (1 - v0) * uv.getY(i));
       const mesh = put(l, geo, material, pos, { cast: false, receive: false });
       if (material === lightMat) {
         mesh.renderOrder = 1;
