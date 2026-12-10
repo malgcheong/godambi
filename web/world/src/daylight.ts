@@ -14,6 +14,8 @@ export interface Mood {
   sunElev: number;
   // 창밖 하늘색과 밝기.
   sky: THREE.Color;
+  // 창밖 풍경 그림에 곱하는 색(낮에는 흰색이라 그림 그대로 보인다).
+  skyTint: THREE.Color;
   skyGlow: number;
   // 디오라마 뒤 배경색.
   bg: THREE.Color;
@@ -37,6 +39,7 @@ function mood(v: {
   sunInt: number;
   sunElev: number;
   sky: number;
+  skyTint: number;
   skyGlow: number;
   bg: number;
   lamp: number;
@@ -52,6 +55,7 @@ function mood(v: {
     keyColor: new THREE.Color(v.keyColor),
     sunColor: new THREE.Color(v.sunColor),
     sky: new THREE.Color(v.sky),
+    skyTint: new THREE.Color(v.skyTint),
     bg: new THREE.Color(v.bg),
   };
 }
@@ -66,6 +70,7 @@ const NIGHT = mood({
   sunInt: 0,
   sunElev: 0.6,
   sky: 0x2a3a7c,
+  skyTint: 0x2f3d7e,
   skyGlow: 0.9,
   bg: 0x1b1e3a,
   lamp: 1,
@@ -85,6 +90,7 @@ const DUSK = mood({
   sunInt: 0,
   sunElev: 0.4,
   sky: 0x8a6fb8,
+  skyTint: 0xa48fd0,
   skyGlow: 0.9,
   bg: 0x3b3358,
   lamp: 0.9,
@@ -104,6 +110,7 @@ const GOLDEN = mood({
   sunInt: 9,
   sunElev: 0.42,
   sky: 0xffc68c,
+  skyTint: 0xffe6d0,
   skyGlow: 1.1,
   bg: 0xf4dcc6,
   lamp: 0.2,
@@ -123,6 +130,7 @@ const DAY = mood({
   sunInt: 7,
   sunElev: 0.72,
   sky: 0x9ccdf4,
+  skyTint: 0xffffff,
   skyGlow: 1.05,
   bg: 0xdcebe8,
   lamp: 0,
@@ -142,6 +150,7 @@ const DAWN = mood({
   sunInt: 5,
   sunElev: 0.4,
   sky: 0xffcdbc,
+  skyTint: 0xffe2e0,
   skyGlow: 1.0,
   bg: 0xe6cfd0,
   lamp: 0.35,
@@ -182,6 +191,7 @@ export function moodAt(hours: number, out: Mood): Mood {
   out.keyColor.copy(a.keyColor).lerp(b.keyColor, t);
   out.sunColor.copy(a.sunColor).lerp(b.sunColor, t);
   out.sky.copy(a.sky).lerp(b.sky, t);
+  out.skyTint.copy(a.skyTint).lerp(b.skyTint, t);
   out.bg.copy(a.bg).lerp(b.bg, t);
   out.hemiInt = mix(a.hemiInt, b.hemiInt);
   out.keyInt = mix(a.keyInt, b.keyInt);
@@ -207,6 +217,7 @@ export function emptyMood(): Mood {
     sunInt: 0,
     sunElev: 0,
     sky: 0,
+    skyTint: 0,
     skyGlow: 0,
     bg: 0,
     lamp: 0,

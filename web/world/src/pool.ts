@@ -97,15 +97,66 @@ export function rippleTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-// 레인 줄: 색 구슬을 꿴 줄(파랑·하양·빨강이 되풀이된다).
-function ropeTexture(): THREE.CanvasTexture {
-  // 원기둥은 길이 방향이 그림의 세로다.
-  const texture = canvasTexture(8, 96, (c, w, h) => {
-    const colors = ['#3f7fd0', '#f7f7f2', '#e2574c', '#f7f7f2'];
-    colors.forEach((color, i) => {
-      c.fillStyle = color;
-      c.fillRect(0, (i * h) / colors.length, w, h / colors.length);
-    });
+// 레인 줄: 굵은 부표와 가는 목이 번갈아 이어진 줄. 양 끝은 빨강, 가운데는 파랑·하양이 되풀이되고 한가운데는 노랑이다.
+// 원기둥처럼 길이 방향이 y 다(눕혀서 쓴다).
+function ropeGeometry(length: number): THREE.BufferGeometry {
+  const pitch = 0.1;
+  const count = Math.max(8, Math.round(length / pitch));
+  const step = length / count;
+  const big = 0.056;
+  const neck = 0.026;
+  const points: THREE.Vector2[] = [];
+  const tint: THREE.Color[] = [];
+  const red = new THREE.Color(0xe2574c);
+  const blue = new THREE.Color(0x3f7fd0);
+  const white = new THREE.Color(0xf7f7f2);
+  const yellow = new THREE.Color(0xf2c230);
+  const ends = Math.max(2, Math.round(count * 0.14));
+  for (let i = 0; i < count; i++) {
+    const y = -length / 2 + i * step;
+    const fromEnd = Math.min(i, count - 1 - i);
+    const mid = Math.abs(i - (count - 1) / 2) < 1.6;
+    const color = fromEnd < ends ? red : mid ? yellow : Math.floor((i - ends) / 3) % 2 === 0 ? blue : white;
+    // 부표 하나: 목 → 둥근 어깨 → 몸통 → 둥근 어깨 → 목.
+    for (const [f, r] of [[0, neck], [0.1, neck], [0.2, big * 0.86], [0.3, big], [0.7, big], [0.8, big * 0.86], [0.9, neck]] as const) {
+      points.push(new THREE.Vector2(r, y + f * step));
+      tint.push(color);
+    }
+  }
+  points.push(new THREE.Vector2(neck, length / 2));
+  tint.push(tint[tint.length - 1]);
+  const segments = 12;
+  const geo = new THREE.LatheGeometry(points, segments);
+  const colors = new Float32Array(points.length * (segments + 1) * 3);
+  // LatheGeometry 는 둘레 한 칸마다 옆선의 점을 차례로 놓는다.
+  for (let s = 0; s <= segments; s++) {
+    for (let j = 0; j < points.length; j++) tint[j].toArray(colors, (s * points.length + j) * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+// 물높이 띠: 안벽 맨 위를 두르는 짙은 파랑 잔타일.
+function bandTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(64, 32, (c, w, h) => {
+    c.fillStyle = '#2f6fb5';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#4a8fd0';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) c.fillRect((i * w) / 4, (j * h) / 2, w / 4, h / 2);
+    c.strokeStyle = 'rgba(233, 248, 250, 0.7)';
+    c.lineWidth = 1.5;
+    for (let i = 0; i <= 4; i++) {
+      c.beginPath();
+      c.moveTo((i * w) / 4, 0);
+      c.lineTo((i * w) / 4, h);
+      c.stroke();
+    }
+    for (let j = 0; j <= 2; j++) {
+      c.beginPath();
+      c.moveTo(0, (j * h) / 2);
+      c.lineTo(w, (j * h) / 2);
+      c.stroke();
+    }
   });
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
@@ -134,23 +185,50 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   put(g, new THREE.PlaneGeometry(Wd, depth), tile(Wd, depth), [x1 - 0.003, wallY, cz], { rot: [0, -Math.PI / 2, 0], cast: false });
   put(g, new THREE.PlaneGeometry(L, Wd), tile(L, Wd), [cx, -depth + 0.002, cz], { rot: [-Math.PI / 2, 0, 0], cast: false });
 
-  // ---------- 레인 선(바닥)과 레인 줄(물 위) ----------
+  // ---------- 물높이 띠 ----------
+  const bandH = 0.16;
+  const band = (w: number): THREE.MeshStandardMaterial => {
+    const map = bandTexture();
+    map.repeat.set(w / 0.4, 1);
+    return new THREE.MeshStandardMaterial({ map, roughness: 0.3 });
+  };
+  const bandY = -bandH / 2;
+  put(g, new THREE.PlaneGeometry(L, bandH), band(L), [cx, bandY, z0 + 0.006], { cast: false });
+  put(g, new THREE.PlaneGeometry(L, bandH), band(L), [cx, bandY, z1 - 0.006], { rot: [0, Math.PI, 0], cast: false });
+  put(g, new THREE.PlaneGeometry(Wd, bandH), band(Wd), [x0 + 0.006, bandY, cz], { rot: [0, Math.PI / 2, 0], cast: false });
+  put(g, new THREE.PlaneGeometry(Wd, bandH), band(Wd), [x1 - 0.006, bandY, cz], { rot: [0, -Math.PI / 2, 0], cast: false });
+
+  // ---------- 레인 선(바닥), 벽의 십자 표시, 레인 줄(물 위) ----------
   const laneW = pool.laneWidth ?? Wd / pool.lanes;
   // 레인 뒤에 노는 물이 남으면 그 경계에도 줄을 친다.
   const lastRope = laneW * pool.lanes < Wd - 0.05 ? pool.lanes : pool.lanes - 1;
-  const lineMat = mat(0x2f6fb5, { rough: 0.5 });
+  const lineMat = mat(0x12409a, { rough: 0.45 });
+  const lineW = 0.26;
   for (let i = 0; i < pool.lanes; i++) {
     const z = z0 + laneW * (i + 0.5);
-    put(g, box(L - 2.0, 0.006, 0.14), lineMat, [cx, -depth + 0.006, z], { cast: false });
-    for (const end of [x0 + 1.0, x1 - 1.0]) put(g, box(0.14, 0.006, 0.6), lineMat, [end, -depth + 0.006, z], { cast: false });
+    // 바닥 선은 벽에서 조금 못 미쳐 T 자로 끝난다.
+    put(g, box(L - 1.6, 0.006, lineW), lineMat, [cx, -depth + 0.006, z], { cast: false });
+    for (const end of [x0 + 0.8, x1 - 0.8]) put(g, box(lineW, 0.006, 0.62), lineMat, [end, -depth + 0.006, z], { cast: false });
+    // 양 끝 벽의 십자(턴 표시).
+    for (const [wx, dir] of [[x0 + 0.008, 1], [x1 - 0.008, -1]] as const) {
+      put(g, box(0.006, depth - bandH - 0.1, lineW), lineMat, [wx, -(depth + bandH) / 2 + 0.02, z], { cast: false });
+      put(g, box(0.006, lineW * 0.8, 0.56), lineMat, [wx + dir * 0.001, -bandH - 0.16, z], { cast: false });
+    }
   }
-  const ropeMap = ropeTexture();
-  ropeMap.repeat.set(1, L / 1.6);
-  const ropeMat = new THREE.MeshStandardMaterial({ map: ropeMap, roughness: 0.55 });
+  const ropeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  const steel = mat(0xc9d0d6, { rough: 0.3, metal: 0.6 });
+  const ropeLen = L - 0.24;
+  const ropeGeo = ropeGeometry(ropeLen);
   const ropes: THREE.Mesh[] = [];
   for (let i = 1; i <= lastRope; i++) {
-    const rope = put(g, cyl(0.04, 0.04, L - 0.1, 10), ropeMat, [cx, WATER_Y + 0.012, z0 + laneW * i], { rot: [0, 0, Math.PI / 2] });
+    const z = z0 + laneW * i;
+    const rope = put(g, ropeGeo, ropeMat, [cx, WATER_Y + 0.012, z], { rot: [0, 0, Math.PI / 2] });
     ropes.push(rope);
+    // 벽에 거는 고리와 짧은 쇠줄.
+    for (const [wx, dir] of [[x0, 1], [x1, -1]] as const) {
+      put(g, cyl(0.012, 0.012, 0.13, 8), steel, [wx + dir * 0.065, WATER_Y + 0.02, z], { rot: [0, 0, Math.PI / 2], cast: false });
+      put(g, box(0.02, 0.07, 0.07), steel, [wx + dir * 0.012, WATER_Y + 0.02, z], { cast: false });
+    }
   }
 
   // ---------- 물 ----------
