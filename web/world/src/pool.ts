@@ -163,24 +163,22 @@ function flagGeometry(length: number): THREE.BufferGeometry {
   return geo;
 }
 
-// 수준 표지판(카메라에 가까운 레인부터).
-const LEVELS = [
-  { name: '초급', color: '#2f8a52' },
-  { name: '중급', color: '#2a66b8' },
-  { name: '상급', color: '#c96f14' },
-  { name: '마스터', color: '#b9382f' },
-];
+// 수준 입간판에 쓰는 이름(카메라에 가까운 레인부터).
+const LEVELS = ['초급', '중급', '상급', '마스터'];
 
-function levelTexture(name: string, color: string): THREE.CanvasTexture {
-  return canvasTexture(256, 112, // 판 비율(0.78:0.34)과 같다
-    (c, w, h) => {
-    c.fillStyle = color;
+// 입간판의 검은 판: 흰 글자를 위에서 아래로 한 자씩 쓴다.
+function levelTexture(name: string): THREE.CanvasTexture {
+  return canvasTexture(136, 216, (c, w, h) => {
+    c.fillStyle = '#14161b';
     c.fillRect(0, 0, w, h);
     c.fillStyle = '#ffffff';
-    c.font = `900 ${name.length > 2 ? 72 : 84}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+    const chars = [...name];
+    const size = chars.length > 2 ? 64 : 88;
+    c.font = `900 ${size}px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(name, w / 2, h / 2 + 4);
+    const step = chars.length > 2 ? 66 : 96;
+    chars.forEach((ch, i) => c.fillText(ch, w / 2, h / 2 + (i - (chars.length - 1) / 2) * step + 4));
   });
 }
 
@@ -333,21 +331,32 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
     put(g, flagGeo, flagMat, [fx, flagY, (poleZ[0] + poleZ[1]) / 2], { cast: false });
   }
 
-  // ---------- 수준 표지판 ----------
-  // 레인 끝 물가에 세운다. 카메라에 가까운 레인부터 초급이다. 들어가는 자리(레인 한가운데)를 피해 레인 뒤쪽 가장자리에 둔다.
+  // ---------- 수준 입간판 ----------
+  // 레인 끝 물가에 세우는 노란 접이식 입간판(검은 판에 흰 글자를 세로로 쓴다). 카메라에 가까운 레인부터 초급이다.
+  // 들어가는 자리(레인 한가운데)를 피해 레인 뒤쪽 가장자리에 둔다.
   if (pool.lanes === LEVELS.length) {
-    const white = mat(0xfaf8f2, { rough: 0.6 });
-    LEVELS.forEach((level, n) => {
-      const z = z0 + laneW * (pool.lanes - n - 0.5) - 0.47;
+    const yellow = mat(0xf4b41a, { rough: 0.6 });
+    const boardH = 0.78;
+    const lean = 0.2;
+    LEVELS.forEach((name, n) => {
+      const z = z0 + laneW * (pool.lanes - n - 0.5) - 0.42;
       const sign = new THREE.Group();
-      sign.position.set(x1 + 0.36, 0, z);
-      sign.rotation.y = Math.PI / 4;
+      sign.position.set(x1 + 0.5, 0, z);
+      // 카메라(45도)를 조금 비껴 보게 세워 A 자로 벌어진 옆모습이 보이게 한다.
+      sign.rotation.y = Math.PI / 4 - 0.55;
       g.add(sign);
-      put(sign, cyl(0.11, 0.13, 0.03, 14), steel, [0, 0.015, 0]);
-      put(sign, cyl(0.018, 0.018, 0.6, 8), steel, [0, 0.3, 0]);
-      put(sign, rbox(0.84, 0.4, 0.03, 0.012), white, [0, 0.78, 0]);
-      const plate = new THREE.MeshStandardMaterial({ map: levelTexture(level.name, level.color), roughness: 0.6 });
-      put(sign, new THREE.PlaneGeometry(0.78, 0.34), plate, [0, 0.78, 0.0165], { cast: false });
+      for (const side of [1, -1]) {
+        // 두 판이 꼭대기에서 만나 아래로 벌어진다.
+        const leaf = new THREE.Group();
+        leaf.position.set(0, (boardH / 2) * Math.cos(lean), side * (boardH / 2) * Math.sin(lean));
+        leaf.rotation.x = -side * lean;
+        sign.add(leaf);
+        put(leaf, rbox(0.46, boardH, 0.026, 0.01), yellow, [0, 0, 0]);
+        if (side === 1) {
+          const plate = new THREE.MeshStandardMaterial({ map: levelTexture(name), roughness: 0.7 });
+          put(leaf, new THREE.PlaneGeometry(0.34, 0.54), plate, [0, 0.04, 0.0145], { cast: false });
+        }
+      }
     });
   }
 
