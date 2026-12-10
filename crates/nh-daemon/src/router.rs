@@ -25,8 +25,10 @@ pub(crate) const MODEL: &str = "claude-opus-5-5";
 pub const SESSION_MODEL: &str = "claude-opus-5-5";
 /// 세션마다 보여 주는 최근 업무 수.
 const RECENT_PER_SESSION: usize = 4;
-/// 한 주제(원래 세션 + 갈래)의 최대 세션 수.
-const MAX_FAMILY: usize = 3;
+/// 한 주제(원래 세션 + 갈래)의 최대 세션 수. 사용자가 직접 복제하면 원본 말고 셋까지.
+const MAX_FAMILY: usize = 4;
+/// 바쁜 세션을 저절로 복제할 때의 한도. 모르는 사이에 넷이 돌지 않게 직접 복제보다 하나 적다.
+const AUTO_FAMILY: usize = 3;
 /// 갈래 세션의 표시 파일: 어느 세션에서 갈라졌는지(맨 처음 세션 id).
 pub(crate) const FORK_OF_FILE: &str = "FORK_OF";
 /// 갈라질 때 원래 세션이 하고 있던 일(「이름\n일」). 갈래의 대화 기록 끝에 그 일이 끝나지 않은 채 남아 있다.
@@ -446,7 +448,7 @@ pub(crate) fn fork_root(shared: &Shared, id: &str) -> Option<String> {
 }
 
 /// 같은 주제의 세션들(맨 처음 세션 먼저, 그다음 갈래 순서).
-fn family(shared: &Shared, id: &str) -> Vec<String> {
+pub(crate) fn family(shared: &Shared, id: &str) -> Vec<String> {
     let root = root_of(shared, id);
     let ids: Vec<String> = lock(&shared.members).iter().map(|m| m.id.clone()).collect();
     let mut out: Vec<String> = ids.into_iter().filter(|m| root_of(shared, m) == root).collect();
@@ -464,7 +466,7 @@ fn spread(shared: &Arc<Shared>, chosen: &str) -> (String, bool, Option<String>) 
     if let Some(free) = kin.iter().find(|id| !busy(shared, id)) {
         return (free.clone(), false, Some(format!("「{}」 세션이 일하는 중이라 쉬는 「{}」 세션으로", name(chosen), name(free))));
     }
-    if kin.len() < MAX_FAMILY {
+    if kin.len() < AUTO_FAMILY {
         match fork_session(shared, chosen) {
             Ok(id) => {
                 let why = format!("「{}」 세션이 일하는 중이라 세션을 복제해 「{}」 세션으로", name(chosen), name(&id));

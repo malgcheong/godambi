@@ -569,6 +569,7 @@ mod tests {
             progress: None,
             queued: Vec::new(),
             unread: false,
+            root: None,
         });
         let manuals = [ManualInfo {
             file: String::new(),

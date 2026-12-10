@@ -29,6 +29,8 @@ export interface ActorInput {
   workoutNote: WorkoutNote | null;
   // 끝낸 일을 사용자가 아직 보지 않았다(노란 말풍선으로 알린다). 다시 일하는 동안은 찍지 않는다.
   unread: boolean;
+  // 복제한 세션이면 원본 세션의 id(그 세션이 지금 있을 때만). 아니면 null.
+  root: string | null;
 }
 
 interface MemberState {
@@ -157,6 +159,7 @@ export class WorldStore {
         context: contextRatio(state.member.context),
         workoutNote: state.workoutNote,
         unread: state.member.unread === true && ['idle', 'failed', 'offline'].includes(state.member.status.state),
+        root: state.member.root && state.member.root !== id && this.states.has(state.member.root) ? state.member.root : null,
       });
     }
     return out;

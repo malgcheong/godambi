@@ -50,6 +50,8 @@ export interface Member {
   progress?: Progress | null;
   // 일을 끝냈는데 사용자가 아직 그 대화를 보지 않았다. 옛 데몬은 보내지 않는다.
   unread?: boolean;
+  // 복제한 세션이면 원본 세션의 id. 원본이거나 복제가 아니면 없다. 옛 데몬은 보내지 않는다.
+  root?: string | null;
 }
 
 // 데몬이 모아 주는 진행 재료. 남은 시간은 세션이 어림한 값을 eta.ts 가 줄여 가며 보인다.

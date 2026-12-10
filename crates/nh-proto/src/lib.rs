@@ -73,6 +73,9 @@ pub struct Member {
     /// 일을 끝냈는데 사용자가 아직 그 대화를 보지 않았다. 어느 화면에서든 보면([`ClientMsg::MarkSeen`]) 모든 화면에서 꺼진다.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
+    /// 복제한 세션이면 원본 세션의 id. 원본이거나 복제가 아니면 없다. 화면이 한 묶음으로 잇는 데 쓴다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root: Option<MemberId>,
 }
 
 /// 하는 일의 진행 정도. 남은 시간은 화면이 `history` 로 어림한다(정확하지 않다).

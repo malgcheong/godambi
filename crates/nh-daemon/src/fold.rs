@@ -48,6 +48,16 @@ const ASKED_LINE: &str =
 pub const UNDO_WINDOW: Duration = Duration::from_secs(30 * 60);
 /// 합쳐진 세션 폴더(휴지통으로 간다)에 남기는 되돌리기 기록.
 pub const UNDO_FILE: &str = "MERGE_UNDO.json";
+/// 복제한 세션이 모두 합쳐진 뒤 원본에게 시키는 정리. 넘겨받은 묶음이 이 글 앞에 붙어 간다.
+pub const RECAP_REQUEST: &str = "[감독 프로그램이 보낸 글이다. 사용자가 쓴 것이 아니다.]\n\
+    네가 바쁠 때 갈라져 나간 복제 세션이 모두 닫혀 이 세션 하나로 합쳐졌다. 위에 붙은 묶음이 그 세션들이 받은 일과 마지막 보고다. \
+    너는 이 주제의 원본 세션이니 사용자에게 한 번 정리해 보고하라.\n\
+    - 세션마다 무슨 일을 받았고 어떻게 끝났는지 한두 줄씩. 네가 그동안 한 일도 같이 적는다.\n\
+    - 서로 겹치거나 어긋난 것(같은 파일을 고쳤다, 결론이 다르다, 합치지 않은 브랜치·worktree 가 남았다)이 있으면 적는다. \
+      필요하면 읽기 전용으로 확인하되(git status, git log, git worktree list 등) 새로 고치거나 합치거나 지우지는 않는다.\n\
+    - 답을 못 받은 「정할 것」 은 모아서 끝에 다시 묻는다.\n\
+    - 남은 일이 있으면 무엇인지만 적는다. 시키지 않은 일을 이어서 하지 않는다.\n\
+    묶음에 없는 것을 지어내지 말고, 확인하지 못한 것은 그렇다고 적는다. 짧게 쓴다.";
 const TICK: Duration = Duration::from_secs(60);
 /// 갈래 대화에서 읽는 최근 항목 수(툴 호출이 섞여 있어 넉넉히).
 const READ_ITEMS: u32 = 3000;
@@ -291,6 +301,8 @@ fn fold(
             tracing::warn!(member = %id, "되돌리기 기록을 남기지 못했어요: {e:#}");
         }
     }
+    // 원본의 복제였고 이것이 마지막이면, 원본이 한 번 정리해 보고하게 한다.
+    let last_fork = router::fork_root(shared, id).as_deref() == Some(root) && router::family(shared, root).len() == 2;
     if let Some(route) = shared.route(root) {
         let ask = if bundle.contains(ASKED_LINE) { " 그 세션이 물은 「정할 것」은 이 세션에 답하면 돼요." } else { "" };
         let why = if title.starts_with("### 갈래") {
@@ -298,12 +310,16 @@ fn fold(
         } else {
             format!("「{name}」 세션을 이 세션으로 합쳤어요.")
         };
-        let _ = route.send(Cmd::Note {
-            text: format!("{why} 받은 일과 마지막 보고는 다음 일을 시킬 때 함께 넘겨요.{extra}{ask}"),
-        });
+        let next = if last_fork { "" } else { " 받은 일과 마지막 보고는 다음 일을 시킬 때 함께 넘겨요." };
+        let _ = route.send(Cmd::Note { text: format!("{why}{next}{extra}{ask}") });
     }
     team::remove_member(shared, id)?;
     tracing::info!(fork = %id, %root, "쉬는 갈래를 원래 세션으로 합쳤어요");
+    if last_fork {
+        if let Some(route) = shared.route(root) {
+            let _ = route.send(Cmd::Recap);
+        }
+    }
     Ok(())
 }
 
@@ -881,6 +897,42 @@ mod tests {
         // 앞 세션이 넘겨받아 아직 다음 턴에 쓰지 않은 묶음은 사라지지 않고 같이 넘어간다.
         let preface = folded_preface(&dir, &fork).unwrap();
         assert!(preface.contains("### 합친 세션 「주제」") && preface.contains("### 합친 세션 「다른 주제」"), "{preface}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn 마지막_복제가_합쳐지면_원본이_정리한다() {
+        let dir = std::env::temp_dir().join(format!("nh-recap-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(dir.join("work")).unwrap();
+        let shared = test_shared(&dir);
+        let root = router::create_session(&shared, "주제", "설명").unwrap();
+        // 직접 복제는 원본 말고 셋까지.
+        let forks: Vec<String> = (0..3).map(|_| router::fork_session(&shared, &root).unwrap()).collect();
+        assert!(router::fork_session(&shared, &root).is_err());
+        // 화면에는 복제마다 원본이 적혀 나간다.
+        let roots: Vec<Option<String>> = shared.members_with_roots().into_iter().map(|m| m.root).collect();
+        assert_eq!(roots, vec![None, Some(root.clone()), Some(root.clone()), Some(root.clone())]);
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        shared.routes.lock().unwrap().insert(root.clone(), tx);
+        let mut recaps = |rx: &mut tokio::sync::mpsc::UnboundedReceiver<Cmd>| {
+            let mut n = 0;
+            while let Ok(cmd) = rx.try_recv() {
+                n += matches!(cmd, Cmd::Recap) as usize;
+            }
+            n
+        };
+        merge(&shared, &forks[0], &root).await.unwrap();
+        merge(&shared, &forks[1], &root).await.unwrap();
+        assert_eq!(recaps(&mut rx), 0, "복제가 남아 있으면 아직 정리하지 않는다");
+        merge(&shared, &forks[2], &root).await.unwrap();
+        assert_eq!(recaps(&mut rx), 1);
+        assert!(folded_preface(&dir, &root).unwrap().matches("### 합친 세션").count() == 3);
+
+        // 복제가 아닌 세션을 합칠 때는 정리하지 않는다.
+        let other = router::create_session(&shared, "다른 주제", "설명").unwrap();
+        merge(&shared, &other, &root).await.unwrap();
+        assert_eq!(recaps(&mut rx), 0);
         std::fs::remove_dir_all(&dir).ok();
     }
 

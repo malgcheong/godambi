@@ -406,6 +406,8 @@ export class Sim {
   // 배정표가 없는 배치: 구성원마다 종류별로 맡아 둔 자리 번호. 다른 사람이 맡은 자리는 피하고,
   // 한 번 맡은 자리는 그 사람이 없어질 때까지 그대로 쓴다(사람이 늘거나 줄어도 남의 자리로 옮겨 가지 않게).
   private readonly claims = new Map<string, Map<SpotKind, number>>();
+  // 복제한 세션의 원본(id → 원본 id). 같은 종류의 자리를 처음 맡을 때 원본 옆자리를 고른다.
+  private roots = new Map<string, string>();
   // 처음 목록을 받은 실제 시각(초).
   private firstInputsAt: number | null = null;
   private readonly entry: Point | null;
@@ -430,6 +432,7 @@ export class Sim {
     const old = this.actors;
     this.actors = [];
     this.guests = inputs.filter((input) => !this.places?.byId[input.id]).map((input) => input.id);
+    this.roots = new Map(inputs.flatMap((input) => (input.root ? [[input.id, input.root] as [string, string]] : [])));
     for (const id of this.claims.keys()) {
       if (!inputs.some((input) => input.id === id)) this.claims.delete(id);
     }
@@ -821,13 +824,15 @@ export class Sim {
       return { kind, slot: 0, x: from[0], z: from[1], facing: 0, seat: null };
     }
     const list = this.spots[usable];
-    const slot = usable === 'shelf' ? this.nearestShelf(list, from, self) : this.claim(usable, id, index, list.length);
+    const slot = usable === 'shelf' ? this.nearestShelf(list, from, self) : this.claim(usable, id, index, list);
     return goalOf(list[slot]);
   }
 
   // 그 종류의 자리 가운데 이 구성원이 맡은 번호. 처음이면 아무도 맡지 않은 가장 앞 번호를 맡는다.
   // 자리가 모자라면 순서 번호로 나눠 겹쳐 앉는다.
-  private claim(kind: SpotKind, id: string, index: number, count: number): number {
+  // 복제한 세션은 원본이 맡은 자리에서 가장 가까운 빈자리를 맡는다(같은 일을 할 때 한데 모여 보이게).
+  private claim(kind: SpotKind, id: string, index: number, list: Spot[]): number {
+    const count = list.length;
     let mine = this.claims.get(id);
     if (!mine) {
       mine = new Map();
@@ -842,6 +847,19 @@ export class Sim {
     }
     let slot = 0;
     while (slot < count && taken.has(slot)) slot++;
+    const root = this.roots.get(id);
+    const near = root === undefined ? undefined : this.claims.get(root)?.get(kind);
+    if (slot < count && near !== undefined && near < count) {
+      let best = Infinity;
+      list.forEach((spot, candidate) => {
+        if (taken.has(candidate)) return;
+        const d = Math.hypot(spot.x - list[near].x, spot.z - list[near].z);
+        if (d < best) {
+          best = d;
+          slot = candidate;
+        }
+      });
+    }
     if (slot >= count) slot = index % count;
     mine.set(kind, slot);
     return slot;

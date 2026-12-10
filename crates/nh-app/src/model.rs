@@ -533,6 +533,7 @@ mod tests {
             progress: None,
             queued: Vec::new(),
             unread: false,
+            root: None,
             status: MemberStatus::Idle,
             context: Some(ContextUsage { used_tokens: 10, window_tokens: 100 }),
         }

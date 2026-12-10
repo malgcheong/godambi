@@ -33,6 +33,7 @@ import { Splash } from './splash';
 import { setRestNight, setRestOverride, Sim, type ActorView, type Animation, type Signature, setStrokeOverride } from './sim';
 import { applyCustom, Decorator, loadCustom, parseCustom, type AvatarKind } from './decor';
 import { WorldStore } from './store';
+import { KinLines, type KinLink } from './kin';
 import { takeServersFromHash } from './servers';
 import { ModelAvatar } from './model';
 import { groupPortrait, keepPortraits, portrait } from './portrait';
@@ -432,6 +433,10 @@ const clerk = new Clerk({
   handed: () => bridge.clerkHanded.emit(),
 });
 scene.add(clerk.group);
+// 복제 묶음: 원본과 복제한 세션을 바닥 점선으로 잇는다(kin.ts).
+const kinLines = new KinLines();
+scene.add(kinLines.group);
+const kinRoots = new Map<string, string>();
 // 도토가 드나드는 문: 출입문 안쪽 바닥과, 가장 가까운 벽 너머 쪽.
 function clerkDoor(): ClerkDoor | null {
   if (!sceneDef.entry) return null;
@@ -590,6 +595,8 @@ function syncActors(): void {
   const statusChanged = statuses !== lastStatuses;
   lastStatuses = statuses;
   sim.setInputs(inputs);
+  kinRoots.clear();
+  for (const input of inputs) if (input.root) kinRoots.set(input.id, input.root);
   let changed = false;
   for (const id of characters.keys()) {
     if (!inputs.some((input) => input.id === id)) {
@@ -1456,6 +1463,25 @@ function step(dt: number, now: number, measure = false): Activity {
     }
     if (actor.lounging) lounging = true;
   }
+  // 복제 묶음 점선: 그 묶음의 누구든 골랐거나 가리키면 진하게.
+  const kinLinks: KinLink[] = [];
+  if (!decor?.active) {
+    const rootOf = (id: string | null): string | null => (id === null ? null : (kinRoots.get(id) ?? id));
+    const lit = [rootOf(selectedId), rootOf(hoverMember)];
+    for (const [id, rootId] of kinRoots) {
+      const fork = characters.get(id);
+      const root = characters.get(rootId);
+      if (!fork || !root || entering.has(id) || entering.has(rootId) || !fork.root.visible || !root.root.visible) continue;
+      kinLinks.push({
+        id,
+        from: [root.root.position.x, root.root.position.z],
+        to: [fork.root.position.x, fork.root.position.z],
+        color: root.look.accent,
+        strong: lit.includes(rootId),
+      });
+    }
+  }
+  if (kinLines.update(kinLinks, dt)) raise(Activity.Full, '복제 묶음 잇기');
   if (hand.tick(dt, elapsed)) raise(Activity.Full, '들어 옮기기');
   if (clerk.tick(dt, elapsed)) raise(Activity.Full, '도토');
   if (clerkCam !== 'off') {

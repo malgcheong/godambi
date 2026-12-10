@@ -102,6 +102,15 @@ impl Shared {
         Self::lock(&self.members).clone()
     }
 
+    /// 화면에 보내는 목록. 복제한 세션에는 지금의 원본을 적어 보낸다(합치거나 되돌리면 바뀐다).
+    pub(crate) fn members_with_roots(&self) -> Vec<Member> {
+        let mut members = self.members();
+        for member in &mut members {
+            member.root = crate::router::fork_root(self, &member.id);
+        }
+        members
+    }
+
     pub fn route(&self, id: &str) -> Option<mpsc::UnboundedSender<Cmd>> {
         Self::lock(&self.routes).get(id).cloned()
     }
@@ -143,7 +152,7 @@ impl Shared {
     pub fn hello(&self) -> ServerMsg {
         ServerMsg::Hello {
             protocol: PROTOCOL_VERSION,
-            members: self.members(),
+            members: self.members_with_roots(),
             rate_limit: Self::lock(&self.rate_limit).clone(),
             codex_rate_limit: Self::lock(&self.codex_rate_limit).clone(),
             models: self.models.clone(),
@@ -199,6 +208,8 @@ pub enum Cmd {
     TaskResult { task_id: i64, worker: MemberId, worker_name: String, text: String },
     /// 대화에 안내 한 줄만 남긴다(턴은 시작하지 않는다).
     Note { text: String },
+    /// 복제한 세션이 모두 합쳐졌다. 원본이 넘겨받은 묶음을 읽고 한 번 정리해 보고한다.
+    Recap,
     /// 매뉴얼 목록이 바뀌었다. 다음 턴 전에 프로세스를 다시 띄워 새 목록을 읽게 한다.
     RefreshPrompt,
 }
@@ -271,6 +282,7 @@ pub fn initial_member(cfg: &MemberConfig, state: MemberState) -> Member {
         progress: None,
         queued: Vec::new(),
         unread: state.unread,
+        root: None,
     }
 }
 
@@ -435,6 +447,7 @@ impl Actor {
                 }
             }
         }
+        self.member.root = crate::router::fork_root(&self.shared, &self.member.id);
         {
             let mut members = Shared::lock(&self.shared.members);
             // 방금 없어진 구성원이면 목록에 없다.
@@ -538,6 +551,13 @@ impl Actor {
     async fn on_cmd(&mut self, cmd: Cmd) {
         match cmd {
             Cmd::Note { text } => self.notice(NoticeLevel::Info, text),
+            Cmd::Recap => {
+                // 넘겨받은 묶음이 이미 다른 일에 붙어 나갔으면 정리할 것이 없다.
+                if crate::fold::folded_preface(&self.shared.data_dir, &self.member.id).is_some() {
+                    self.notice(NoticeLevel::Info, "복제한 세션이 모두 합쳐져서 한 일을 정리해요.".to_owned());
+                    self.enqueue(Job { prompt: crate::fold::RECAP_REQUEST.into(), task: None, internal: false, follow: None, shown: Vec::new() }).await;
+                }
+            }
             Cmd::Send { text, new_task } => {
                 // 받은 파일 경로가 든 말이면 그 파일을 이 세션에 붙였다고 적어 둔다(파일 화면이 보인다).
                 crate::inbox::note_origins(&self.shared.data_dir, &text, &self.member.id.to_string(), &self.member.name);
