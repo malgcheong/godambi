@@ -2793,6 +2793,10 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-dot { flex: none; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent-ink, var(--ink)); vertical-align: 0.08em; }
 .fx-dot.hollow { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
 .filter-chip.on .fx-dot { background: currentColor; }
+/* 이어 쓰는 보고서(계속 고쳐 감) 딱지와 거르기 단추의 아이콘. */
+.fx-living { flex: none; display: inline-block; margin-right: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 1.5; color: var(--dim); white-space: nowrap; vertical-align: 0.1em; }
+.fx-only .filter-chip svg { margin-right: 4px; }
+.fx-actions .fx-action.on { color: var(--accent-ink, var(--ink)); font-weight: 700; }
 /* 작업물 카드: 한 줄의 카드는 키가 같고, 날짜는 늘 카드 맨 아래에 붙는다. */
 .fx-feed { align-items: stretch; }
 .fx-feed .report-row { min-width: 0; }

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { bridge } from '../bridge';
 import { Icon } from './Icon';
-import { isUnread, type ReportInfo, type ReportProject } from './state';
+import { isLiving, isUnread, type ReportInfo, type ReportProject } from './state';
 
 // 프로젝트가 없는 리포트를 모으는 묶음의 열쇠.
 const NONE = '';
@@ -334,6 +334,7 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
                           <span className="lg-ix">{picking ? <span className="fx-pick">{on && <Icon name="check" size={13} />}</span> : `${t.no}.${no}`}</span>
                           <span className="lg-line">
                             {isUnread(r) && <span className="fx-dot" role="img" aria-label="안 읽음" />}
+                            {isLiving(r) && <span className="fx-living">이어 씀</span>}
                             <span className="lg-title">{r.title}</span>
                             <span className="lg-ext">{/\.html?$/i.test(r.file) ? 'html' : 'md'}</span>
                             <span className="lg-lead" aria-hidden="true" />

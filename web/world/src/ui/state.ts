@@ -405,6 +405,8 @@ export interface ReportInfo {
   read?: boolean;
   /** 정할 것을 「정했어요」 로 닫았는가. */
   decided?: boolean;
+  /** 계속 고쳐 가며 이어 쓰는 보고서인가(아니면 한 번 쓰는 보고서). 옛 데몬은 보내지 않는다. */
+  living?: boolean;
   /** 이 리포트가 든 프로젝트(서랍 열쇠). 모르면 없다. 옛 데몬은 보내지 않는다. */
   project?: string | null;
   /** 프로젝트 안에서 묶는 주제(보통 쓴 세션의 이름). */
@@ -422,6 +424,11 @@ export interface ReportProject {
 // 아직 안 읽은 리포트인가.
 export function isUnread(report: ReportInfo): boolean {
   return report.read === false;
+}
+
+// 계속 고쳐 가며 이어 쓰는 보고서인가.
+export function isLiving(report: ReportInfo): boolean {
+  return report.living === true;
 }
 
 // 사용자의 답을 기다리는 리포트인가.

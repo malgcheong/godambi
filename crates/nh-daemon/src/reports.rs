@@ -116,6 +116,10 @@ pub fn list_with(dir: &Path, shelf: &Shelf) -> Vec<ReportInfo> {
     for report in &mut found {
         report.read = seen.is_read(&report.file, report.modified_ms);
         report.decided = seen.is_decided(&report.file, report.modified_ms);
+        // 사용자가 화면에서 정한 종류가 파일에 적힌 것보다 먼저다.
+        if let Some(living) = seen.living.get(&report.file) {
+            report.living = *living;
+        }
     }
     {
         let _guard = FILED_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -210,6 +214,7 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
             cover,
             read: false,
             decided: false,
+            living: field("종류").is_some_and(|kind| says_living(&kind)),
             project: None,
             topic: None,
         });
@@ -459,7 +464,13 @@ struct Seen {
     /// 리포트 → 정할 것을 닫았는가.
     #[serde(default)]
     decided: std::collections::BTreeMap<String, bool>,
+    /// 리포트 → 사용자가 화면에서 정한 종류(이어 쓰는 보고서인가). 없으면 파일에 적힌 대로다.
+    #[serde(default)]
+    living: std::collections::BTreeMap<String, bool>,
 }
+
+/// 표시 파일을 읽고 고쳐 쓰는 동안 잡는다.
+static SEEN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 impl Seen {
     fn is_read(&self, file: &str, modified_ms: i64) -> bool {
@@ -498,11 +509,10 @@ const MAX_MARK: usize = 1000;
 
 /// 리포트들에 읽음(`read`)·정함(`decided`) 표시를 적는다. `None` 은 그대로 둔다. 없는 파일은 건너뛴다.
 pub fn mark(dir: &Path, files: &[String], read: Option<bool>, decided: Option<bool>) -> Result<()> {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     if files.is_empty() || files.len() > MAX_MARK {
         bail!("한 번에 1~{MAX_MARK}개까지 표시할 수 있어요");
     }
-    let _guard = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = SEEN_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut seen = load_seen(dir);
     let now = now_ms();
     for file in files {
@@ -521,6 +531,30 @@ pub fn mark(dir: &Path, files: &[String], read: Option<bool>, decided: Option<bo
     seen.read.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
     seen.decided.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
     save_seen(dir, &seen).context("보고서 읽음 표시를 저장하지 못했어요")
+}
+
+/// 리포트들을 이어 쓰는 보고서(`true`)·한 번 쓰는 보고서(`false`)로 정한다. 파일에 적힌 것보다 이것이 먼저다.
+pub fn set_living(dir: &Path, files: &[String], living: bool) -> Result<()> {
+    if files.is_empty() || files.len() > MAX_MARK {
+        bail!("한 번에 1~{MAX_MARK}개까지 바꿀 수 있어요");
+    }
+    let _guard = SEEN_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut seen = load_seen(dir);
+    for file in files {
+        if resolve(dir, file)?.is_file() {
+            seen.living.insert(file.clone(), living);
+        }
+    }
+    // 지워진 리포트의 표시는 버린다.
+    seen.living.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
+    save_seen(dir, &seen).context("보고서 종류를 저장하지 못했어요")
+}
+
+/// 머리말의 `종류:`(HTML 은 `nh-kind`)에 적힌 말이 이어 쓰는 보고서라는 뜻인가.
+/// 「이어 쓰기」「계속 고침」「living」「ongoing」 을 받는다. 적지 않았거나 다른 말이면 한 번 쓰는 보고서다.
+fn says_living(value: &str) -> bool {
+    let value = value.to_lowercase();
+    ["이어", "계속", "living", "ongoing"].iter().any(|word| value.contains(word))
 }
 
 /// 리포트마다 프로젝트·주제를 적어 두는 파일(리포트 폴더 바로 아래). 숨은 파일이라 목록에는 나오지 않는다.
@@ -659,6 +693,7 @@ fn html_fields(head: &str) -> Vec<(String, String)> {
         (["nh-date", "nh-날짜"], "날짜"),
         (["nh-summary", "nh-결론"], "결론"),
         (["nh-decide", "nh-정할것"], "정할 것"),
+        (["nh-kind", "nh-종류"], "종류"),
     ] {
         if let Some(value) = keys.iter().find_map(|key| meta_content(head, &lower, key)) {
             out.push((field.to_owned(), value));
@@ -965,6 +1000,49 @@ mod tests {
         assert!(file(&dir, &shelf, std::slice::from_ref(&first), None, None).is_err());
         assert!(file(&dir, &shelf, &["../x.md".to_owned()], Some("app"), None).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn 이어_쓰는_보고서를_가려_낸다() {
+        let dir = std::env::temp_dir().join(format!("nh-report-living-{}", uuid::Uuid::new_v4()));
+        let month = dir.join("2026-12");
+        std::fs::create_dir_all(&month).unwrap();
+        std::fs::write(month.join("20261210-0900_s1_진행-현황.md"), "---\n제목: 진행 현황\n종류: 이어 쓰기\n---\n\n# 진행 현황\n").unwrap();
+        std::fs::write(month.join("20261210-0901_s1_조사-결과.md"), "---\n제목: 조사 결과\n---\n\n# 조사 결과\n").unwrap();
+        std::fs::write(month.join("20261210-0902_s1_한-번.md"), "---\n제목: 한 번\n종류: 한 번\n---\n").unwrap();
+        std::fs::write(
+            month.join("20261210-0903_s1_현황판.html"),
+            "<html><head><title>현황판</title><meta name=\"nh-kind\" content=\"living\"></head></html>",
+        )
+        .unwrap();
+        std::fs::write(month.join("20261210-0904_s1_비교.html"), "<html><head><title>비교</title><meta name=\"nh-kind\" content=\"once\"></head></html>").unwrap();
+        let living = |file: &str| list(&dir).iter().find(|r| r.file == file).unwrap_or_else(|| panic!("{file} 없음")).living;
+        let (status, survey, once, board, compare) = (
+            "2026-12/20261210-0900_s1_진행-현황.md",
+            "2026-12/20261210-0901_s1_조사-결과.md",
+            "2026-12/20261210-0902_s1_한-번.md",
+            "2026-12/20261210-0903_s1_현황판.html",
+            "2026-12/20261210-0904_s1_비교.html",
+        );
+        assert!(living(status), "머리말에 이어 쓴다고 적은 글 보고서");
+        assert!(living(board), "메타에 이어 쓴다고 적은 HTML 보고서");
+        assert!(!living(survey), "적지 않았으면 한 번 쓰는 보고서다");
+        assert!(!living(once));
+        assert!(!living(compare));
+
+        // 사용자가 화면에서 바꾼 것이 파일에 적힌 것보다 먼저다.
+        set_living(&dir, &[survey.to_owned()], true).unwrap();
+        set_living(&dir, &[status.to_owned()], false).unwrap();
+        assert!(living(survey), "화면에서 이어 쓰는 보고서로 바꿨다");
+        assert!(!living(status), "화면에서 한 번 쓰는 보고서로 바꿨다");
+        assert!(living(board), "안 건드린 것은 그대로다");
+        // 파일이 고쳐지거나 읽음 표시를 적어도 사용자가 정한 성격은 남는다.
+        std::fs::write(month.join("20261210-0901_s1_조사-결과.md"), "---\n제목: 조사 결과\n---\n\n# 조사 결과\n\n더 씀\n").unwrap();
+        mark(&dir, &[survey.to_owned()], Some(true), None).unwrap();
+        assert!(living(survey));
+        assert!(set_living(&dir, &["../x.md".to_owned()], true).is_err());
+        assert!(set_living(&dir, &[], true).is_err());
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
