@@ -405,7 +405,7 @@ function refreshMood(force = false): void {
   decor?.applyMood(mood);
   background.copy(mood.bg);
   renderer.toneMappingExposure = mood.exposure;
-  post.setMood(mood.bloom + (SKIN ? 0.16 * (1 - mood.night) : 0), mood.night);
+  post.setMood(mood.bloom + (SKIN && sceneDef.room.pool ? 0.16 * (1 - mood.night) : 0), mood.night);
   paint.setNight(mood.night);
   bridge.night.emit(mood.night);
   setRestNight(mood.night > 0.5);

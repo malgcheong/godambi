@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
-// 그림 질감(시안): 주소에 `?paint=3d` 를 붙이면 수영장의 벽·바닥·안쪽 타일·물에 받은 그림을 질감으로 붙인다.
-// 방은 3D 그대로라 어느 자리에서 봐도 된다.
-export const SKIN = new URLSearchParams(location.search).get('paint') === '3d';
+// 그림 질감: 수영장의 벽·바닥·안쪽 타일·물에 받은 그림을 질감으로 붙이고 빛과 젖은 바닥 반사를 얹는다.
+// 방은 3D 그대로라 어느 자리에서 봐도 된다. 기본으로 켜져 있고 주소에 `?paint=0` 을 붙이면 꺼진다
+// (`?paint=1`·`?paint=flat` 은 한 장 그림 시안이라 이때도 꺼진다).
+const paintParam = new URLSearchParams(location.search).get('paint');
+export const SKIN = paintParam === null || paintParam === '3d';
 
 // 이음매가 덜 보이게 거울처럼 뒤집어 되풀이한다.
 export function skinTexture(name: 'floor' | 'wall' | 'basin' | 'water'): THREE.Texture {
