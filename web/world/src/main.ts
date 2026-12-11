@@ -275,6 +275,8 @@ let viewW = 1;
 let viewH = 1;
 // 화질 조절기가 낮춘 화소 배율(1 이면 낮추지 않음).
 let ratioScale = 1;
+// 화소 배율 상한. 휴대폰은 화면이 작아 3배로 그려도 그릴 화소가 데스크톱 2배보다 적다. 2배로 그리면 창밖 그림이 흐려 보인다.
+const RATIO_CAP = Math.min(window.screen.width, window.screen.height) <= 500 ? 3 : 2;
 // 그림자와 구석 그늘을 다음 프레임에 꼭 새로 계산해야 하는가.
 let needFresh = true;
 // 화면(채팅 패널)이 오른쪽을 가리는 폭. 방은 남은 왼쪽 폭(fitW)에 맞춰 놓는다.
@@ -289,7 +291,7 @@ function resize(): void {
   canvas.style.height = `${viewH}px`;
   overlayHost.style.width = `${viewW}px`;
   overlayHost.style.height = `${viewH}px`;
-  const pixelRatio = Math.max(1, Math.min(window.devicePixelRatio || 1, 2) * ratioScale);
+  const pixelRatio = Math.max(1, Math.min(window.devicePixelRatio || 1, RATIO_CAP) * ratioScale);
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(viewW, viewH, false);
   post.setSize(viewW, viewH, pixelRatio);
@@ -353,7 +355,7 @@ function setInside(on: boolean, remember = true): void {
 
 // ---------- 화질 조절기 ----------
 // 프레임 시간이 예산을 계속 넘으면 위에서부터 차례로 켠다(되돌릴 때는 거꾸로).
-const baseRatio = Math.min(window.devicePixelRatio || 1, 2);
+const baseRatio = Math.min(window.devicePixelRatio || 1, RATIO_CAP);
 // 화질 조절기가 정한 그림자 해상도 배율(방을 바꿔도 이어 쓴다).
 let shadowDetail = 1;
 const qualitySteps: QualityStep[] = [];
