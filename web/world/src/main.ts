@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { Paint } from './paint';
-import { SKIN } from './skin';
+import { RIM, SKIN } from './skin';
 import { onViewSize, viewSize } from './viewport';
 import { bridge } from './bridge';
 import { mountUi } from './ui/mount';
@@ -399,6 +399,8 @@ if (pinned) governor.pin(Number(pinned[1]));
 // ---------- 낮밤 ----------
 const mood = emptyMood();
 let moodHours = NaN;
+const RIM_LAMP = new THREE.Color(1, 0.8, 0.52);
+const RIM_WHITE = new THREE.Color(1, 1, 1);
 function refreshMood(force = false): void {
   if (!force && Math.abs(shownHours - moodHours) < 0.004) return;
   moodHours = shownHours;
@@ -407,6 +409,12 @@ function refreshMood(force = false): void {
   decor?.applyMood(mood);
   background.copy(mood.bg);
   renderer.toneMappingExposure = mood.exposure;
+  // 그림 질감 수영장: 캐릭터 가장자리에 창 쪽 빛을 얹는다. 낮에는 햇빛 색, 밤에는 등 불빛 색.
+  if (SKIN && sceneDef.room.pool) {
+    const day = Math.min(1, mood.sunInt / 6);
+    RIM.strength.value = 1.7 * day + 0.8 * mood.lamp * (1 - day);
+    RIM.color.value.copy(mood.sunColor).lerp(RIM_LAMP, mood.lamp * (1 - day)).lerp(RIM_WHITE, 0.35);
+  } else RIM.strength.value = 0;
   post.setMood(mood.bloom + (SKIN && sceneDef.room.pool ? 0.16 * (1 - mood.night) : 0), mood.night);
   paint.setNight(mood.night);
   bridge.night.emit(mood.night);

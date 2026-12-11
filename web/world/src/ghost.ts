@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CharacterInput } from './character';
 import { Fullness } from './belly';
 import { ball, capsule } from './kit';
+import { rimLit } from './skin';
 import type { Gear } from './gear';
 import { BAG, GLOVE, makeBarbell, makeDumbbell, makeGlove } from './furniture-gym';
 import type { Seat } from './room';
@@ -1292,6 +1293,7 @@ export class Ghost implements Avatar {
         );
       };
     }
+    rimLit(this.bodyMat);
     this.root.add(this.float);
     this.body = new THREE.Mesh(shape.body, this.bodyMat);
     this.body.castShadow = true;
@@ -1327,7 +1329,7 @@ export class Ghost implements Avatar {
       nub.position.set(side * shape.nub.at[0], shape.nub.at[1], shape.nub.at[2]);
       let nubMat = this.bodyMat;
       if (shape.nub.color !== null) {
-        nubMat = this.extraMats.find((m) => m.base.getHex() === shape.nub.color)?.mat ?? new THREE.MeshStandardMaterial({ color: shape.nub.color, roughness: 0.6, emissive: shape.nub.color, emissiveIntensity: 0.06 });
+        nubMat = this.extraMats.find((m) => m.base.getHex() === shape.nub.color)?.mat ?? rimLit(new THREE.MeshStandardMaterial({ color: shape.nub.color, roughness: 0.6, emissive: shape.nub.color, emissiveIntensity: 0.06 }));
         if (!this.extraMats.some((m) => m.mat === nubMat)) this.extraMats.push({ mat: nubMat, base: nubMat.color.clone() });
       }
       const mesh = new THREE.Mesh(shape.nub.geo, nubMat);

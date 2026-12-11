@@ -227,3 +227,36 @@ export function wetFloor(geo: THREE.BufferGeometry): Reflector {
   mirror.receiveShadow = false;
   return mirror;
 }
+
+// ---------- 캐릭터 테두리 빛 ----------
+// 창을 등진 캐릭터의 가장자리를 빛 쪽에서 밝힌다(역광). 세기·색은 main 이 낮밤과 방에 맞춰 넣고, 0 이면 아무것도 더하지 않는다.
+export const RIM = {
+  strength: { value: 0 },
+  color: { value: new THREE.Color(1, 1, 1) },
+  // 빛이 오는 쪽(세계 좌표): 뒤 벽의 창과 천창.
+  dir: { value: new THREE.Vector3(0.15, 0.55, -1).normalize() },
+};
+
+export function rimLit<T extends THREE.MeshStandardMaterial>(material: T): T {
+  const before = material.onBeforeCompile;
+  const beforeKey = material.customProgramCacheKey;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.uniforms.uRim = RIM.strength;
+    shader.uniforms.uRimColor = RIM.color;
+    shader.uniforms.uRimDir = RIM.dir;
+    shader.fragmentShader = `uniform float uRim;\nuniform vec3 uRimColor;\nuniform vec3 uRimDir;\n${shader.fragmentShader}`.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      {
+        vec3 rimN = normalize(normal);
+        vec3 rimL = normalize((viewMatrix * vec4(uRimDir, 0.0)).xyz);
+        float rimEdge = pow(1.0 - clamp(dot(rimN, normalize(vViewPosition)), 0.0, 1.0), 1.7);
+        float rimSide = smoothstep(-0.15, 0.7, dot(rimN, rimL));
+        totalEmissiveRadiance += uRimColor * (uRim * rimEdge * rimSide);
+      }`,
+    );
+  };
+  material.customProgramCacheKey = () => `rim|${beforeKey.call(material)}|${before.toString()}`;
+  return material;
+}

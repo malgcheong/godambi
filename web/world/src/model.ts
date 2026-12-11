@@ -7,6 +7,7 @@ import { type Gear, makeGear, onWaist } from './gear';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Fullness } from './belly';
+import { rimLit } from './skin';
 import type { CharacterInput } from './character';
 import { type Avatar, type CarryMode, CLIMB, type GhostLook, climbRoute, curlCycle, liftCycle, punchCycle } from './ghost';
 import { LOW_BAR, type WallKind } from './climb-walls';
@@ -1498,6 +1499,7 @@ export class ModelAvatar implements Avatar {
       mat.emissive.set(0xffffff);
       mat.emissiveMap = mat.map;
       mat.emissiveIntensity = 0.06;
+      rimLit(mat);
       const faceMaps = mesh.name === 'SmileCover' ? undefined : spec.expressions;
       if (mesh.name === 'SmileCover') {
         mesh.castShadow = false;
