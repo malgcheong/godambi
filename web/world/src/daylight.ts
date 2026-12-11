@@ -160,18 +160,45 @@ const DAWN = mood({
   exposure: 1.0,
 });
 
-// 하루 시간표. 시각(시)과 그때의 기분.
-const TIMELINE: Array<[number, Mood]> = [
-  [0, NIGHT],
-  [5.2, NIGHT],
-  [6.6, DAWN],
-  [8.5, DAY],
-  [15.5, DAY],
-  [17.6, GOLDEN],
-  [19.1, DUSK],
-  [20.4, NIGHT],
-  [24, NIGHT],
-];
+// 그날 해 뜨는·지는 시각(시). 서울 위도 기준으로 어림한다(실제와 몇 분 차이).
+// 여름에는 20시쯤, 겨울에는 17시쯤 해가 져서, 시간표를 고정해 두면 겨울 저녁 내내 창밖이 한낮이다.
+const LATITUDE = (37.5 * Math.PI) / 180;
+function sunTimes(date: Date): { rise: number; set: number } {
+  const n = Math.floor((date.getTime() - new Date(date.getFullYear(), 0, 0).getTime()) / 86400000);
+  const decl = ((-23.44 * Math.PI) / 180) * Math.cos((2 * Math.PI * (n + 10)) / 365);
+  const b = (2 * Math.PI * (n - 81)) / 364;
+  // 균시차(분): 해가 가장 높은 시각이 철마다 앞뒤로 밀리는 만큼.
+  const eot = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+  // 서울은 표준시 기준선보다 서쪽이라 해가 12시 반쯤 가장 높다.
+  const noon = 12.5 - eot / 60;
+  const cosH = (Math.sin((-0.833 * Math.PI) / 180) - Math.sin(LATITUDE) * Math.sin(decl)) / (Math.cos(LATITUDE) * Math.cos(decl));
+  const half = (Math.acos(Math.min(1, Math.max(-1, cosH))) * 12) / Math.PI;
+  return { rise: noon - half, set: noon + half };
+}
+
+// 하루 시간표. 시각(시)과 그때의 기분. 해 뜨는·지는 시각을 따라 날마다 다시 짠다.
+type Timeline = Array<[number, Mood]>;
+let timelineDay = '';
+let timelineCache: Timeline = [];
+function timeline(): Timeline {
+  const today = new Date();
+  const day = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
+  if (day === timelineDay) return timelineCache;
+  const { rise, set } = sunTimes(today);
+  timelineDay = day;
+  timelineCache = [
+    [0, NIGHT],
+    [rise - 1.3, NIGHT],
+    [rise + 0.1, DAWN],
+    [rise + 2, DAY],
+    [set - 3, DAY],
+    [set - 0.9, GOLDEN],
+    [set + 0.5, DUSK],
+    [set + 1.5, NIGHT],
+    [24, NIGHT],
+  ];
+  return timelineCache;
+}
 
 function smooth(t: number): number {
   return t * t * (3 - 2 * t);
@@ -180,6 +207,7 @@ function smooth(t: number): number {
 // 그 시각의 분위기를 `out` 에 채운다.
 export function moodAt(hours: number, out: Mood): Mood {
   const h = ((hours % 24) + 24) % 24;
+  const TIMELINE = timeline();
   let at = 0;
   while (at < TIMELINE.length - 2 && TIMELINE[at + 1][0] <= h) at++;
   const [h0, a] = TIMELINE[at];
