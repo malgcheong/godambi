@@ -99,7 +99,8 @@ function votes(s: Sample, typing: boolean): Record<Signal, { raw: string; vote: 
     '보이는 곳 폭': { raw: `${s.vw}`, vote: s.vscale > 1.02 ? null : widthVote(s.vw) },
     '보이는 곳 높이': { raw: `${s.vh}`, vote: s.vscale > 1.02 ? null : heightVote(s.vh, typing) },
     '각도': { raw: `${s.angle}`, vote: s.angle === null ? null : Math.abs(s.angle) === 90 ? '가로' : '세로' },
-    '미디어': { raw: s.media, vote: s.media },
+    // 미디어 방향은 문서 폭·높이를 견준 값이다. 키보드가 문서 높이를 줄이는 브라우저(아이폰 크롬)에서는 세로로 든 채 「가로」가 되므로 글 쓰는 동안은 쓰지 않는다.
+    '미디어': { raw: s.media, vote: typing ? null : s.media },
     '화면 방향': {
       raw: `${s.screenType}`,
       vote: s.screenType === null ? null : s.screenType.startsWith('landscape') ? '가로' : '세로',
@@ -141,9 +142,15 @@ function keyboardBox(s: Sample, h: number, typing: boolean): UiBox | null {
   return { top: s.vtop, h: Math.min(...shrunk) };
 }
 
+// 글 칸에서 초점이 빠진 뒤에도 키보드는 잠깐 더 떠 있다. 그동안 줄어든 높이를 「가로」로 읽지 않게 조금 더 글 쓰는 중으로 본다.
+const TYPING_GRACE = 1500;
+let typedAt = -Infinity;
+
 function read(): Reading {
   const s = sample();
-  const typing = editing();
+  const now = performance.now();
+  if (editing()) typedAt = now;
+  const typing = now - typedAt < TYPING_GRACE;
   const v = votes(s, typing);
   const { short, long } = sides();
   const fullScreen = s.angle !== null && navigator.maxTouchPoints > 0 && [s.iw, s.cw].some((w) => widthVote(w) !== null);
