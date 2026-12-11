@@ -276,7 +276,7 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
     }
   }
   const ropeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
-  const steel = mat(0xc9d0d6, { rough: 0.3, metal: 0.6 });
+  const steel = mat(SKIN ? 0xb9cbe6 : 0xc9d0d6, { rough: 0.3, metal: SKIN ? 0.3 : 0.6 });
   const ropeLen = L - 0.24;
   const ropeGeo = ropeGeometry(ropeLen);
   const ropes: THREE.Mesh[] = [];
@@ -376,7 +376,7 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   }
 
   // ---------- 가장자리 돌 ----------
-  const stone = mat(0xfaf8f2, { rough: 0.7 });
+  const stone = mat(SKIN ? 0xeaf1fb : 0xfaf8f2, { rough: 0.7 });
   const rim = 0.2;
   put(g, rbox(L + rim * 2, 0.035, rim, 0.015), stone, [cx, 0.0175, z0 - rim / 2]);
   put(g, rbox(L + rim * 2, 0.035, rim, 0.015), stone, [cx, 0.0175, z1 + rim / 2]);

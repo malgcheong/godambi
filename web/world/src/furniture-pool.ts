@@ -6,11 +6,21 @@ import type { BuildCtx, CatalogEntry, LocalRect, LocalSpot } from './furniture';
 import { ACCENTS, withGroups } from './furniture';
 import { PAL, box, canvasTexture, cyl, mat, put, rbox, torus } from './kit';
 import { WATER_Y, rippleTexture } from './pool';
+import { SKIN } from './skin';
 import type { FurnitureDef, PoolFurnitureKind } from './scene-data';
 
-const WHITE = mat(PAL.white, { rough: 0.6 });
-const STEEL = mat(PAL.steel, { rough: 0.3, metal: 0.45 });
-const WOOD = mat(PAL.woodLight, { rough: 0.8 });
+// 그림 질감일 때는 물건도 벽·바닥과 같은 푸른 빛을 받은 색으로 칠하고, 그늘진 면이 잿빛으로 죽지 않게 푸르게 조금 밝힌다.
+function tone(color: number, skin: number, rough: number, metal = 0): THREE.MeshStandardMaterial {
+  if (!SKIN) return mat(color, { rough, metal });
+  const made = new THREE.MeshStandardMaterial({ color: skin, roughness: rough, metalness: metal });
+  made.emissive.set(0x8fb0e6);
+  made.emissiveIntensity = 0.16;
+  return made;
+}
+const WHITE = tone(PAL.white, 0xf1f5fc, 0.6);
+const STEEL = tone(PAL.steel, 0xb9cbe6, 0.3, 0.3);
+const WOOD = tone(PAL.woodLight, 0xf0cfa6, 0.8);
+const LIP = tone(0xfbf3e4, 0xeaf1fb, 0.6);
 const NONE: LocalSpot[] = [];
 const LANE_COLORS = [...ACCENTS, 0x9b87c4, 0x5fa39b];
 
@@ -142,7 +152,7 @@ function buildHotTub(g: THREE.Group, live: THREE.Group, ctx: BuildCtx): void {
   // 테두리 돌: 수영장 가장자리 돌처럼 바닥에 얇게 얹은 크림색 돌.
   const lipGeo = new THREE.ExtrudeGeometry(ring, { depth: TUB_LIP - 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.012, bevelSegments: 2, curveSegments: 4 });
   lipGeo.rotateX(-Math.PI / 2);
-  put(g, lipGeo, mat(0xfbf3e4, { rough: 0.6 }), [0, 0.01, 0]);
+  put(g, lipGeo, LIP, [0, 0.01, 0]);
   // 탕 바닥.
   const floorGeo = new THREE.ShapeGeometry(new THREE.Shape(flatPts(inner)), 1);
   floorGeo.rotateX(-Math.PI / 2);

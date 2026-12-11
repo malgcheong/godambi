@@ -137,6 +137,21 @@ export function glintLight(): THREE.Texture {
   return texture;
 }
 
+// 등 아래 빛 웅덩이: 가운데가 밝고 가장자리로 부드럽게 사라지는 둥근 빛.
+export function poolLight(): THREE.Texture {
+  return canvasMap(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    glow.addColorStop(0, 'rgba(255,255,255,1)');
+    glow.addColorStop(0.18, 'rgba(255,255,255,0.62)');
+    glow.addColorStop(0.5, 'rgba(255,255,255,0.18)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
 // 빛을 더하기만 하는 재질(검은 곳은 아무것도 더하지 않는다).
 export function lightMat(map: THREE.Texture): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
