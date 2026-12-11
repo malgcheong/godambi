@@ -11,7 +11,9 @@ const angle = (key: string, base: number): number => {
 const YAW = angle('yaw', 45);
 const PITCH = angle('pitch', 33);
 // 안에서 보기: 창 맞은편 벽 자리의 높은 곳(관람석)에서 원근으로 본다.
-const EYE_OUT = 2.6;
+// 방 앞 끝에서 눈까지의 거리. 주소의 `?eye=` 로 바꿔 볼 수 있다. 한 장 그림(`?paint=1`)은 그림을 그린 자리(2.6)에 맞춘다.
+const EYE_OUT_PAINT = QUERY.get('paint') === '1' || QUERY.get('paint') === 'flat';
+const EYE_OUT = QUERY.has('eye') && Number.isFinite(Number(QUERY.get('eye'))) ? Number(QUERY.get('eye')) : EYE_OUT_PAINT ? 2.6 : 1.0;
 const EYE_DIP = 17 * (Math.PI / 180);
 const EYE_WIDE = 84 * (Math.PI / 180);
 const TURN_YAW = 0.5;
