@@ -310,7 +310,6 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   ctx.fixtures.glows.push({ material: waterMat, day: 0, night: 0.55 });
   const water = put(g, new THREE.PlaneGeometry(L, Wd), waterMat, [cx, WATER_Y, cz], { rot: [-Math.PI / 2, 0, 0], cast: false });
   water.userData.noAO = true;
-  water.userData.paintWater = true;
   water.renderOrder = 2;
   // 그림 질감: 물 위에 햇빛 반짝임을 얹는다(밤에는 거의 꺼진다).
   const glints = SKIN ? glintLight() : null;

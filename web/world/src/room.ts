@@ -1347,7 +1347,8 @@ export function buildRoom(scene: SceneDef): Room {
     sun.intensity = softSun
       ? (Math.min(m.sunInt, SOFT_SUN_NOON) - Math.max(0, m.sunInt - SOFT_SUN_NOON) * 1.3) * SOFT_SUN_GAIN
       : m.sunInt;
-    sun.visible = m.sunInt > 0.02;
+    // 그림 질감 수영장은 창 모양으로 떨어지는 진짜 햇빛도 끈다(햇빛 조각 빛 판과 겹친다).
+    sun.visible = !(SKIN && pool) && m.sunInt > 0.02;
     updateSun(m.sunElev);
     for (const skyMat of skyMats) {
       skyMat.emissive.copy(m.skyTint);
@@ -1368,7 +1369,7 @@ export function buildRoom(scene: SceneDef): Room {
       lightMat.opacity = dusk;
       lightMat.visible = SKY_IMG ? dusk > 0.01 : m.night > 0.02;
     }
-    shaftMat.color.copy(m.sunColor).multiplyScalar(0.036 * m.shaft * (SKIN && pool ? 2.4 : 1));
+    shaftMat.color.copy(m.sunColor).multiplyScalar(0.036 * m.shaft);
     for (const d of lightDecals) {
       const level = Math.min(1.2, m.sunInt / 7);
       d.material.color.copy(m.sunColor).multiply(d.tint).multiplyScalar(d.gain * level);
@@ -1378,7 +1379,8 @@ export function buildRoom(scene: SceneDef): Room {
       d.material.color.copy(d.tint).multiplyScalar(d.gain * m.lamp);
       d.material.visible = m.lamp > 0.02;
     }
-    shaftMat.visible = m.shaft > 0.01;
+    // 그림 질감 수영장은 햇빛 조각(빛 판)이 대신하므로 햇살 기둥을 그리지 않는다.
+    shaftMat.visible = !(SKIN && pool) && m.shaft > 0.01;
     for (const glow of fixtures.glows) {
       glow.material.emissiveIntensity = glow.day + (glow.night - glow.day) * m.lamp;
     }

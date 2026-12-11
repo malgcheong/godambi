@@ -11,16 +11,14 @@ const angle = (key: string, base: number): number => {
 const YAW = angle('yaw', 45);
 const PITCH = angle('pitch', 33);
 // 안에서 보기: 창 맞은편 벽 자리의 높은 곳(관람석)에서 원근으로 본다.
-// 방 앞 끝에서 눈까지의 거리. 주소의 `?eye=` 로 바꿔 볼 수 있다. 한 장 그림(`?paint=1`)은 그림을 그린 자리(2.6)에 맞춘다.
-const EYE_OUT_PAINT = QUERY.get('paint') === '1' || QUERY.get('paint') === 'flat';
-const EYE_OUT = QUERY.has('eye') && Number.isFinite(Number(QUERY.get('eye'))) ? Number(QUERY.get('eye')) : EYE_OUT_PAINT ? 2.6 : 1.0;
+// 방 앞 끝에서 눈까지의 거리. 주소의 `?eye=` 로 바꿔 볼 수 있다.
+const EYE_OUT = QUERY.has('eye') && Number.isFinite(Number(QUERY.get('eye'))) ? Number(QUERY.get('eye')) : 1.0;
 const EYE_DIP = 17 * (Math.PI / 180);
 const EYE_WIDE = 84 * (Math.PI / 180);
 const TURN_YAW = 0.5;
 const TURN_UP = 0.3;
 const TURN_DOWN = 0.2;
 const EYE_MAX_ZOOM = 3;
-const SWAY_AIM = 9;
 export type Face = 'back' | 'left';
 const DISTANCE = 30;
 const MAX_ZOOM = 4.2;
@@ -42,11 +40,6 @@ export class DioramaCamera {
   // 안에서 볼 때 고개를 돌린 만큼(x: 왼쪽으로, y: 위로. 라디안).
   private readonly turn = new THREE.Vector2();
   private readonly turnTarget = new THREE.Vector2();
-  // 그림 배경(시안): 그림이 덮는 시야각의 절반(라디안). 있으면 그림 밖이 보이지 않게 시야와 고개를 묶는다.
-  private paint: { halfH: number; halfV: number; tight?: number } | null = null;
-  // 그림을 방에 입혔을 때: 눈을 옆·위로 조금 옮긴 만큼(세계 단위). 옮겨도 방 한가운데를 계속 보게 고개를 맞춘다.
-  private readonly sway = new THREE.Vector2();
-  private readonly swayTarget = new THREE.Vector2();
   // 카메라가 있는 쪽(수평 방향).
   readonly side: [number, number] = [Math.sin(YAW), Math.cos(YAW)];
   private readonly dir = new THREE.Vector3(Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH));
@@ -201,50 +194,7 @@ export class DioramaCamera {
     this.clamp();
   }
 
-  setPaint(paint: { halfH: number; halfV: number; tight?: number } | null): void {
-    this.paint = paint;
-    this.swayTarget.set(0, 0);
-    this.sway.set(0, 0);
-    this.clampTurn();
-    this.apply();
-  }
-
-  // 눈을 옆(x)·위(y)로 옮긴다(세계 단위). 안에서 볼 때만 쓴다.
-  setSway(x: number, y: number): void {
-    if (!this.inside) return;
-    this.swayTarget.set(x, y);
-  }
-
-  // 고개를 돌리지 않은 기준 눈 자리와 방향을 그 카메라에 넣는다(그림을 비추는 자리).
-  eyePose(cam: THREE.Object3D): void {
-    const base = this.eyeSpot(cam.position);
-    cam.rotation.set(-EYE_DIP, base, 0, 'YXZ');
-    cam.updateMatrixWorld(true);
-  }
-
-  // 그림 배경 판을 눈앞 `dist` 거리에, 고개를 돌리지 않았을 때의 시야에 꼭 맞게 놓는다.
-  placeBackdrop(mesh: THREE.Object3D, dist: number, halfH: number, halfV: number): void {
-    const eye = new THREE.Vector3();
-    const base = this.eyeSpot(eye);
-    mesh.rotation.set(-EYE_DIP, base, 0, 'YXZ');
-    mesh.updateMatrix();
-    const dir = new THREE.Vector3(0, 0, -1).applyEuler(mesh.rotation);
-    mesh.position.copy(eye).addScaledVector(dir, dist);
-    mesh.scale.set(2 * dist * Math.tan(halfH), 2 * dist * Math.tan(halfV), 1);
-  }
-
   private clampTurn(): void {
-    if (this.paint) {
-      const half = this.eyeFov() / 2;
-      const viewV = Math.atan(Math.tan(half) / this.zoomTarget);
-      const viewH = Math.atan((Math.tan(half) * this.aspect) / this.zoomTarget);
-      // 고개를 비스듬히 돌리면 모서리가 먼저 그림 밖으로 나가므로 조금 덜 돌게 한다.
-      const yaw = Math.max(0, (this.paint.halfH - viewH) * 0.86);
-      const pitch = Math.max(0, (this.paint.halfV - viewV) * 0.86);
-      this.turnTarget.x = Math.min(yaw, Math.max(-yaw, this.turnTarget.x));
-      this.turnTarget.y = Math.min(pitch, Math.max(-pitch, this.turnTarget.y));
-      return;
-    }
     // 당겨 볼수록 더 멀리 돌릴 수 있다.
     const more = (this.zoomTarget - 1) * 0.18;
     this.turnTarget.x = Math.min(TURN_YAW + more, Math.max(-TURN_YAW - more, this.turnTarget.x));
@@ -254,11 +204,6 @@ export class DioramaCamera {
   // 안에서 볼 때의 세로 시야각: 가로로 넓게 보이도록 화면 비율에 맞춘다.
   private eyeFov(): number {
     const v = 2 * Math.atan(Math.tan(EYE_WIDE / 2) / Math.max(0.3, this.aspect));
-    if (this.paint) {
-      // 눈을 옮겨도 그림 밖이 보이지 않게 조금 좁게 본다.
-      const tight = this.paint.tight ?? 1;
-      return 2 * Math.atan(Math.tan(Math.min(v, 2 * this.paint.halfV) / 2) * tight);
-    }
     return Math.min(64 * (Math.PI / 180), Math.max(40 * (Math.PI / 180), v));
   }
 
@@ -314,15 +259,13 @@ export class DioramaCamera {
   // 부드럽게 따라간다. `instant` 면 바로 맞춘다. 아직 움직이는 중이면 true 를 돌려준다.
   update(dt: number, instant = false): boolean {
     const zoomGap = Math.abs(this.zoomTarget - this.zoom);
-    const centerGap = this.center.distanceTo(this.centerTarget) + this.turn.distanceTo(this.turnTarget) + this.sway.distanceTo(this.swayTarget);
+    const centerGap = this.center.distanceTo(this.centerTarget) + this.turn.distanceTo(this.turnTarget);
     if (zoomGap < 1e-4 && centerGap < 1e-4) return false;
     // 거의 다 왔으면 딱 맞춰 끝낸다(끝없이 조금씩 다가가며 그리지 않도록).
     const k = instant || (zoomGap < 0.002 && centerGap < 0.004) ? 1 : 1 - Math.exp(-dt * 10);
     this.zoom += (this.zoomTarget - this.zoom) * k;
     this.center.lerp(this.centerTarget, k);
     this.turn.lerp(this.turnTarget, k);
-    // 눈은 고개보다 천천히 따라간다.
-    this.sway.lerp(this.swayTarget, k < 1 ? k * 0.45 : 1);
     this.apply();
     return k < 1;
   }
@@ -340,11 +283,7 @@ export class DioramaCamera {
       cam.aspect = this.aspect;
       cam.fov = this.eyeFov() * (180 / Math.PI);
       cam.zoom = this.zoom;
-      // 옮긴 눈은 앞쪽 SWAY_AIM 거리의 한 점을 계속 본다.
-      cam.position.x += Math.cos(base) * this.sway.x;
-      cam.position.z -= Math.sin(base) * this.sway.x;
-      cam.position.y += this.sway.y;
-      cam.rotation.set(-EYE_DIP + this.turn.y - Math.atan(this.sway.y / SWAY_AIM), base + this.turn.x + Math.atan(this.sway.x / SWAY_AIM), 0, 'YXZ');
+      cam.rotation.set(-EYE_DIP + this.turn.y, base + this.turn.x, 0, 'YXZ');
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
       return;

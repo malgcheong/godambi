@@ -1,7 +1,6 @@
 // 우리 집 디오라마: 데몬이 알려 주는 구성원 상태를 작은 방 안의 가족으로 보여 준다(읽기 전용).
 
 import * as THREE from 'three';
-import { Paint } from './paint';
 import { RIM, SKIN } from './skin';
 import { onViewSize, viewSize } from './viewport';
 import { bridge } from './bridge';
@@ -269,8 +268,6 @@ function collectAOExclusions(): void {
 }
 collectAOExclusions();
 
-// 그림 배경(시안). 아래 「그림 배경」 에서 켜고 끈다.
-const paint = new Paint(scene);
 let viewW = 1;
 let viewH = 1;
 // 화질 조절기가 낮춘 화소 배율(1 이면 낮추지 않음).
@@ -295,8 +292,6 @@ function resize(): void {
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(viewW, viewH, false);
   post.setSize(viewW, viewH, pixelRatio);
-  // 그림 배경은 그림 밖을 이어 그릴 수 없으니 창 전체 폭에 맞춘다.
-  if (paint.on) fitW = viewW;
   view.resize(fitW, viewH);
   // 왼쪽 fitW 폭에 맞춘 그림을 오른쪽으로 창 끝까지 이어 그린다.
   if (fitW < viewW) view.camera.setViewOffset(fitW, viewH, 0, 0, viewW, viewH);
@@ -306,29 +301,11 @@ function resize(): void {
 resize();
 view.update(0, true);
 
-// ---------- 그림 배경(시안) ----------
-// 주소에 `?paint=1` 을 붙이면 수영장을 안에서 볼 때 받은 그림을 방 표면에 입힌다. `?paint=flat` 이면 그림 한 장을 판으로 세운다.
-const PAINT = params.get('paint');
-const PAINT_WRAP = PAINT === '1';
-function refreshPaint(): void {
-  if ((PAINT_WRAP || PAINT === 'flat') && view.isInside && layoutNow === 'pool') {
-    paint.enable(room.group, view, room.bounds, PAINT_WRAP ? renderer : null);
-    view.setPaint(PAINT_WRAP ? { ...paint.spec, tight: 0.9 } : paint.spec);
-    post.setPaint([room.group], [paint.backdrop, paint.floor]);
-  } else {
-    paint.disable();
-    view.setPaint(null);
-    post.setPaint(null);
-  }
-  needFresh = true;
-}
-
 // ---------- 안에서 보기 ----------
 const INSIDE_KEY = 'godambi.view.inside';
 function setInside(on: boolean, remember = true): void {
   view.setInside(on);
   room.setInside(on);
-  refreshPaint();
   post.setCamera(view.camera);
   resize();
   view.update(0, true);
@@ -416,7 +393,6 @@ function refreshMood(force = false): void {
     RIM.color.value.copy(mood.sunColor).lerp(RIM_LAMP, mood.lamp * (1 - day)).lerp(RIM_WHITE, 0.35);
   } else RIM.strength.value = 0;
   post.setMood(mood.bloom + (SKIN && sceneDef.room.pool ? 0.16 * (1 - mood.night) : 0), mood.night);
-  paint.setNight(mood.night);
   bridge.night.emit(mood.night);
   setRestNight(mood.night > 0.5);
   needFresh = true;
@@ -1210,12 +1186,6 @@ canvas.addEventListener('pointerdown', (event) => {
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', (event) => {
-  // 그림을 방에 입혔을 때: 마우스를 따라 눈이 조금 움직여 입체로 보인다.
-  if (paint.wrapped && event.pointerType === 'mouse') {
-    const box = canvas.getBoundingClientRect();
-    view.setSway(((event.clientX - box.left) / box.width - 0.5) * 1.1, (0.5 - (event.clientY - box.top) / box.height) * 0.5);
-    pacer.wake();
-  }
   if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (touches.size >= 2) {
     const span = pinchSpan();
@@ -1693,7 +1663,6 @@ function buildStage(next: RoomName): void {
   characters.clear();
   lookKeys.clear();
   speciesOf.clear();
-  paint.disable(true);
   scene.remove(room.group);
   disposeTree(room.group);
 
@@ -1708,7 +1677,6 @@ function buildStage(next: RoomName): void {
   collectLiftBars();
   view.setBounds(room.bounds, room.face);
   room.setInside(view.isInside);
-  refreshPaint();
   hand.setBounds(room.bounds);
   placeHandDoor();
   sim = makeSim();

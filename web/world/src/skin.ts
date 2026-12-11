@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 // 그림 질감: 수영장의 벽·바닥·안쪽 타일·물에 받은 그림을 질감으로 붙이고 빛과 젖은 바닥 반사를 얹는다.
-// 방은 3D 그대로라 어느 자리에서 봐도 된다. 기본으로 켜져 있고 주소에 `?paint=0` 을 붙이면 꺼진다
-// (`?paint=1`·`?paint=flat` 은 한 장 그림 시안이라 이때도 꺼진다).
+// 방은 3D 그대로라 어느 자리에서 봐도 된다. 기본으로 켜져 있고 주소에 `?paint=0` 을 붙이면 꺼진다.
 const paintParam = new URLSearchParams(location.search).get('paint');
-export const SKIN = paintParam === null || paintParam === '3d';
+export const SKIN = paintParam !== '0';
 
 // 이음매가 덜 보이게 거울처럼 뒤집어 되풀이한다.
 export function skinTexture(name: 'floor' | 'wall' | 'basin' | 'water'): THREE.Texture {
@@ -77,29 +76,6 @@ export function paneLight(cols = 4, rows = 5): THREE.Texture {
         ctx.fillRect(pad + c * (cw + gap), pad + r * (ch + gap), cw, ch);
       }
     }
-  });
-}
-
-// 젖은 바닥에 비친 창: 세로로 길게 번진 밝은 띠. 위(먼 쪽)가 밝고 아래로 사라진다.
-export function streakLight(): THREE.Texture {
-  return canvasMap(128, 256, (ctx, w, h) => {
-    const fade = ctx.createLinearGradient(0, 0, 0, h);
-    fade.addColorStop(0, 'rgb(235,235,235)');
-    fade.addColorStop(0.45, 'rgb(120,120,120)');
-    fade.addColorStop(1, 'rgb(0,0,0)');
-    ctx.filter = 'blur(5px)';
-    ctx.fillStyle = fade;
-    // 창살에 끊긴 띠 넷.
-    for (let i = 0; i < 4; i++) ctx.fillRect(16 + i * 25, 0, 19, h);
-    ctx.filter = 'none';
-    // 양옆은 부드럽게 죽인다.
-    const side = ctx.createLinearGradient(0, 0, w, 0);
-    side.addColorStop(0, 'rgba(0,0,0,1)');
-    side.addColorStop(0.18, 'rgba(0,0,0,0)');
-    side.addColorStop(0.82, 'rgba(0,0,0,0)');
-    side.addColorStop(1, 'rgba(0,0,0,1)');
-    ctx.fillStyle = side;
-    ctx.fillRect(0, 0, w, h);
   });
 }
 
