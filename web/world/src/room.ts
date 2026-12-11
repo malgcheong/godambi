@@ -1488,7 +1488,7 @@ export function buildRoom(scene: SceneDef): Room {
     const glowMap = SKIN ? poolLight() : null;
     const puddle = glowMap ? lightMat(glowMap) : null;
     const halo = glowMap ? new THREE.SpriteMaterial({ map: glowMap, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }) : null;
-    if (puddle) lampDecals.push({ material: puddle, gain: 1.5, tint: new THREE.Color(1, 0.6, 0.24) });
+    if (puddle) lampDecals.push({ material: puddle, gain: 0.75, tint: new THREE.Color(1, 0.5, 0.1) });
     if (halo) lampDecals.push({ material: halo, gain: 0.42, tint: new THREE.Color(1, 0.8, 0.5) });
     for (const x of beamX.slice(1, -1)) {
       for (const z of [-0.6, 2.4]) {

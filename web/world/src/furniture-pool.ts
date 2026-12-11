@@ -6,7 +6,7 @@ import type { BuildCtx, CatalogEntry, LocalRect, LocalSpot } from './furniture';
 import { ACCENTS, withGroups } from './furniture';
 import { PAL, box, canvasTexture, cyl, mat, put, rbox, torus } from './kit';
 import { WATER_Y, rippleTexture } from './pool';
-import { SKIN } from './skin';
+import { SKIN, glintLight, skinTexture } from './skin';
 import type { FurnitureDef, PoolFurnitureKind } from './scene-data';
 
 // 그림 질감일 때는 물건도 벽·바닥과 같은 푸른 빛을 받은 색으로 칠하고, 그늘진 면이 잿빛으로 죽지 않게 푸르게 조금 밝힌다.
@@ -156,16 +156,23 @@ function buildHotTub(g: THREE.Group, live: THREE.Group, ctx: BuildCtx): void {
   // 탕 바닥.
   const floorGeo = new THREE.ShapeGeometry(new THREE.Shape(flatPts(inner)), 1);
   floorGeo.rotateX(-Math.PI / 2);
-  put(g, floorGeo, mat(0x86d3cc, { rough: 0.4 }), [0, -TUB_DEPTH + 0.002, 0], { cast: false });
+  // 그림 질감: 수영장 안쪽과 같은 타일 그림을 깐다(도형의 무늬 좌표가 미터라 그대로 되풀이 수가 된다).
+  let floorMat = mat(0x86d3cc, { rough: 0.4 });
+  if (SKIN) {
+    const tiles = skinTexture('basin');
+    tiles.repeat.set(1 / 2.4, 1 / 2.4);
+    floorMat = new THREE.MeshStandardMaterial({ map: tiles, color: 0xd9fff2, roughness: 0.35 });
+  }
+  put(g, floorGeo, floorMat, [0, -TUB_DEPTH + 0.002, 0], { cast: false });
 
   // 물: 수영장 물결 그림을 따뜻한 청록으로 물들인다. 밤에는 안에서 빛난다.
-  const ripples = rippleTexture();
-  ripples.repeat.set(1 / 1.6, 1 / 1.6);
+  const ripples = SKIN ? skinTexture('water') : rippleTexture();
+  ripples.repeat.set(SKIN ? 1 / 3.2 : 1 / 1.6, SKIN ? 1 / 3.2 : 1 / 1.6);
   const waterMat = new THREE.MeshStandardMaterial({
     map: ripples,
-    color: 0xc8f3e6,
+    color: SKIN ? 0xe6fff4 : 0xc8f3e6,
     transparent: true,
-    opacity: 0.72,
+    opacity: SKIN ? 0.62 : 0.72,
     roughness: 0.1,
     depthWrite: false,
   });
@@ -178,6 +185,16 @@ function buildHotTub(g: THREE.Group, live: THREE.Group, ctx: BuildCtx): void {
   const water = put(live, waterGeo, waterMat, [0, TUB_WATER, 0], { cast: false });
   water.userData.noAO = true;
   water.renderOrder = 2;
+  // 그림 질감: 수영장처럼 물 위에 햇빛 반짝임을 얹는다(밤에는 거의 꺼진다).
+  const glints = SKIN ? glintLight() : null;
+  if (glints) {
+    glints.repeat.set(1 / 2.2, 1 / 2.2);
+    const glintMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: glints, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    ctx.fixtures.glows.push({ material: glintMat, day: 1.5, night: 0.2 });
+    const shine = put(live, waterGeo, glintMat, [0, TUB_WATER + 0.003, 0], { cast: false, receive: false });
+    shine.userData.noAO = true;
+    shine.renderOrder = 3;
+  }
 
   // 보글보글: 물 위에 퍼지는 동그란 물결.
   const ringMat = (): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
@@ -207,6 +224,7 @@ function buildHotTub(g: THREE.Group, live: THREE.Group, ctx: BuildCtx): void {
 
   ctx.fixtures.tickers.push((time) => {
     ripples.offset.set(time * 0.05, Math.sin(time * 0.4) * 0.08);
+    glints?.offset.set(-time * 0.02, time * 0.012);
     for (const { m, ph } of bubbles) {
       const u = (time * 0.55 + ph) % 1;
       m.scale.setScalar(1 + u * 2.6);
