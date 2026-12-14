@@ -1537,9 +1537,42 @@ export function buildRoom(scene: SceneDef): Room {
     const roof = new THREE.Group();
     roof.position.set(0, 0, -D / 2);
     shell.add(roof);
+    // 받은 그림이면 올려다본 하늘 그림(낮·노을·밤)을 천장 전체에 이어 깐다. 창밖 그림의 하늘 띠를 늘이면 구름이 없다.
+    const ZENITH_SPAN = 9;
+    const zenith = (name: string): THREE.Texture => {
+      const texture = new THREE.TextureLoader().load(`./sky/zenith-${name}.webp`);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+      texture.anisotropy = 16;
+      return texture;
+    };
+    const zenithLayers: Array<[THREE.Material, number]> = [];
+    if (SKY_IMG) {
+      const dayMap = zenith('day');
+      const day = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: dayMap, emissiveIntensity: 1, roughness: 1, side: THREE.DoubleSide });
+      const dusk = new THREE.MeshBasicMaterial({ map: zenith('dusk'), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const night = new THREE.MeshBasicMaterial({ map: zenith('night'), color: 0x9a9aa6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      skyMats.push(day);
+      duskMats.push(dusk);
+      nightMats.push(night);
+      zenithLayers.push([day, 0], [dusk, 1.5], [night, 2]);
+    }
     for (const w of wins) {
       const gw = w.width - 0.1;
-      addScenery(roof, () => new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2), [w.at, H - 0.004, VAULT.depth + skyLen / 2], w.at, gw, skyLen, true, SKY_ONLY_V);
+      if (!SKY_IMG) {
+        addScenery(roof, () => new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2), [w.at, H - 0.004, VAULT.depth + skyLen / 2], w.at, gw, skyLen, true, SKY_ONLY_V);
+        continue;
+      }
+      for (const [material, order] of zenithLayers) {
+        const geo = new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2);
+        const uv = geo.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, (w.at - gw / 2 + gw * uv.getX(i)) / ZENITH_SPAN, (skyLen * uv.getY(i)) / ZENITH_SPAN);
+        const mesh = put(roof, geo, material, [w.at, H - 0.004, VAULT.depth + skyLen / 2], { cast: false, receive: false });
+        if (order > 0) {
+          mesh.renderOrder = order;
+          mesh.userData.noAO = true;
+        }
+      }
     }
     // 매달린 등: 들보 방향으로 긴 선형 등. 기둥의 벽등과 같은 생김새(밝은 몸통, 금색 줄과 마개, 젖빛 막대)다. 밤에 켜진다.
     const shade = mat(0xe9e6dc, { rough: 0.5 });
