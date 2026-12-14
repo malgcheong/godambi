@@ -63,6 +63,12 @@ function overlaps(a: Box, b: Box, pad: number): boolean {
   return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
 }
 
+// 위로 비켜야 하는 상대인가. 이미 그 위로 clear 만큼 띄워 올라앉은 상대는 뺀다
+// (여유 pad 가 clear 보다 클 때 같은 상대에 걸려 그 위의 것을 못 보고 멈추지 않게).
+function blocks(box: Box, other: Box, pad: number, clear: number): boolean {
+  return overlaps(box, other, pad) && box.bottom > other.top - clear + 0.01;
+}
+
 // CSS 픽셀 값을 실제 픽셀 격자에 맞춘다.
 function snap(value: number): number {
   const ratio = window.devicePixelRatio || 1;
@@ -335,9 +341,9 @@ export class Overlay {
       // 이미 올라가 있던 이름표는 넉넉히 비어야 내려온다(경계에서 떨지 않게).
       const sticky = entry.wantTagUp > 0 ? 5 : 0;
       let up = 0;
-      for (let pass = 0; pass < 6; pass++) {
+      for (let pass = 0; pass < 10; pass++) {
         const box: Box = { left, right, top: entry.y - up - entry.tagH, bottom: entry.y - up };
-        const blocker = tags.find((t) => overlaps(box, t.box, 1 + sticky));
+        const blocker = tags.find((t) => blocks(box, t.box, 1 + sticky, 3));
         if (!blocker) break;
         const next = entry.y - (blocker.box.top - 3);
         if (next <= up || entry.y - next - entry.tagH < EDGE) break;
@@ -361,18 +367,18 @@ export class Overlay {
       let up = 0;
       // 이미 밀려 올라가 있던 말풍선은 넉넉히 비어야 내려온다(경계에서 오르내리며 떨지 않게).
       const sticky = entry.wantUp > 0 ? 7 : 0;
-      for (let pass = 0; pass < 10; pass++) {
+      for (let pass = 0; pass < 16; pass++) {
         const box: Box = { left: cx - half, right: cx + half, top: base - up - entry.bubbleH, bottom: base - up };
         let blocker: Box | null = null;
         for (const other of placed) {
-          if (overlaps(box, other, 3 + sticky)) {
+          if (blocks(box, other, 3 + sticky, 5)) {
             blocker = other;
             break;
           }
         }
         if (!blocker) {
           for (const tagBox of tags) {
-            if (tagBox.owner !== entry && overlaps(box, tagBox.box, 2 + sticky)) {
+            if (tagBox.owner !== entry && blocks(box, tagBox.box, 2 + sticky, 5)) {
               blocker = tagBox.box;
               break;
             }

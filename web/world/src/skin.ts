@@ -109,12 +109,36 @@ export function paneLight(cols = 4, rows = 5): THREE.Texture {
     const ch = (h - pad * 2 - gap * (rows - 1)) / rows;
     ctx.filter = 'blur(3px)';
     if (cols < 2 || rows < 2) {
-      // 통유리: 칸 없이 한 조각, 위로 갈수록 옅다.
-      const fade = ctx.createLinearGradient(0, pad, 0, h - pad);
-      fade.addColorStop(0, 'rgb(150,150,150)');
-      fade.addColorStop(1, 'rgb(255,255,255)');
+      // 통유리: 윗변이 둥근 창 모양 한 조각. 가장자리는 넓게 번지고 위로 갈수록 스러진다.
+      const m = 46;
+      const r = (w - m * 2) / 2;
+      // 흐림 필터는 iOS 사파리에 없어서, 화면 밖에 그린 모양의 그림자만 안으로 들여 번지게 한다.
+      const far = w * 3;
+      const arch = (): void => {
+        ctx.beginPath();
+        ctx.moveTo(m - far, h - m);
+        ctx.lineTo(m - far, m + r);
+        ctx.arc(w / 2 - far, m + r, r, Math.PI, 0);
+        ctx.lineTo(w - m - far, h - m);
+        ctx.closePath();
+        ctx.fill();
+      };
+      const fade = ctx.createLinearGradient(0, m, 0, h - m);
+      fade.addColorStop(0, 'rgba(255,255,255,0.12)');
+      fade.addColorStop(0.55, 'rgba(255,255,255,0.5)');
+      fade.addColorStop(1, 'rgba(255,255,255,0.8)');
+      ctx.filter = 'none';
       ctx.fillStyle = fade;
-      ctx.fillRect(pad, pad, w - pad * 2, h - pad * 2);
+      ctx.shadowColor = '#fff';
+      ctx.shadowOffsetX = far;
+      // 넓은 번짐 위에 조금 또렷한 속을 겹친다(해가 든 자리의 반그늘).
+      ctx.shadowBlur = 44;
+      arch();
+      ctx.globalAlpha = 0.55;
+      ctx.shadowBlur = 14;
+      arch();
+      ctx.globalAlpha = 1;
+      ctx.shadowColor = 'transparent';
       return;
     }
     for (let c = 0; c < cols; c++) {
