@@ -74,6 +74,8 @@ export const TONE_NAMES = [
   ['cream', '크림'],
   ['peach', '피치'],
   ['lavender', '라벤더'],
+  ['white', '화이트'],
+  ['gray', '그레이'],
 ] as const;
 
 export type ToneName = (typeof TONE_NAMES)[number][0];

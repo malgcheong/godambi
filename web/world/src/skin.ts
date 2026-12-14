@@ -20,6 +20,9 @@ const TONES: Record<string, Tone> = {
   mint: { floor: 'floor-mint', floorTint: 0xffffff, wall: 0xe4f7ec, dado: 0x6fcfb0, trim: 0x2f8f78 },
   peach: { floor: 'floor-peach', floorTint: 0xffffff, wall: 0xffe2d4, dado: 0xf4907f, trim: 0xfff3e6 },
   sand: { floor: 'floor-sand', floorTint: 0xffffff, wall: 0xfbf4e6, dado: 0x35589c, trim: 0xf0cf8e },
+  // 무채색 둘: 민트·크림 타일의 무늬를 그대로 두고 색만 뺐다. 따뜻한 햇빛에 분홍으로 뜨지 않게 찬 기운을 조금 준다.
+  white: { floor: 'floor-white', floorTint: 0xf6f9fb, wall: 0xf3f5f6, dado: 0xa3acb3, trim: 0x59626a },
+  gray: { floor: 'floor-gray', floorTint: 0xf6f9fb, wall: 0xeceeef, dado: 0x4d555d, trim: 0xf4f6f7 },
 };
 export function tone(): Tone | null {
   return TONES[toneName()] ?? null;
