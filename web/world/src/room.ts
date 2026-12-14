@@ -1206,6 +1206,11 @@ export function buildRoom(scene: SceneDef): Room {
   const fill = new THREE.DirectionalLight(0xffffff, 0.3);
   fill.position.set(8, 6.5, 8);
   group.add(fill);
+  // 노을빛: 뒤 창 쪽에서 방 안으로 낮게 비춘다(그림자 없음). applyMood 가 노을·새벽에만 켠다.
+  const DUSK_WARM = new THREE.Color(0xffa27a);
+  const duskSun = new THREE.DirectionalLight(0xff9463, 0);
+  duskSun.position.set(3, 4, -10);
+  group.add(duskSun);
 
   // 해: 한쪽 벽의 창으로만 들어와 바닥에 빛 조각을 만든다. 해가 드는 창이 뒤 벽에 있으면 뒤에서, 아니면 왼쪽에서 온다.
   const sunWall: WallName = sunWindows[0]?.wall ?? 'left';
@@ -1380,6 +1385,12 @@ export function buildRoom(scene: SceneDef): Room {
     hemi.color.copy(m.hemiSky);
     hemi.groundColor.copy(m.hemiGround);
     hemi.intensity = m.hemiInt;
+    // 수영장: 노을·새벽에는 뒤 창으로 낮은 주황빛이 들어와 바닥과 왼쪽 벽을 물들인다. 밤이 깊어지면 꺼진다.
+    const glow = pool ? m.sunset * (1 - Math.min(1, Math.max(0, (m.night - 0.45) / 0.5))) : 0;
+    duskSun.intensity = 3.2 * glow;
+    duskSun.visible = glow > 0.01;
+    hemi.color.lerp(DUSK_WARM, 0.7 * glow);
+    hemi.groundColor.lerp(DUSK_WARM, 0.5 * glow);
     key.color.copy(m.keyColor);
     // 밤에는 낮출 해가 없으니 그대로 둔다.
     const shade = softSun ? 1 - (1 - SOFT_SUN_SHADE) * Math.min(1, m.sunInt / 5) : 1;
