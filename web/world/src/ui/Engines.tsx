@@ -672,9 +672,15 @@ function StageSettings({ onChange }: { onChange?: (on: boolean) => void }) {
 function RoomSettings() {
   const [current, setCurrent] = useState<RoomName | null>(null);
   const [tone, setTone] = useState<ToneName>(toneName);
+  const [inside, setInside] = useState(false);
   useEffect(() => bridge.room.on(setCurrent, true), []);
+  useEffect(() => bridge.inside.on(setInside, true), []);
   return (
     <>
+      <SegmentedControl label="보기" value={inside ? 'inside' : 'top'} onChange={(next) => (next === 'inside') !== inside && bridge.insideSet.emit(next === 'inside')}>
+        <SegmentedControlItem value="top" label="위에서" />
+        <SegmentedControlItem value="inside" label="안에서" />
+      </SegmentedControl>
       {(ROOM_BUTTONS.length > 1 || (current !== null && !ROOM_BUTTONS.some(([name]) => name === current))) && (
         <SegmentedControl label="방" value={current ?? ''} onChange={(next) => next !== current && switchRoom(next as RoomName)}>
           {ROOM_BUTTONS.map(([name, label]) => (
