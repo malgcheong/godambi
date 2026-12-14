@@ -925,17 +925,21 @@ vec2 farSkyUv() {
         cursor = hi;
       });
       if (pool && name === 'back') {
-        // 휜 벽은 꼭대기에서 기울어 끝나 윗면이 방 안쪽으로 비탈진다. 그 위를 쐐기로 채워 윗면을 바닥과 평행한 선반처럼 만든다.
+        // 휜 벽은 꼭대기에서 기울어 끝나 윗면이 방 안쪽으로 비탈진다. 벽의 안팎 면을 기울던 그대로 조금 더 올려 수평으로 한 번에 자른 모양으로 끝낸다.
+        // 안쪽에 세로 턱이 생기지 않고, 기운 벽을 수평으로 잘랐으니 윗면은 벽 두께보다 넓다.
         const cos = Math.cos(VAULT.sweep);
         const sin = Math.sin(VAULT.sweep);
+        const [ra, rb] = vaultRadii(low);
         const outerZ = VAULT.depth - T * cos;
         const innerZ = VAULT.depth;
+        // 꼭대기에서 안쪽 면이 높이 1 을 오를 때 방 안으로 들어오는 거리. 바깥쪽은 곧게 올려야 창틀 등이 뒤로 삐져나와 보이지 않는다.
+        const innerLean = (ra * sin) / (rb * cos);
         // 윗면 높이는 옆 벽 꼭대기(단면 띠 윗면)와 같게 해서, 모서리에서 턱 없이 한 줄로 이어지게 한다.
         const ridgeY = H;
         const topY = H + 0.03;
         const section = new THREE.Shape();
         section.moveTo(outerZ, topY);
-        section.lineTo(innerZ, topY);
+        section.lineTo(innerZ + (topY - ridgeY + T * sin) * innerLean, topY);
         section.lineTo(innerZ, ridgeY - T * sin);
         section.lineTo(outerZ, ridgeY);
         section.closePath();
