@@ -108,6 +108,15 @@ export function paneLight(cols = 4, rows = 5): THREE.Texture {
     const cw = (w - pad * 2 - gap * (cols - 1)) / cols;
     const ch = (h - pad * 2 - gap * (rows - 1)) / rows;
     ctx.filter = 'blur(3px)';
+    if (cols < 2 || rows < 2) {
+      // 통유리: 칸 없이 한 조각, 위로 갈수록 옅다.
+      const fade = ctx.createLinearGradient(0, pad, 0, h - pad);
+      fade.addColorStop(0, 'rgb(150,150,150)');
+      fade.addColorStop(1, 'rgb(255,255,255)');
+      ctx.fillStyle = fade;
+      ctx.fillRect(pad, pad, w - pad * 2, h - pad * 2);
+      return;
+    }
     for (let c = 0; c < cols; c++) {
       for (let r = 0; r < rows; r++) {
         // 위쪽 칸일수록 옅다(붓으로 칠한 듯 칸마다 조금씩 다르게).

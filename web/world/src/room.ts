@@ -1253,7 +1253,7 @@ export function buildRoom(scene: SceneDef): Room {
 
   // 그림 질감: 벽에 든 창 모양 햇빛과, 젖은 바닥에 비친 창을 빛 판으로 덧그린다(낮에만 보인다).
   const lightDecals: Array<{ material: THREE.MeshBasicMaterial; gain: number; tint: THREE.Color }> = [];
-  const sunPatch = lightMat(paneLight());
+  const sunPatch = lightMat(BARS ? paneLight() : paneLight(1, 1));
   // 밤에 켜지는 빛 판(등 아래 빛 웅덩이, 전구 빛무리). 세기는 applyMood 가 등 밝기에 맞춘다.
   const lampDecals: Array<{ material: THREE.Material & { color: THREE.Color }; gain: number; tint: THREE.Color }> = [];
   const decal = (parent: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Material, pos: [number, number, number], rot: [number, number, number]): void => {
