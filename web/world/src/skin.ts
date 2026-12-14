@@ -100,59 +100,6 @@ function canvasMap(width: number, height: number, draw: (ctx: CanvasRenderingCon
   return texture;
 }
 
-// 창살 사이로 든 햇빛 조각(가로 cols 칸, 세로 rows 칸). 가장자리는 부드럽게 번진다.
-export function paneLight(cols = 4, rows = 5): THREE.Texture {
-  return canvasMap(256, 320, (ctx, w, h) => {
-    const pad = 26;
-    const gap = 9;
-    const cw = (w - pad * 2 - gap * (cols - 1)) / cols;
-    const ch = (h - pad * 2 - gap * (rows - 1)) / rows;
-    ctx.filter = 'blur(3px)';
-    if (cols < 2 || rows < 2) {
-      // 통유리: 윗변이 둥근 창 모양 한 조각. 가장자리는 넓게 번지고 위로 갈수록 스러진다.
-      const m = 46;
-      const r = (w - m * 2) / 2;
-      // 흐림 필터는 iOS 사파리에 없어서, 화면 밖에 그린 모양의 그림자만 안으로 들여 번지게 한다.
-      const far = w * 3;
-      const arch = (): void => {
-        ctx.beginPath();
-        ctx.moveTo(m - far, h - m);
-        ctx.lineTo(m - far, m + r);
-        ctx.arc(w / 2 - far, m + r, r, Math.PI, 0);
-        ctx.lineTo(w - m - far, h - m);
-        ctx.closePath();
-        ctx.fill();
-      };
-      const fade = ctx.createLinearGradient(0, m, 0, h - m);
-      fade.addColorStop(0, 'rgba(255,255,255,0.12)');
-      fade.addColorStop(0.55, 'rgba(255,255,255,0.5)');
-      fade.addColorStop(1, 'rgba(255,255,255,0.8)');
-      ctx.filter = 'none';
-      ctx.fillStyle = fade;
-      ctx.shadowColor = '#fff';
-      ctx.shadowOffsetX = far;
-      // 넓은 번짐 위에 조금 또렷한 속을 겹친다(해가 든 자리의 반그늘).
-      ctx.shadowBlur = 44;
-      arch();
-      ctx.globalAlpha = 0.55;
-      ctx.shadowBlur = 14;
-      arch();
-      ctx.globalAlpha = 1;
-      ctx.shadowColor = 'transparent';
-      return;
-    }
-    for (let c = 0; c < cols; c++) {
-      for (let r = 0; r < rows; r++) {
-        // 위쪽 칸일수록 옅다(붓으로 칠한 듯 칸마다 조금씩 다르게).
-        const level = 0.62 + 0.38 * (r / (rows - 1)) - 0.12 * ((c * 7 + r * 3) % 3 === 0 ? 1 : 0);
-        const v = Math.round(255 * Math.max(0.3, level));
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(pad + c * (cw + gap), pad + r * (ch + gap), cw, ch);
-      }
-    }
-  });
-}
-
 // 물 위의 햇빛 반짝임: 드문드문 흩어진 작은 십자 별.
 export function glintLight(): THREE.Texture {
   const texture = canvasMap(512, 512, (ctx, w, h) => {
@@ -205,14 +152,6 @@ export function poolLight(): THREE.Texture {
 // 빛을 더하기만 하는 재질(검은 곳은 아무것도 더하지 않는다).
 export function lightMat(map: THREE.Texture): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-}
-
-// 비스듬히 누운 네모(햇빛 조각). lean 만큼 윗변이 옆으로 밀린다.
-export function leanPlane(width: number, height: number, lean: number): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(width, height);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + lean * (pos.getY(i) / height));
-  return geo;
 }
 
 // ---------- 젖은 바닥 ----------

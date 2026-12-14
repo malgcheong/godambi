@@ -9,7 +9,7 @@ import { POOL_CATALOG, tubHole } from './furniture-pool';
 import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
-import { SKIN, tone, leanPlane, lightMat, paneLight, poolLight, skinTexture, skinWall, wetFloor } from './skin';
+import { SKIN, tone, lightMat, poolLight, skinTexture, skinWall, wetFloor } from './skin';
 import { DEG, PAL, box, canvasTexture, cyl, ball, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
@@ -81,6 +81,9 @@ const SOFT_SUN_NOON = 7;
 // 은은한 해가 드는 방은 바탕 빛을 낮춰 빛 조각과 그늘의 차이를 낸다.
 const SOFT_SUN_SHADE = 0.82;
 const WHITE = new THREE.Color(0xffffff);
+// 수영장: 물이 하얗게 뜨지 않게 해를 낮추는 비율, 노을에 해를 덜어 내는 비율.
+const POOL_SUN_GAIN = 0.55;
+const DUSK_SUN_CUT = 0.55;
 // 휜 벽(ribbed 창이 난 벽): 벽 꼭대기가 방 안으로 넘어오는 거리, 꼭대기가 기우는 각, 휜 창살의 굵기, 유리 둘레 흰 틀의 폭, 끝 창 바깥 기둥의 폭.
 // 끝까지 눕히면(90도) 내려다볼 때 벽 윗등이 유리를 가린다. 그래서 반쯤만 기울인다.
 // 창틀이 벽면보다 나온 두께. 너무 얇으면 테두리 선이 점선처럼 끊겨 보인다.
@@ -1280,9 +1283,6 @@ export function buildRoom(scene: SceneDef): Room {
     return { def, geo };
   });
 
-  // 그림 질감: 창으로 든 빛이 바닥에 떨어진 조각을 빛 판으로 덧그린다(낮에만 보인다). 벽에는 그리지 않는다.
-  const lightDecals: Array<{ material: THREE.MeshBasicMaterial; gain: number; tint: THREE.Color }> = [];
-  const sunPatch = lightMat(BARS ? paneLight() : paneLight(1, 1));
   // 밤에 켜지는 빛 판(등 아래 빛 웅덩이, 전구 빛무리). 세기는 applyMood 가 등 밝기에 맞춘다.
   const lampDecals: Array<{ material: THREE.Material & { color: THREE.Color }; gain: number; tint: THREE.Color }> = [];
   const decal = (parent: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Material, pos: [number, number, number], rot: [number, number, number]): void => {
@@ -1290,9 +1290,6 @@ export function buildRoom(scene: SceneDef): Room {
     mesh.userData.noAO = true;
     mesh.renderOrder = 4;
   };
-  if (SKIN && pool && sunBack) {
-    lightDecals.push({ material: sunPatch, gain: 0.8, tint: new THREE.Color(1, 0.82, 0.58) });
-  }
 
   const sunDir = new THREE.Vector3();
   const updateSun = (elev: number): void => {
@@ -1403,8 +1400,9 @@ export function buildRoom(scene: SceneDef): Room {
     sun.intensity = softSun
       ? (Math.min(m.sunInt, SOFT_SUN_NOON) - Math.max(0, m.sunInt - SOFT_SUN_NOON) * 1.3) * SOFT_SUN_GAIN
       : m.sunInt;
-    // 그림 질감 수영장은 창 모양으로 떨어지는 진짜 햇빛도 끈다(햇빛 조각 빛 판과 겹친다).
-    sun.visible = !(SKIN && pool) && m.sunInt > 0.02;
+    // 수영장: 노을의 낮은 해는 물과 젖은 바닥에서 하얗게 타니 덜어 낸다.
+    if (SKIN && pool) sun.intensity *= POOL_SUN_GAIN * (1 - DUSK_SUN_CUT * m.sunset);
+    sun.visible = m.sunInt > 0.02;
     updateSun(m.sunElev);
     for (const skyMat of skyMats) {
       skyMat.emissive.copy(m.skyTint);
@@ -1430,16 +1428,11 @@ export function buildRoom(scene: SceneDef): Room {
       lightMat.visible = SKY_IMG ? dusk > 0.01 : m.night > 0.02;
     }
     shaftMat.color.copy(m.sunColor).multiplyScalar(0.036 * m.shaft);
-    for (const d of lightDecals) {
-      const level = Math.min(1.2, m.sunInt / 7);
-      d.material.color.copy(m.sunColor).multiply(d.tint).multiplyScalar(d.gain * level);
-      d.material.visible = level > 0.02;
-    }
     for (const d of lampDecals) {
       d.material.color.copy(d.tint).multiplyScalar(d.gain * m.lamp);
       d.material.visible = m.lamp > 0.02;
     }
-    // 그림 질감 수영장은 햇빛 조각(빛 판)이 대신하므로 햇살 기둥을 그리지 않는다.
+    // 그림 질감 수영장은 햇살 기둥(빛 판)을 그리지 않는다.
     shaftMat.visible = !(SKIN && pool) && m.shaft > 0.01;
     for (const glow of fixtures.glows) {
       glow.material.emissiveIntensity = glow.day + (glow.night - glow.day) * m.lamp;
@@ -1604,8 +1597,6 @@ export function buildRoom(scene: SceneDef): Room {
       }
     }
     put(shell, box(0.035, 0.13, D + lz), trimMat, [W / 2 - 0.0175, 0.065, lz / 2], { cast: false });
-    // 그림 질감: 오른쪽 창으로 든 빛이 바닥에 떨어진 조각(온수탕 자리는 비운다).
-    if (SKIN) for (const zc of [-3.1, 3.7]) decal(shell, leanPlane(rw - 0.2, 2.4, -0.8), sunPatch, [W / 2 - 1.9, 0.006, zc], [-Math.PI / 2, 0, Math.PI / 2]);
   }
   group.add(shell);
   const setInside = (on: boolean): void => {
