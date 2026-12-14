@@ -157,6 +157,8 @@ let sharedSky: SkySet | null = null;
 
 // 창밖은 받은 그림을 겹으로 잘라 쓴다(주소에 ?sky=code 를 붙이면 코드로 그린 그림). 낮 그림과 밤 그림이 따로라 밤에는 밤 그림을 덮는다.
 const SKY_IMG = new URLSearchParams(location.search).get('sky') !== 'code';
+// 시험: `?bars=0` 이면 둥근 창의 창살을 뺀다.
+const BARS = new URLSearchParams(location.search).get('bars') !== '0';
 
 interface PhotoCell {
   x: number;
@@ -981,10 +983,10 @@ export function buildRoom(scene: SceneDef): Room {
     // 휜 세로 창살.
     const s = T / 2 - VAULT.bar / 2;
     const cols = Math.max(2, Math.round(w / 0.6));
-    for (let i = 1; i < cols; i++) put(g, vaultShell(bottom, VAULT.bar, s, s + VAULT.bar), frameMat, [x - w / 2 + (w * i) / cols, 0, 0]);
+    for (let i = 1; BARS && i < cols; i++) put(g, vaultShell(bottom, VAULT.bar, s, s + VAULT.bar), frameMat, [x - w / 2 + (w * i) / cols, 0, 0]);
     // 곡면을 따라 놓인 가로 창살.
     const rows = Math.max(2, Math.round((H - bottom) / 0.62));
-    for (let i = 1; i < rows; i++) {
+    for (let i = 1; BARS && i < rows; i++) {
       const [y, z, angle] = vaultPoint(bottom, i / rows);
       put(g, box(w, VAULT.bar, VAULT.bar), frameMat, [x, y, z], { rot: [angle, 0, 0] });
     }
