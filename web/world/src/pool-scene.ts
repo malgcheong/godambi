@@ -18,7 +18,7 @@
 
 import type { FurnitureDef, SceneDef } from './scene-data';
 
-const POOL: [number, number, number, number] = [-5.6, -3.3, 1.8, 2.7];
+const POOL: [number, number, number, number] = [-5.6, -3.3, 5.4, 1.5];
 const LANES = 4;
 const LANE_W = 1.2;
 const LENGTH = POOL[2] - POOL[0];
@@ -64,19 +64,19 @@ export const POOL_SCENE: SceneDef = {
     pool: { rect: POOL, depth: 0.62, lanes: LANES, laneWidth: LANE_W },
     // 밤: 물 위 큰 등 하나(그림자), 온수탕 쪽 따뜻한 등, 물가 앞쪽을 밝히는 등.
     lights: [
-      { kind: 'spot', at: [-1.4, 0.8], y: 6.2, target: [-1.4, -0.3], angle: 1.3, penumbra: 1, color: 0xdff1ff, night: 15.6, distance: 14, shadow: true },
-      { kind: 'spot', at: [4.95, 1.4], y: 4.6, target: [4.95, 0.2], angle: 1.3, penumbra: 1, color: 0xffc98a, night: 9.6, distance: 11 },
-      { kind: 'point', at: [-1.4, 4.0], y: 2.4, color: 0xffd9a8, night: 3, distance: 7 },
+      { kind: 'spot', at: [-0.1, 0.2], y: 6.2, target: [-0.1, -0.9], angle: 1.3, penumbra: 1, color: 0xdff1ff, night: 15.6, distance: 14, shadow: true },
+      { kind: 'spot', at: [3.4, 4.4], y: 4.6, target: [3.4, 3.4], angle: 1.3, penumbra: 1, color: 0xffc98a, night: 9.6, distance: 11 },
+      { kind: 'point', at: [-2.6, 4.0], y: 2.4, color: 0xffd9a8, night: 3, distance: 7 },
     ],
   },
   furniture: [
     // ---------- 물 ----------
     ...lanes,
-    { id: 'ladder-front', kind: 'poolLadder', at: [1.3, 2.7], rot: 180 },
-    { id: 'ladder-back', kind: 'poolLadder', at: [1.2, -3.3] },
+    { id: 'ladder-front', kind: 'poolLadder', at: [-0.4, 1.5], rot: 180 },
+    { id: 'ladder-back', kind: 'poolLadder', at: [4.6, -3.3] },
 
     // ---------- 쉬는 곳(오른쪽): 바닥에 파묻은 구불구불한 둥근 온수탕 ----------
-    { id: 'hot-tub', kind: 'hotTub', at: [4.95, 0.35] },
+    { id: 'hot-tub', kind: 'hotTub', at: [3.4, 3.4], rot: 90 },
 
     // ---------- 뒤 벽을 따라 ----------
     { id: 'bench-a', kind: 'bench', at: [-3.6, -4.92] },
@@ -102,17 +102,17 @@ export const POOL_SCENE: SceneDef = {
   spots: [
     // 한가할 때(일을 끝내고 기다릴 때): 물에서 나와 오른쪽 온수탕 둘레에 서 있다.
     // 탕에 들어가는 자리(뒤쪽 둘레와 왼쪽)와 출입문 길은 비워 둔다.
-    { kind: 'lounge', name: 'deck-a', at: [2.55, 3.5], facing: 30 },
-    { kind: 'lounge', name: 'deck-b', at: [3.9, 3.95], facing: 15 },
-    { kind: 'lounge', name: 'deck-c', at: [6.95, 3.3], facing: -40 },
-    { kind: 'lounge', name: 'deck-d', at: [5.4, 4.05], facing: 0 },
-    { kind: 'lounge', name: 'deck-e', at: [2.6, -2.6], facing: 40 },
-    { kind: 'lounge', name: 'deck-f', at: [6.7, -2.75], facing: -20 },
-    { kind: 'lounge', name: 'deck-g', at: [5.75, -3.45], facing: -10 },
-    { kind: 'lounge', name: 'deck-h', at: [6.6, 4.45], facing: -30 },
+    { kind: 'lounge', name: 'deck-a', at: [0.6, 3.2], facing: 30 },
+    { kind: 'lounge', name: 'deck-b', at: [6.5, 3.2], facing: -40 },
+    { kind: 'lounge', name: 'deck-c', at: [6.8, -2.6], facing: -30 },
+    { kind: 'lounge', name: 'deck-d', at: [6.8, 0.3], facing: -40 },
+    { kind: 'lounge', name: 'deck-e', at: [-1.3, -4.1], facing: 10 },
+    { kind: 'lounge', name: 'deck-f', at: [4.8, -4.1], facing: -10 },
+    { kind: 'lounge', name: 'deck-g', at: [6.7, 4.5], facing: -30 },
+    { kind: 'lounge', name: 'deck-h', at: [-1.6, 3.2], facing: 15 },
     // 쉴 자리가 차면 앞쪽 바닥에 수건을 깔고 앉는다.
     { kind: 'rest', name: 'towel-a', at: [-2.6, 4.2], facing: 20, seat: { height: 0.04 } },
-    { kind: 'rest', name: 'towel-b', at: [2.3, 4.25], facing: 5, seat: { height: 0.04 } },
+    { kind: 'rest', name: 'towel-b', at: [-4.4, 4.3], facing: 5, seat: { height: 0.04 } },
     { kind: 'rest', name: 'towel-c', at: [-0.2, 4.3], facing: 10, seat: { height: 0.04 } },
   ],
   entry: [-7.1, 4.2],
