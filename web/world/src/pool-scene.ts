@@ -2,7 +2,7 @@
 // 한가한 구성원은 물에서 나와 오른쪽 온수탕 둘레에서 기다린다.
 // `?layout=pool` 로 본다.
 //
-//   뒤 벽:  긴 의자 · 킥판 선반 · 긴 의자 · [출입문]. 문 왼쪽은 낮은 창턱부터 휜 긴 창 넷이고, 문은 곧은 벽에 있다. 일정판은 왼쪽 벽에 있다.
+//   뒤 벽:  긴 의자 · 킥판 선반 · 긴 의자 · 긴 의자. 낮은 창턱부터 휜 긴 창 다섯. 출입문은 왼쪽 벽 앞쪽에 있다. 일정판은 왼쪽 벽에 있다.
 //          ┌──────────────────────────────────────┬──────────────┐
 //   왼     │  ┌────────────────────────────────┐  │              │
 //   벽     │  │▣ 레인 4                         │  │              │
@@ -58,8 +58,8 @@ export const POOL_SCENE: SceneDef = {
     wallHeight: WALL_H,
     wallThickness: 0.24,
     // 뒤 벽은 방 안으로 둥글게 휘어 넘어오고, 그 곡면에 창이 줄지어 있다. 해가 거기서 물과 타일 위로 내리쬔다.
-    // 낮은 창턱부터 휘는 긴 창 넷. 휜 벽은 넷째 창에서 끝나고, 그 오른쪽 곧은 벽에 출입문이 있다.
-    windows: [-5.4, -2.7, 0, 2.7].map((at) => ({ wall: 'back' as const, at, width: 2.3, bottom: 0.75, top: WALL_H, sun: true, style: 'ribbed' as const })),
+    // 낮은 창턱부터 휘는 긴 창 다섯이 벽 끝에서 끝까지 이어진다. 출입문은 왼쪽 벽 앞쪽에 있다.
+    windows: [-5.4, -2.7, 0, 2.7, 5.4].map((at) => ({ wall: 'back' as const, at, width: 2.3, bottom: 0.75, top: WALL_H, sun: true, style: 'ribbed' as const })),
     softSun: true,
     pool: { rect: POOL, depth: 0.62, lanes: LANES, laneWidth: LANE_W },
     // 밤: 물 위 큰 등 하나(그림자), 온수탕 쪽 따뜻한 등, 물가 앞쪽을 밝히는 등.
@@ -82,20 +82,20 @@ export const POOL_SCENE: SceneDef = {
     { id: 'bench-a', kind: 'bench', at: [-3.6, -4.92] },
     { id: 'board-rack', kind: 'boardRack', at: [0.9, -4.92] },
     { id: 'bench-b', kind: 'bench', at: [2.75, -4.92] },
-    { id: 'entry-mat', kind: 'doormat', at: [5.45, -4.62], size: [1.2, 0.7] },
+    { id: 'entry-mat', kind: 'doormat', at: [-6.9, 4.2], rot: 90, size: [1.2, 0.7] },
     { id: 'corner-plant', kind: 'plant', at: [7.05, -4.75], variant: 0, scale: 1.0 },
     { id: 'left-plant', kind: 'plant', at: [-7.05, -4.75], variant: 1, scale: 0.95 },
 
     // ---------- 앞쪽 ----------
-    { id: 'front-plant', kind: 'plant', at: [-7.05, 4.75], variant: 2, scale: 0.9 },
     { id: 'right-plant', kind: 'plant', at: [7.05, 4.7], variant: 1, scale: 1.0 },
   ],
   wallItems: [
-    { kind: 'door', wall: 'back', at: 5.45, y: 0, width: 1.0, height: 2.1 },
+    { kind: 'door', wall: 'left', at: 4.2, y: 0, width: 1.0, height: 2.1 },
     // 아치 창 사이 기둥의 선형 벽등.
     { kind: 'sconce', wall: 'back', at: -4.05, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'sconce', wall: 'back', at: -1.35, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'sconce', wall: 'back', at: 1.35, y: 2.5, variant: 1, height: 1.1 },
+    { kind: 'sconce', wall: 'back', at: 4.05, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'whiteboard', wall: 'left', at: 2.3, y: 1.5, width: 1.9, height: 1.0 },
     { kind: 'clock', wall: 'left', at: -0.15, y: 2.45 },
   ],
@@ -108,13 +108,13 @@ export const POOL_SCENE: SceneDef = {
     { kind: 'lounge', name: 'deck-d', at: [5.4, 4.05], facing: 0 },
     { kind: 'lounge', name: 'deck-e', at: [2.6, -2.6], facing: 40 },
     { kind: 'lounge', name: 'deck-f', at: [6.7, -2.75], facing: -20 },
-    { kind: 'lounge', name: 'deck-g', at: [4.3, -3.5], facing: 10 },
+    { kind: 'lounge', name: 'deck-g', at: [5.75, -3.45], facing: -10 },
     { kind: 'lounge', name: 'deck-h', at: [6.6, 4.45], facing: -30 },
     // 쉴 자리가 차면 앞쪽 바닥에 수건을 깔고 앉는다.
     { kind: 'rest', name: 'towel-a', at: [-2.6, 4.2], facing: 20, seat: { height: 0.04 } },
     { kind: 'rest', name: 'towel-b', at: [2.3, 4.25], facing: 5, seat: { height: 0.04 } },
-    { kind: 'rest', name: 'towel-c', at: [-5.4, 4.1], facing: 40, seat: { height: 0.04 } },
+    { kind: 'rest', name: 'towel-c', at: [-0.2, 4.3], facing: 10, seat: { height: 0.04 } },
   ],
-  entry: [5.45, -4.9],
+  entry: [-7.1, 4.2],
   readAtDesk: true,
 };
