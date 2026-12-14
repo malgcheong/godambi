@@ -831,7 +831,7 @@ export function buildRoom(scene: SceneDef): Room {
     const v = Number(new URLSearchParams(location.search).get(key));
     return Number.isFinite(v) && v > 0 ? v : base;
   };
-  const FAR_SKY = { scale: skyParam('skyk', 0.45), flat: skyParam('skyf', 0.35) };
+  const FAR_SKY = { scale: skyParam('skyk', 0.6), flat: skyParam('skyf', 0.35) };
   const farSky = <M extends THREE.Material>(material: M): M => {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.farSkyShift = farSkyShift;
@@ -1626,7 +1626,9 @@ vec2 farSkyUv() {
     const zenith = (name: string): THREE.Texture => {
       const texture = new THREE.TextureLoader().load(`./sky/zenith-${name}.webp`);
       texture.colorSpace = THREE.SRGBColorSpace;
-      texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+      // 세로는 거울처럼 뒤집어 잇지 않는다. 뒤집어 이으면 앞쪽 낮은 하늘의 구름이 위아래가 거꾸로 붙는다.
+      texture.wrapS = THREE.MirroredRepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
       texture.anisotropy = 16;
       zenithMaps.push(texture);
       return texture;
