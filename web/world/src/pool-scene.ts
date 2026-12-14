@@ -90,8 +90,6 @@ export const POOL_SCENE: SceneDef = {
     { id: 'left-plant', kind: 'plant', at: [-7.05, -4.75], variant: 1, scale: 0.95 },
 
     // ---------- 앞쪽 ----------
-    { id: 'sunbed-a', kind: 'sunbed', at: [-0.95, 4.2] },
-    { id: 'sunbed-b', kind: 'sunbed', at: [0.05, 4.2] },
     { id: 'front-plant', kind: 'plant', at: [-7.05, 4.75], variant: 2, scale: 0.9 },
     { id: 'right-plant', kind: 'plant', at: [7.05, 4.7], variant: 1, scale: 1.0 },
   ],

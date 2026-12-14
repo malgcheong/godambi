@@ -323,19 +323,6 @@ function buildBench(g: THREE.Group): void {
   put(g, rbox(0.3, 0.02, 0.4, 0.008), mat(0x7fb8d8, { rough: 1 }), [0.52, 0.43, 0], { cast: false });
 }
 
-const MINT = 0x6fcfb0;
-
-// 선베드: 흰 틀에 민트 방석, 머리 쪽(+z)이 비스듬히 선다. 발치에 말아 둔 수건.
-function buildSunbed(g: THREE.Group): void {
-  const cushion = tone(MINT, 0x7fd8bd, 0.9);
-  put(g, rbox(0.62, 0.05, 1.25, 0.015), WHITE, [0, 0.26, -0.3]);
-  put(g, rbox(0.56, 0.07, 1.2, 0.03), cushion, [0, 0.32, -0.3], { cast: false });
-  put(g, rbox(0.62, 0.05, 0.7, 0.015), WHITE, [0, 0.45, 0.6], { rot: [-0.62, 0, 0] });
-  put(g, rbox(0.56, 0.07, 0.66, 0.03), cushion, [0, 0.5, 0.57], { rot: [-0.62, 0, 0], cast: false });
-  for (const x of [-0.27, 0.27]) for (const z of [-0.82, 0.2, 0.78]) put(g, box(0.04, 0.26, 0.04), WHITE, [x, 0.13, z], { cast: false });
-  put(g, cyl(0.07, 0.07, 0.4, 12), mat(0xfdfbf5, { rough: 1 }), [0, 0.42, -0.72], { rot: [0, 0, Math.PI / 2], cast: false });
-}
-
 // 레인의 헤엄 자리: 물가 벽 앞 반환점에서 반대쪽 벽 앞 반환점까지. 오른쪽으로 붙어 가서 마주 오는 이와 엇갈린다.
 const LANE_SIDE = -0.2;
 function laneSpots(def: FurnitureDef): LocalSpot[] {
@@ -406,10 +393,5 @@ export const POOL_CATALOG: Record<PoolFurnitureKind, CatalogEntry> = {
         seat: { at: [x, 0.02] as [number, number], height: 0.42, facing: 0, dangle: true },
       })),
     build: (def, ctx) => withGroups(def, ctx, (g) => buildBench(g)),
-  },
-  sunbed: {
-    footprint: () => [{ x: 0, z: 0, w: 0.62, d: 1.8 }],
-    spots: () => NONE,
-    build: (def, ctx) => withGroups(def, ctx, (g) => buildSunbed(g)),
   },
 };

@@ -112,7 +112,7 @@ export type HomeFurnitureKind =
 export type OfficeFurnitureKind = 'officeDesk' | 'pouf' | 'coffeeBar' | 'cabinet';
 
 // 수영장 배치에만 쓰는 것(furniture-pool.ts).
-export type PoolFurnitureKind = 'swimLane' | 'swimLaneFar' | 'hotTub' | 'poolLadder' | 'boardRack' | 'bench' | 'sunbed';
+export type PoolFurnitureKind = 'swimLane' | 'swimLaneFar' | 'hotTub' | 'poolLadder' | 'boardRack' | 'bench';
 
 // 헬스장 배치에만 쓰는 것(furniture-gym.ts).
 export type GymFurnitureKind =
