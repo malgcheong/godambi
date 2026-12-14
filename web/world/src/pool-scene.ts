@@ -16,6 +16,7 @@
 // 좌표는 scene-data.ts 의 설명과 같다: 오른쪽이 +x, 아래(카메라 쪽)가 +z. ▣ 는 출발대.
 // 자리 배정표가 없다. 구성원이 몇이든 레인과 쉬는 자리를 앞 번호부터 하나씩 맡는다(sim.ts 의 claim).
 
+import { CAFE } from './cafe-spec';
 import type { FurnitureDef, SceneDef } from './scene-data';
 
 const POOL: [number, number, number, number] = [-5.6, -3.3, 1.8, 2.7];
@@ -48,6 +49,9 @@ const lanes: FurnitureDef[] = [
   })),
 ];
 
+// 2층 카페 창의 가운데(왼쪽 벽을 따라 잰 z).
+const CAFE_AT = -1.3;
+
 // 방 높이. 시험: `?wallh=` 로 바꿔 본다.
 const WALL_H = Number(new URLSearchParams(location.search).get('wallh')) || 5.2;
 
@@ -62,6 +66,8 @@ export const POOL_SCENE: SceneDef = {
     windows: [
       ...[-5.4, -2.7, 0, 2.7].map((at) => ({ wall: 'back' as const, at, width: 2.3, bottom: 0.75, top: WALL_H, sun: true, style: 'ribbed' as const })),
       { wall: 'back', at: 5.4, width: 2.3, bottom: 2.25, top: WALL_H, sun: true, style: 'ribbed' },
+      // 왼쪽 벽 2층: 카페가 들여다보이는 유리창(구멍만 뚫고, 틀과 방은 cafeLoft 가 그린다).
+      { wall: 'left', at: CAFE_AT, width: CAFE.len, bottom: CAFE.sill, top: WALL_H - CAFE.head, sun: false, style: 'interior' },
     ],
     softSun: true,
     pool: { rect: POOL, depth: 0.62, lanes: LANES, laneWidth: LANE_W },
@@ -71,8 +77,8 @@ export const POOL_SCENE: SceneDef = {
       { kind: 'spot', at: [4.95, 1.4], y: 4.6, target: [4.95, 0.2], angle: 1.3, penumbra: 1, color: 0xffc98a, night: 9.6, distance: 11 },
       { kind: 'point', at: [-1.4, 4.0], y: 2.4, color: 0xffd9a8, night: 3, distance: 7 },
       // 2층 카페의 따뜻한 등.
-      { kind: 'point', at: [-6.5, -2.6], y: 4.3, color: 0xffc98a, night: 5, distance: 5.5 },
-      { kind: 'point', at: [-6.5, 0.2], y: 4.1, color: 0xffd9a8, night: 3.5, distance: 4.5 },
+      { kind: 'point', at: [-8.5, -2.6], y: 4.4, color: 0xffc98a, night: 5, distance: 5.5 },
+      { kind: 'point', at: [-8.5, -0.2], y: 4.4, color: 0xffd9a8, night: 4.5, distance: 5 },
     ],
   },
   furniture: [
@@ -92,8 +98,8 @@ export const POOL_SCENE: SceneDef = {
     { id: 'corner-plant', kind: 'plant', at: [7.05, -4.75], variant: 0, scale: 1.0 },
     { id: 'left-plant', kind: 'plant', at: [-7.05, -4.75], variant: 1, scale: 0.95 },
 
-    // ---------- 왼쪽 벽 2층: 카페 발코니 ----------
-    { id: 'cafe-loft', kind: 'cafeLoft', at: [-7.5, -1.5], rot: 90 },
+    // ---------- 왼쪽 벽 2층: 유리창 너머 카페 ----------
+    { id: 'cafe-loft', kind: 'cafeLoft', at: [-7.5, CAFE_AT], rot: 90, size: [CAFE.len, WALL_H] },
 
     // ---------- 앞쪽 ----------
     { id: 'sunbed-a', kind: 'sunbed', at: [-0.95, 4.2] },
@@ -107,7 +113,7 @@ export const POOL_SCENE: SceneDef = {
     { kind: 'sconce', wall: 'back', at: -4.05, y: 2.55 },
     { kind: 'sconce', wall: 'back', at: -1.35, y: 2.55 },
     { kind: 'sconce', wall: 'back', at: 1.35, y: 2.55 },
-    // 일정판과 시계는 카페 발코니와 계단을 피해 앞쪽 벽으로 모았다.
+    // 일정판과 시계는 2층 카페 창 옆, 앞쪽 벽에 모았다.
     { kind: 'whiteboard', wall: 'left', at: 3.95, y: 1.5, width: 1.9, height: 1.0 },
     { kind: 'clock', wall: 'left', at: 3.95, y: 2.7 },
   ],

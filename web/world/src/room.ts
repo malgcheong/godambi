@@ -788,7 +788,7 @@ export function buildRoom(scene: SceneDef): Room {
   // 벽마다 창이 차지하는 구간(가운데와 길이). 받은 창밖 그림을 이 구간에 한 장으로 펼친다.
   const skyRange = {} as Record<WallName, { mid: number; span: number }>;
   for (const name of ['left', 'back'] as const) {
-    const on = scene.room.windows.filter((w) => w.wall === name);
+    const on = scene.room.windows.filter((w) => w.wall === name && w.style !== 'interior');
     const lo = Math.min(...on.map((w) => frames[name].along(w.at) - w.width / 2));
     const hi = Math.max(...on.map((w) => frames[name].along(w.at) + w.width / 2));
     skyRange[name] = on.length > 0 ? { mid: (lo + hi) / 2, span: hi - lo + 0.4 } : { mid: 0, span: SKY_SPAN_W };
@@ -1060,6 +1060,7 @@ export function buildRoom(scene: SceneDef): Room {
     const cy = (def.top + def.bottom) / 2;
     const depth = T + 0.07;
     const zc = -T / 2;
+    if (def.style === 'interior') return;
     if (def.style === 'steel') {
       // 검은 철 틀의 큰 창(헬스장): 얇은 틀에 창살은 세로 하나, 위쪽 가로 하나뿐이고 커튼이 없다.
       const steel = mat(0x2a2c30, { rough: 0.55 });
