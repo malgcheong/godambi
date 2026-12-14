@@ -171,6 +171,8 @@ interface PhotoSky {
   dayCity: THREE.Texture;
   nightSky: THREE.Texture;
   nightCity: THREE.Texture;
+  // 노을 그림은 하늘과 건물을 나누지 않은 한 장이다.
+  dusk: THREE.Texture;
   lights: THREE.CanvasTexture;
   // 불 켜진 창 덩어리와, 다시 켤 때 베껴 올 원래 불빛 그림.
   cells: PhotoCell[];
@@ -193,7 +195,7 @@ function photoSky(): PhotoSky {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 683;
-  const set: PhotoSky = { daySky: load('day-sky'), dayCity: load('day-city'), nightSky: load('night-sky'), nightCity: load('night-city'), lights: tune(new THREE.CanvasTexture(canvas)), cells: [], lit: null };
+  const set: PhotoSky = { daySky: load('day-sky'), dayCity: load('day-city'), nightSky: load('night-sky'), nightCity: load('night-city'), dusk: load('dusk'), lights: tune(new THREE.CanvasTexture(canvas)), cells: [], lit: null };
   const lit = new Image();
   lit.onload = () => {
     canvas.getContext('2d')?.drawImage(lit, 0, 0);
@@ -789,6 +791,7 @@ export function buildRoom(scene: SceneDef): Room {
   const cityLights: THREE.MeshBasicMaterial[] = [];
   const cityMats: THREE.MeshStandardMaterial[] = [];
   const nightMats: THREE.MeshBasicMaterial[] = [];
+  const duskMats: THREE.MeshBasicMaterial[] = [];
   const sunWindows: WindowDef[] = [];
 
   // 벽 하나의 창(벽을 따라 순서대로)과 휘는 구간. ribbed 창이 난 벽은 첫 창과 끝 창에서 기둥 하나만큼 더 휘고, 벽 끝까지 얼마 안 남으면 끝까지 휜다.
@@ -1014,6 +1017,12 @@ export function buildRoom(scene: SceneDef): Room {
         nightMats.push(nightCity);
         layers.push([nightCity, 3]);
       }
+    }
+    // 노을 그림: 낮 그림(하늘·건물) 위, 밤 그림 아래.
+    if (photo) {
+      const duskMat = new THREE.MeshBasicMaterial({ map: photo.dusk, transparent: true, opacity: 0, depthWrite: false, side });
+      duskMats.push(duskMat);
+      layers.push([duskMat, 1.5]);
     }
     layers.push([lightMat, 4]);
     for (const [material, order] of layers) {
@@ -1364,6 +1373,10 @@ export function buildRoom(scene: SceneDef): Room {
     for (const nightMat of nightMats) {
       nightMat.opacity = dusk;
       nightMat.visible = dusk > 0.01;
+    }
+    for (const duskMat of duskMats) {
+      duskMat.opacity = m.sunset;
+      duskMat.visible = m.sunset > 0.01 && dusk < 0.995;
     }
     for (const lightMat of cityLights) {
       lightMat.opacity = dusk;

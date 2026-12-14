@@ -26,6 +26,8 @@ export interface Mood {
   shaft: number;
   // 밤인 정도(0 ~ 1). 화면 빛, 비네트에 쓴다.
   night: number;
+  // 창밖 노을 그림이 낮 그림을 덮는 정도(0 ~ 1). 밤 그림은 이 위에 다시 덮인다.
+  sunset: number;
   exposure: number;
 }
 
@@ -46,6 +48,7 @@ function mood(v: {
   bloom: number;
   shaft: number;
   night: number;
+  sunset: number;
   exposure: number;
 }): Mood {
   return {
@@ -77,6 +80,7 @@ const NIGHT = mood({
   bloom: 0.42,
   shaft: 0,
   night: 1,
+  sunset: 1,
   exposure: 1.05,
 });
 
@@ -97,6 +101,7 @@ const DUSK = mood({
   bloom: 0.42,
   shaft: 0,
   night: 0.6,
+  sunset: 1,
   exposure: 1.0,
 });
 
@@ -117,6 +122,7 @@ const GOLDEN = mood({
   bloom: 0.34,
   shaft: 0.7,
   night: 0.1,
+  sunset: 0.55,
   exposure: 1.0,
 });
 
@@ -137,6 +143,7 @@ const DAY = mood({
   bloom: 0.22,
   shaft: 0.4,
   night: 0,
+  sunset: 0,
   exposure: 1.0,
 });
 
@@ -157,6 +164,7 @@ const DAWN = mood({
   bloom: 0.34,
   shaft: 0.6,
   night: 0.2,
+  sunset: 0.85,
   exposure: 1.0,
 });
 
@@ -230,6 +238,7 @@ export function moodAt(hours: number, out: Mood): Mood {
   out.bloom = mix(a.bloom, b.bloom);
   out.shaft = mix(a.shaft, b.shaft);
   out.night = mix(a.night, b.night);
+  out.sunset = mix(a.sunset, b.sunset);
   out.exposure = mix(a.exposure, b.exposure);
   return out;
 }
@@ -252,6 +261,7 @@ export function emptyMood(): Mood {
     bloom: 0,
     shaft: 0,
     night: 0,
+    sunset: 0,
     exposure: 1,
   }));
 }
