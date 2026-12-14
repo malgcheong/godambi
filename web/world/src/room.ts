@@ -1541,6 +1541,15 @@ export function buildRoom(scene: SceneDef): Room {
       for (let i = 1; i < 4; i++) put(shell, box(0.05, 0.05, skyLen), white, [w.at - gw / 2 + (gw * i) / 4, H - 0.03, z0 + skyLen / 2], { cast: false });
       for (let i = 1; i < 6; i++) put(shell, box(gw, 0.05, 0.05), white, [w.at, H - 0.03, z0 + (skyLen * i) / 6], { cast: false });
     }
+    // 천창이 젖은 바닥에 비치면 앞 바닥에 푸른 세로 줄이 선다. 거울 그림을 그릴 때만 천창을 숨긴다.
+    if (wet) {
+      const render = wet.onBeforeRender;
+      wet.onBeforeRender = function (...args) {
+        roof.visible = false;
+        render.apply(this, args);
+        roof.visible = true;
+      };
+    }
     // 매달린 등: 들보 방향으로 긴 선형 등. 기둥의 벽등과 같은 생김새(밝은 몸통, 금색 줄과 마개, 젖빛 막대)다. 밤에 켜진다.
     const shade = mat(0xe9e6dc, { rough: 0.5 });
     const cord = mat(0xc8a467, { rough: 0.35, metal: 0.6 });
