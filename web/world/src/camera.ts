@@ -17,6 +17,9 @@ const num = (name: string, fallback: number): number => (QUERY.has(name) && Numb
 // 눈 높이(방 높이에 대한 비율)와 내려다보는 각도. `?eyeh=`, `?dip=` 로 바꿔 볼 수 있다.
 const EYE_HIGH = num('eyeh', 0.85);
 const EYE_DIP = num('dip', 19) * (Math.PI / 180);
+// 주소로 각을 정해 주지 않았으면 천장이 화면에 들어오지 않을 만큼 더 숙인다. 뒤 벽 꼭대기에서 이만큼 아래까지만 보인다.
+const EYE_DIP_FIXED = QUERY.has('dip');
+const EYE_TOP_GAP = 3 * (Math.PI / 180);
 const EYE_WIDE = 84 * (Math.PI / 180);
 const TURN_YAW = 0.5;
 const TURN_DOWN = 0.2;
@@ -220,6 +223,15 @@ export class DioramaCamera {
     return Math.min(64 * (Math.PI / 180), Math.max(40 * (Math.PI / 180), v));
   }
 
+  // 안에서 볼 때 고개를 숙이는 각: 화면 위쪽 끝이 맞은편 벽 꼭대기 바로 아래에 닿게 해서 천장이 보이지 않게 한다.
+  private eyeDip(): number {
+    if (EYE_DIP_FIXED) return EYE_DIP;
+    const b = this.bounds;
+    const far = (this.face === 'back' ? b.maxZ - b.minZ : b.maxX - b.minX) + EYE_OUT;
+    const top = Math.atan2(b.height * (1 - EYE_HIGH), far);
+    return Math.max(EYE_DIP, this.eyeFov() / 2 - top + EYE_TOP_GAP);
+  }
+
   // 안에서 볼 때 눈의 자리와 기본으로 보는 방향(y 축 회전).
   private eyeSpot(out: THREE.Vector3): number {
     const b = this.bounds;
@@ -259,7 +271,7 @@ export class DioramaCamera {
       let yaw = Math.atan2(-dx, -dz) - base;
       yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
       this.zoomTarget = Math.min(EYE_MAX_ZOOM, Math.max(1, zoom * 0.8));
-      this.turnTarget.set(yaw, -Math.atan2(eye.y - 0.75, Math.hypot(dx, dz)) + EYE_DIP);
+      this.turnTarget.set(yaw, -Math.atan2(eye.y - 0.75, Math.hypot(dx, dz)) + this.eyeDip());
       this.clampTurn();
       return;
     }
@@ -296,7 +308,7 @@ export class DioramaCamera {
       cam.aspect = this.aspect;
       cam.fov = this.eyeFov() * (180 / Math.PI);
       cam.zoom = this.zoom;
-      cam.rotation.set(-EYE_DIP + this.turn.y, base + this.turn.x, 0, 'YXZ');
+      cam.rotation.set(-this.eyeDip() + this.turn.y, base + this.turn.x, 0, 'YXZ');
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
       return;
