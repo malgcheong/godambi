@@ -92,8 +92,6 @@ const DUSK_SUN_CUT = 0.55;
 // 끝까지 눕히면(90도) 내려다볼 때 벽 윗등이 유리를 가린다. 그래서 반쯤만 기울인다.
 // 창틀이 벽면보다 나온 두께. 너무 얇으면 테두리 선이 점선처럼 끊겨 보인다.
 const FRAME_OUT = 0.03;
-// 수영장 오른쪽 벽 띠 창의 아래·위 높이. 시험: `?ribbon=1.2,3.0`.
-const RIBBON = (new URLSearchParams(location.search).get('ribbon') ?? '1.15,3.05').split(',').map(Number);
 const VAULT = { depth: 0.95, sweep: 0.74, bar: 0.05, frame: 0.07, pier: 0.2 };
 
 function plankTexture(): THREE.CanvasTexture {
@@ -1643,25 +1641,26 @@ export function buildRoom(scene: SceneDef): Room {
         }
       }
     }
-    // 오른쪽 벽: 곧은 벽에 가로로 긴 띠 창 하나. 뒤 벽의 세로로 휜 창과 확실히 다른 모양으로 둔다(비슷한 세로 창을 내면 어정쩡하게 달라 보인다).
+    // 오른쪽 벽: 큰 창 셋과 걸레받이.
     const right = new THREE.Group();
     right.position.set(W / 2 - 0.012, 0, 0);
     right.rotation.y = -Math.PI / 2;
     shell.add(right);
-    // 모서리의 휜 벽에서 띄워 시작한다. 그림 속 남산타워가 두 벽에 다 나오지 않게 창밖 그림은 오른쪽 부분만 쓴다.
-    const rz0 = -D / 2 + VAULT.depth + 1.5;
-    const rz1 = D / 2 + 0.6;
-    const rw = rz1 - rz0;
-    const rzc = (rz0 + rz1) / 2;
-    const rBottom = RIBBON[0];
-    const rTop = RIBBON[1];
+    const rw = 2.4;
+    const rBottom = 0.75;
+    const rTop = H - 0.6;
     const rh = rTop - rBottom;
     const rcy = (rTop + rBottom) / 2;
-    addScenery(right, () => new THREE.PlaneGeometry(rw, rh), [rzc, rcy, 0], 6.5 - rw / 2, rw, rh, false);
-    for (const y of [rBottom, rTop]) put(right, box(rw + 0.14, 0.07, 0.09), white, [rzc, y, 0.03], { cast: false });
-    for (const z of [rz0, rz1]) put(right, box(0.07, rh, 0.09), white, [z, rcy, 0.03], { cast: false });
-    // 가는 세로 살로 네 칸으로 나눈다.
-    for (let i = 1; i < 4; i++) put(right, box(0.045, rh, 0.06), white, [rz0 + (rw * i) / 4, rcy, 0.02], { cast: false });
+    for (const zc of [-3.1, 0.3, 3.7]) {
+      addScenery(right, () => new THREE.PlaneGeometry(rw, rh), [zc, rcy, 0], 2 + zc, rw, rh, false);
+      for (const y of [rBottom, rTop]) put(right, box(rw + 0.16, 0.08, 0.09), white, [zc, y, 0.03], { cast: false });
+      put(right, box(rw + 0.3, 0.05, 0.2), white, [zc, rBottom - 0.02, 0.08], { cast: false });
+      for (const side of [-1, 1]) put(right, box(0.08, rh, 0.09), white, [zc + side * (rw / 2), rcy, 0.03], { cast: false });
+      for (let i = 1; BARS && i < 4; i++) {
+        put(right, box(0.045, rh, 0.045), white, [zc - rw / 2 + (rw * i) / 4, rcy, 0.02], { cast: false });
+        put(right, box(rw, 0.045, 0.045), white, [zc, rBottom + (rh * i) / 4, 0.02], { cast: false });
+      }
+    }
     put(shell, box(0.035, 0.13, D + lz), trimMat, [W / 2 - 0.0175, 0.065, lz / 2], { cast: false });
   }
   group.add(shell);
