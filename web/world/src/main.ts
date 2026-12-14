@@ -169,8 +169,22 @@ bridge.avatarSet.on(async (next) => {
     window.setTimeout(() => (avatarSaving = false), 3000);
   }
 });
-// 로딩 판(index.html). 첫 그림을 그린 다음 프레임에 걷는다.
+// 로딩 판(index.html). 그림·모델이 다 들어오고 프레임이 가벼워진 뒤에 걷는다(그 전에는 화면이 버벅인다).
 let loader = document.getElementById('loader');
+// 불러오는 중인 그림·모델이 있는지(three 의 로더는 모두 기본 관리자를 거친다).
+let assetsBusy = false;
+THREE.DefaultLoadingManager.onStart = () => (assetsBusy = true);
+THREE.DefaultLoadingManager.onLoad = () => (assetsBusy = false);
+// 다 들어온 뒤 이어서 가볍게 그린 프레임 수.
+let lightFrames = 0;
+const LOADER_FRAMES = 8;
+const LOADER_LIGHT_MS = 40;
+// 느린 기기는 프레임이 끝내 가벼워지지 않는다. 다 들어온 뒤 이만큼 그렸으면 걷는다.
+let idleFrames = 0;
+const LOADER_IDLE_FRAMES = 40;
+// 무엇이 끝내 안 들어와도 이 시간이 지나면 걷는다.
+const LOADER_MAX_MS = 10000;
+const bootAt = performance.now();
 function hideLoader(): void {
   const el = loader;
   loader = null;
@@ -1598,8 +1612,13 @@ function step(dt: number, now: number, measure = false): Activity {
   renderer.info.reset();
   post.render(dt, !fresh);
   if (loader) {
-    hideLoader();
-    window.setTimeout(warmClerk, 1500);
+    const done = performance.now();
+    lightFrames = !assetsBusy && done - startedAt < LOADER_LIGHT_MS ? lightFrames + 1 : 0;
+    idleFrames = assetsBusy ? 0 : idleFrames + 1;
+    if (lightFrames >= LOADER_FRAMES || idleFrames >= LOADER_IDLE_FRAMES || done - bootAt > LOADER_MAX_MS) {
+      hideLoader();
+      window.setTimeout(warmClerk, 1500);
+    }
   }
   reportTitleColor(elapsed);
 
