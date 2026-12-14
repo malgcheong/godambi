@@ -217,6 +217,11 @@ pub enum Cmd {
 /// 구성원 작업을 띄우고 명령 통로를 돌려준다. 구성원은 이미 `Shared::members` 에 들어 있어야 한다.
 pub fn spawn(cfg: MemberConfig, shared: Arc<Shared>) -> mpsc::UnboundedSender<Cmd> {
     let (tx, rx) = mpsc::unbounded_channel();
+    tokio::spawn(new_actor(cfg, shared).run(rx));
+    tx
+}
+
+fn new_actor(cfg: MemberConfig, shared: Arc<Shared>) -> Actor {
     let member = shared
         .members()
         .into_iter()
@@ -234,7 +239,7 @@ pub fn spawn(cfg: MemberConfig, shared: Arc<Shared>) -> mpsc::UnboundedSender<Cm
             None
         })
     });
-    let actor = Actor {
+    Actor {
         translator: AgentTranslator::new(cfg.engine, member.context),
         member,
         cfg,
@@ -258,9 +263,7 @@ pub fn spawn(cfg: MemberConfig, shared: Arc<Shared>) -> mpsc::UnboundedSender<Cm
         rotate_skip: 0,
         last_activity: tokio::time::Instant::now(),
         progress: None,
-    };
-    tokio::spawn(actor.run(rx));
-    tx
+    }
 }
 
 /// 저장된 상태로 구성원의 처음 모습을 만든다.
@@ -613,7 +616,17 @@ impl Actor {
                 }
             }
             Cmd::Interrupt => {
-                if self.turn.is_none() || self.in_internal_turn() {
+                if self.turn.is_none() {
+                    return;
+                }
+                // 프로세스 없이 턴만 남았으면 끝났다는 사건이 오지 않는다. 여기서 바로 닫아 화면에서 풀 수 있게 한다.
+                if self.proc.is_none() {
+                    if self.close_orphan_turn("하던 일을 멈췄어요.") {
+                        self.after_turn().await;
+                    }
+                    return;
+                }
+                if self.in_internal_turn() {
                     return;
                 }
                 if let Some(proc) = &mut self.proc {
@@ -682,7 +695,12 @@ impl Actor {
                     self.switch_engine().await;
                 }
                 if let Some(text) = change { self.notice(NoticeLevel::Info, text); }
+                // 일하는 중에 엔진을 바꿨으면 하던 턴은 옛 프로세스와 함께 사라졌다. 사용자가 멈춘 것처럼 닫는다.
+                let stopped = engine_changed && self.close_orphan_turn("엔진을 바꾸면서 하던 일이 멈췄어요.");
                 self.sync_member();
+                if stopped {
+                    self.after_turn().await;
+                }
             }
             Cmd::Assigned { task_id, from, from_name, text } => {
                 self.add_item(ChatItemKind::Handoff {
@@ -945,6 +963,39 @@ impl Actor {
             self.add_item(item);
         }
         self.sync_member();
+    }
+
+    /// 프로세스 없이 남은 턴을 사용자가 멈춘 것처럼 닫는다(일하는 중에 엔진을 바꿔 프로세스를 내렸을 때).
+    /// 프로세스가 없으면 턴이 끝났다는 사건이 오지 않으므로 여기서 직접 정리한다. 줄 선 일은 그대로 둔다
+    /// (부른 쪽이 `after_turn` 으로 이어 간다). 닫은 턴이 있으면 참.
+    fn close_orphan_turn(&mut self, note: &str) -> bool {
+        if self.proc.is_some() {
+            return false;
+        }
+        let Some(job) = self.turn.take() else { return false };
+        self.streaming.clear();
+        self.clear_pending();
+        self.note_current_task(None);
+        if job.internal {
+            // 인계서를 쓰던 턴은 사용자에게 보이지 않던 일이다. 조용히 버린다.
+            self.internal_text.clear();
+        } else {
+            if let Some(task_id) = job.task.or(job.follow) {
+                self.settle_task(task_id, "failed", "중단됐어요.".to_owned(), false);
+            }
+            self.notice(NoticeLevel::Info, note);
+        }
+        self.set_status(MemberStatus::Idle);
+        self.sync_member();
+        if !job.internal {
+            self.publish(ServerMsg::TurnFinished {
+                member_id: self.member.id.clone(),
+                outcome: TurnOutcome::Interrupted,
+                cost_usd: None,
+                duration_ms: None,
+            });
+        }
+        true
     }
 
     /// 턴을 시작하지 못했거나 도중에 프로세스를 잃었을 때. `job` 은 그때 하던 일이다.
@@ -1509,6 +1560,66 @@ fn model_change_notice(old_engine: nh_proto::Engine, old_model: Option<&str>, ne
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 프로세스 없이 턴만 남은 구성원(일하는 중에 엔진을 바꾼 뒤의 모습)을 만든다. 돌려주는 것은 하던 업무 번호.
+    fn orphan_turn(dir: &std::path::Path) -> (Actor, i64) {
+        std::fs::create_dir_all(dir.join("work")).unwrap();
+        let shared = crate::fold::tests::test_shared(dir);
+        let id = crate::router::create_session(&shared, "개발", "").unwrap();
+        let cfg = roster::load(dir, &[]).unwrap().into_iter().find(|m| m.id == id).unwrap();
+        let mut actor = new_actor(cfg, shared);
+        let task = actor.shared.store.create_task(None, &id, "하던 일", "user", None).unwrap();
+        actor.turn = Some(Job { prompt: "하던 일".into(), task: Some(task), internal: false, follow: None, shown: Vec::new() });
+        actor.note_current_task(Some(task));
+        actor.track_progress(Some(task));
+        actor.set_status(MemberStatus::Thinking);
+        actor.sync_member();
+        assert!(actor.member.progress.is_some());
+        (actor, task)
+    }
+
+    fn assert_turn_closed(actor: &Actor, task: i64, note: &str) {
+        let id = &actor.member.id;
+        assert!(actor.turn.is_none());
+        assert_eq!(actor.member.status, MemberStatus::Idle);
+        assert!(actor.member.progress.is_none());
+        assert_eq!(actor.shared.members().into_iter().find(|m| m.id == *id).unwrap().status, MemberStatus::Idle);
+        assert_eq!(actor.shared.current_task(id), None);
+        assert_eq!(actor.shared.store.task_info(task).unwrap().unwrap().status, "failed");
+        let items = actor.shared.store.recent_items(id, 10).unwrap();
+        assert!(items.iter().any(|item| matches!(&item.kind, ChatItemKind::Notice { text, .. } if text == note)), "{items:?}");
+    }
+
+    #[tokio::test]
+    async fn 일하는_중에_엔진을_바꾸면_하던_턴을_멈춘_것으로_닫는다() {
+        let dir = std::env::temp_dir().join(format!("nh-engine-switch-{}", uuid::Uuid::new_v4()));
+        let (mut actor, task) = orphan_turn(&dir);
+        let mut bus = actor.shared.bus.subscribe();
+        let mut cfg = actor.cfg.clone();
+        cfg.engine = nh_proto::Engine::Codex;
+        cfg.model = None;
+        actor.on_cmd(Cmd::Reconfigure { cfg, respawn: false }).await;
+
+        assert_eq!(actor.member.engine, nh_proto::Engine::Codex);
+        assert_turn_closed(&actor, task, "엔진을 바꾸면서 하던 일이 멈췄어요.");
+        let mut finished = false;
+        while let Ok(envelope) = bus.try_recv() {
+            finished |= matches!(envelope.msg, ServerMsg::TurnFinished { outcome: TurnOutcome::Interrupted, .. });
+        }
+        assert!(finished, "턴이 끝났다는 소식이 화면에 나가야 한다");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn 프로세스_없이_남은_턴은_정지로_풀린다() {
+        let dir = std::env::temp_dir().join(format!("nh-orphan-turn-{}", uuid::Uuid::new_v4()));
+        let (mut actor, task) = orphan_turn(&dir);
+        actor.on_cmd(Cmd::Interrupt).await;
+        assert_turn_closed(&actor, task, "하던 일을 멈췄어요.");
+        // 턴이 없으면 닫을 것도 없다.
+        assert!(!actor.close_orphan_turn("x"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn 오류로_끝난_턴은_대기가_아니라_멈춤이_된다() {
