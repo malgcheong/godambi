@@ -27,7 +27,7 @@ const DISTANCE = 30;
 const MAX_ZOOM = 4.2;
 const MIN_ZOOM = 0.82;
 // 세로로 긴 화면에서는 방을 이만큼 더 크게 맞춘다(양 끝 모서리가 조금 잘리고, 끌거나 줄여서 본다). `?fill=` 로 바꿔 볼 수 있다.
-const TALL_FILL = num('fill', 1.3);
+const TALL_FILL = num('fill', 1.5);
 
 export interface Bounds {
   minX: number;

@@ -18,8 +18,7 @@ export interface WindowDef {
   sun: boolean;
   // 창 모양. 없으면 나무 창틀에 커튼(집). 'ribbed' 창이 난 벽은 창턱 높이부터 위쪽 전체가 방 안으로 둥글게 휘고, 창은 그 곡면에 난 흰 창살 유리가 된다(수영장).
   // 'steel' 은 곧은 벽에 난 검은 철 틀의 큰 창이다(헬스장).
-  // 'interior' 는 바깥이 아니라 옆방이 들여다보이는 창이다. 벽에 구멍만 내고 틀·유리·방은 가구가 그린다.
-  style?: 'ribbed' | 'steel' | 'interior';
+  style?: 'ribbed' | 'steel';
 }
 
 // 방 안을 나누는 낮은 벽 한 토막. 가로나 세로로만 놓는다. 토막 사이의 빈 곳이 문이다.
@@ -113,7 +112,7 @@ export type HomeFurnitureKind =
 export type OfficeFurnitureKind = 'officeDesk' | 'pouf' | 'coffeeBar' | 'cabinet';
 
 // 수영장 배치에만 쓰는 것(furniture-pool.ts).
-export type PoolFurnitureKind = 'swimLane' | 'swimLaneFar' | 'hotTub' | 'poolLadder' | 'boardRack' | 'bench' | 'cafeLoft' | 'sunbed';
+export type PoolFurnitureKind = 'swimLane' | 'swimLaneFar' | 'hotTub' | 'poolLadder' | 'boardRack' | 'bench' | 'sunbed';
 
 // 헬스장 배치에만 쓰는 것(furniture-gym.ts).
 export type GymFurnitureKind =

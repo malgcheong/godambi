@@ -4,8 +4,7 @@
 import * as THREE from 'three';
 import type { BuildCtx, CatalogEntry, LocalRect, LocalSpot } from './furniture';
 import { ACCENTS, withGroups } from './furniture';
-import { PAL, ball, box, canvasTexture, cyl, mat, put, rbox, torus } from './kit';
-import { CAFE } from './cafe-spec';
+import { PAL, box, canvasTexture, cyl, mat, put, rbox, torus } from './kit';
 import { WATER_Y, rippleTexture } from './pool';
 import { SKIN, glintLight, skinTexture } from './skin';
 import type { FurnitureDef, PoolFurnitureKind } from './scene-data';
@@ -324,130 +323,7 @@ function buildBench(g: THREE.Group): void {
   put(g, rbox(0.3, 0.02, 0.4, 0.008), mat(0x7fb8d8, { rough: 1 }), [0.52, 0.43, 0], { cast: false });
 }
 
-// 2층 카페: 왼쪽 벽 2층에 난 큰 유리창 너머의 방. 원점은 벽 안쪽 면 아래 한가운데, x 는 벽을 따라, +z 가 수영장 쪽이다.
-// 벽에 난 구멍은 pool-scene 의 'interior' 창이 뚫고(CAFE 와 같은 자리), 여기서는 틀·유리와 벽 뒤의 방을 그린다.
-// 방에는 지붕이 없다(위에서 보면 수영장처럼 안이 들여다보인다). 안에서 볼 때만 보이는 천장 면을 따로 둔다.
 const MINT = 0x6fcfb0;
-
-function signTexture(): THREE.CanvasTexture {
-  return canvasTexture(512, 144, (c, w, h) => {
-    c.fillStyle = '#fff8ea';
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#2f8f78';
-    c.lineWidth = 8;
-    c.strokeRect(8, 8, w - 16, h - 16);
-    c.fillStyle = '#2f8f78';
-    c.font = '700 74px ui-rounded, "Arial Rounded MT Bold", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('POOL CAFE', w / 2, h / 2 + 4);
-  });
-}
-
-function menuTexture(): THREE.CanvasTexture {
-  return canvasTexture(192, 256, (c, w, h) => {
-    c.fillStyle = '#2f5a4c';
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = '#f4ead2';
-    c.font = '700 30px sans-serif';
-    c.textAlign = 'center';
-    c.fillText('MENU', w / 2, 44);
-    c.fillStyle = 'rgba(244,234,210,0.85)';
-    for (let i = 0; i < 5; i++) {
-      c.fillRect(22, 78 + i * 34, 86 + ((i * 37) % 40), 7);
-      c.fillRect(w - 52, 78 + i * 34, 30, 7);
-    }
-  });
-}
-
-function buildCafeLoft(def: FurnitureDef, g: THREE.Group): void {
-  const { len: L, depth: DP, y: Y, wallT: T } = CAFE;
-  // 방 높이(벽 꼭대기).
-  const H = def.size?.[1] ?? 5.2;
-  const top = H - CAFE.head;
-  const zb = -T - DP; // 카페 뒤 벽의 안쪽 면.
-  const deck = tone(PAL.wood, 0xe6c79c, 0.8);
-  const dark = tone(PAL.woodDark, 0xc79a6c, 0.75);
-  const mint = tone(MINT, 0x7fd8bd, 0.7);
-  const warm = new THREE.MeshStandardMaterial({ color: 0xfff1dc, emissive: 0xffe2b8, emissiveIntensity: 0.22, roughness: 0.95 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0xdff4ff, roughness: 0.1, transparent: true, opacity: 0.14, depthWrite: false });
-  const bulb = new THREE.MeshStandardMaterial({ color: 0xfff0c4, emissive: 0xffd58a, emissiveIntensity: 1.4, roughness: 0.4 });
-
-  // 유리창: 흰 틀, 가는 세로 틀 둘, 통유리.
-  const wh = top - CAFE.sill;
-  const wy = (top + CAFE.sill) / 2;
-  put(g, box(L + 0.16, 0.1, T + 0.1), WHITE, [0, CAFE.sill + 0.05, -T / 2 + 0.01]);
-  put(g, box(L + 0.16, 0.1, T + 0.06), WHITE, [0, top - 0.05, -T / 2]);
-  for (const x of [-L / 2 + 0.03, L / 2 - 0.03]) put(g, box(0.1, wh, T + 0.06), WHITE, [x, wy, -T / 2]);
-  for (const x of [-L / 6, L / 6]) put(g, box(0.045, wh - 0.2, 0.05), WHITE, [x, wy, -0.04], { cast: false });
-  put(g, new THREE.PlaneGeometry(L - 0.1, wh - 0.2), glass, [0, wy, -0.04], { cast: false, receive: false });
-
-  // 방: 나무 바닥, 따뜻한 벽 셋(뒤·양옆), 아래쪽 민트 징두리. 벽은 수영장 벽 꼭대기까지 올린다.
-  const wallH = H - Y + 0.3;
-  const wallY = (H + Y - 0.3) / 2;
-  put(g, box(L + 0.2, 0.12, DP + T), deck, [0, Y - 0.06, zb + (DP + T) / 2 - 0.02]);
-  put(g, box(L + 0.2, wallH, 0.1), warm, [0, wallY, zb - 0.05], { cast: false });
-  for (const x of [-L / 2 - 0.05, L / 2 + 0.05]) put(g, box(0.1, wallH, DP), warm, [x, wallY, zb + DP / 2], { cast: false });
-  put(g, box(L, 0.9, 0.03), mint, [0, Y + 0.45, zb + 0.015], { cast: false });
-  put(g, box(L, 0.05, 0.05), WHITE, [0, Y + 0.92, zb + 0.025], { cast: false });
-  // 안에서 볼 때만 보이는 천장(아래쪽 면만 그린다).
-  const ceil = new THREE.MeshStandardMaterial({ color: 0xfff6e6, emissive: 0xffe2b8, emissiveIntensity: 0.2, roughness: 1 });
-  put(g, new THREE.PlaneGeometry(L + 0.2, DP + T), ceil, [0, H - 0.01, zb + (DP + T) / 2], { rot: [Math.PI / 2, 0, 0], cast: false, receive: false });
-
-  // 카운터(뒤쪽 끝, 뒤 벽에 붙여): 나무 몸통, 흰 상판, 커피 기계, 컵, 빵 진열장.
-  const cx = L / 2 - 1.2;
-  put(g, rbox(1.9, 0.95, 0.55, 0.03), dark, [cx, Y + 0.475, zb + 0.62]);
-  for (let i = 0; i < 6; i++) put(g, box(0.02, 0.8, 0.012), deck, [cx - 0.8 + i * 0.32, Y + 0.47, zb + 0.9], { cast: false });
-  put(g, rbox(2.0, 0.05, 0.66, 0.02), WHITE, [cx, Y + 0.975, zb + 0.62]);
-  put(g, rbox(0.46, 0.36, 0.34, 0.04), STEEL, [cx + 0.55, Y + 1.18, zb + 0.58]);
-  put(g, rbox(0.3, 0.07, 0.2, 0.02), mat(PAL.charcoal, { rough: 0.5 }), [cx + 0.55, Y + 1.39, zb + 0.58], { cast: false });
-  for (let i = 0; i < 3; i++) put(g, cyl(0.045, 0.036, 0.09, 12), WHITE, [cx + 0.1 + i * 0.11, Y + 1.045, zb + 0.7], { cast: false });
-  put(g, rbox(0.56, 0.3, 0.36, 0.03), glass, [cx - 0.55, Y + 1.15, zb + 0.62], { cast: false, receive: false });
-  [PAL.mustard, PAL.coral, 0xf3d9a4, PAL.terracotta].forEach((color, i) => {
-    put(g, ball(0.06, 10, 8), mat(color, { rough: 0.9 }), [cx - 0.72 + i * 0.115, Y + 1.06, zb + 0.62], { cast: false, scale: [1, 0.7, 1] });
-  });
-
-  // 뒤 벽: 선반 두 줄에 병과 컵, 메뉴판, 간판.
-  for (const [row, sy] of [Y + 1.5, Y + 1.9].entries()) {
-    put(g, box(1.9, 0.04, 0.2), deck, [cx, sy, zb + 0.12], { cast: false });
-    for (let i = 0; i < 9; i++) {
-      const color = [PAL.teal, PAL.mustard, 0xfdfbf5, PAL.coral, 0x7fb8d8][(i + row * 2) % 5];
-      const tall = 0.14 + ((i * 7 + row * 3) % 4) * 0.035;
-      put(g, cyl(0.045, 0.045, tall, 10), mat(color, { rough: 0.5 }), [cx - 0.8 + i * 0.2, sy + 0.02 + tall / 2, zb + 0.12], { cast: false });
-    }
-  }
-  const menu = new THREE.MeshStandardMaterial({ map: menuTexture(), roughness: 0.9 });
-  put(g, box(0.62, 0.84, 0.03), dark, [cx - 1.45, Y + 1.5, zb + 0.03], { cast: false });
-  put(g, new THREE.PlaneGeometry(0.54, 0.76), menu, [cx - 1.45, Y + 1.5, zb + 0.05], { cast: false });
-  const sign = new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.8, emissive: 0xffffff, emissiveMap: signTexture(), emissiveIntensity: 0.25 });
-  put(g, new THREE.PlaneGeometry(1.5, 0.42), sign, [-1.12, Y + 1.72, zb + 0.03], { cast: false });
-
-  // 뒤 벽을 따라 긴 민트 소파.
-  put(g, rbox(1.9, 0.4, 0.5, 0.06), mint, [-1.45, Y + 0.2, zb + 0.3]);
-  put(g, rbox(1.9, 0.5, 0.14, 0.05), mint, [-1.45, Y + 0.62, zb + 0.1], { cast: false });
-  [PAL.coral, PAL.mustard].forEach((color, i) => put(g, rbox(0.3, 0.3, 0.1, 0.04), mat(color, { rough: 1 }), [-2.05 + i * 1.2, Y + 0.56, zb + 0.22], { rot: [-0.25, 0, 0], cast: false }));
-
-  // 창가의 둥근 테이블 둘과 색색 의자, 컵.
-  const seats = [PAL.coral, PAL.mustard, MINT, 0x7fb8d8];
-  const tz = -T - 0.62;
-  [-1.85, -0.35].forEach((tx, t) => {
-    put(g, cyl(0.34, 0.34, 0.04, 24), WHITE, [tx, Y + 0.72, tz]);
-    put(g, cyl(0.03, 0.03, 0.7, 8), STEEL, [tx, Y + 0.35, tz]);
-    put(g, cyl(0.18, 0.2, 0.03, 16), STEEL, [tx, Y + 0.015, tz], { cast: false });
-    put(g, cyl(0.045, 0.036, 0.09, 12), mat(seats[t], { rough: 0.5 }), [tx - 0.1, Y + 0.785, tz + 0.05], { cast: false });
-    put(g, cyl(0.045, 0.036, 0.09, 12), WHITE, [tx + 0.13, Y + 0.785, tz - 0.08], { cast: false });
-    [-1, 1].forEach((side, k) => {
-      const sx = tx + side * 0.52;
-      put(g, cyl(0.17, 0.17, 0.06, 18), mat(seats[(t * 2 + k) % 4], { rough: 0.8 }), [sx, Y + 0.46, tz - side * 0.1]);
-      put(g, cyl(0.025, 0.025, 0.44, 8), STEEL, [sx, Y + 0.22, tz - side * 0.1], { cast: false });
-    });
-  });
-  // 창 위 틀을 따라 작은 전구 한 줄.
-  for (let i = 0; i < 13; i++) put(g, ball(0.04, 10, 8), bulb, [-L / 2 + 0.3 + (i * (L - 0.6)) / 12, top - 0.16, -T - 0.08], { cast: false, receive: false });
-  // 화분.
-  put(g, cyl(0.15, 0.11, 0.26, 14), mat(PAL.terracotta, { rough: 0.9 }), [-L / 2 + 0.3, Y + 0.13, -T - 0.4]);
-  for (const [dx, dy, r] of [[0, 0.5, 0.2], [0.12, 0.38, 0.15], [-0.11, 0.4, 0.14]] as const) put(g, ball(r, 10, 8), mat(PAL.leaf, { rough: 0.9 }), [-L / 2 + 0.3 + dx, Y + dy, -T - 0.4]);
-}
 
 // 선베드: 흰 틀에 민트 방석, 머리 쪽(+z)이 비스듬히 선다. 발치에 말아 둔 수건.
 function buildSunbed(g: THREE.Group): void {
@@ -530,12 +406,6 @@ export const POOL_CATALOG: Record<PoolFurnitureKind, CatalogEntry> = {
         seat: { at: [x, 0.02] as [number, number], height: 0.42, facing: 0, dangle: true },
       })),
     build: (def, ctx) => withGroups(def, ctx, (g) => buildBench(g)),
-  },
-  cafeLoft: {
-    // 벽 뒤의 방이라 바닥을 막지 않는다.
-    footprint: () => [],
-    spots: () => NONE,
-    build: (def, ctx) => withGroups(def, ctx, (g) => buildCafeLoft(def, g)),
   },
   sunbed: {
     footprint: () => [{ x: 0, z: 0, w: 0.62, d: 1.8 }],
