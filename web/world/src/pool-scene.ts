@@ -87,9 +87,6 @@ export const POOL_SCENE: SceneDef = {
     { id: 'left-plant', kind: 'plant', at: [-7.05, -4.75], variant: 1, scale: 0.95 },
 
     // ---------- 앞쪽 ----------
-    { id: 'right-plant', kind: 'plant', at: [7.05, 4.7], variant: 1, scale: 1.0 },
-    // 문 옆 빈 바닥에 키 큰 화분 하나.
-    { id: 'front-palm-a', kind: 'plant', at: [-4.9, 4.7], variant: 0, scale: 1.3 },
   ],
   wallItems: [
     { kind: 'door', wall: 'left', at: 4.2, y: 0, width: 1.0, height: 2.1 },
