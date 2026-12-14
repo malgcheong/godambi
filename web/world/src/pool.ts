@@ -106,14 +106,14 @@ function ropeGeometry(length: number): THREE.BufferGeometry {
   const pitch = 0.1;
   const count = Math.max(8, Math.round(length / pitch));
   const step = length / count;
-  const big = 0.056;
-  const neck = 0.026;
+  const big = 0.044;
+  const neck = 0.02;
   const points: THREE.Vector2[] = [];
   const tint: THREE.Color[] = [];
-  const red = new THREE.Color(0xe2574c);
-  const blue = new THREE.Color(0x3f7fd0);
+  const red = new THREE.Color(0xd9766c);
+  const blue = new THREE.Color(0x6f9fd2);
   const white = new THREE.Color(0xf7f7f2);
-  const yellow = new THREE.Color(0xf2c230);
+  const yellow = new THREE.Color(0xe9cf7a);
   const ends = Math.max(2, Math.round(count * 0.14));
   for (let i = 0; i < count; i++) {
     const y = -length / 2 + i * step;
@@ -253,10 +253,10 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   const lineMat = mat(0x14171c, { rough: 0.45 });
   // 레인 뒤에 남는 물(자유 수영 칸)에도 바닥 선을 긋는다.
   const strips = Math.max(pool.lanes, Math.floor((Wd + 0.05) / laneW));
-  const lineW = 0.26;
-  // 바닥 레인 선은 물 바로 위에 검은 막으로 그린다. 바닥에 그으면 물빛에 물들어 청록이 되고,
+  const lineW = 0.2;
+  // 바닥 레인 선은 물 바로 위에 짙은 청록 막으로 옅게 그린다(새까맣고 굵으면 헤엄치는 구성원보다 눈에 띈다). 바닥에 그으면 물빛에 물들어 청록이 되고,
   // 비스듬히 내려다보는 카메라 탓에 화면에서는 레인 줄 밑으로 밀려 가려진다(카메라가 고정이라 물 위에 그려도 바닥 선으로 보인다).
-  const inkMat = new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.93, depthWrite: false, toneMapped: false });
+  const inkMat = new THREE.MeshBasicMaterial({ color: 0x0a3442, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
   const ink = (w: number, d: number, x: number, z: number): void => {
     const mesh = put(g, new THREE.PlaneGeometry(w, d), inkMat, [x, WATER_Y + 0.002, z], { rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
     mesh.renderOrder = 3;
