@@ -9,7 +9,7 @@ import { POOL_CATALOG, tubHole } from './furniture-pool';
 import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
-import { SKIN, tone, lightMat, poolLight, skinTexture, skinWall, wetFloor } from './skin';
+import { SKIN, tone, poolLight, skinTexture, skinWall, wetFloor } from './skin';
 import { DEG, PAL, box, canvasTexture, cyl, ball, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
@@ -1352,13 +1352,8 @@ vec2 farSkyUv() {
     return { def, geo };
   });
 
-  // 밤에 켜지는 빛 판(등 아래 빛 웅덩이, 전구 빛무리). 세기는 applyMood 가 등 밝기에 맞춘다.
+  // 밤에 켜지는 빛 판(전구 빛무리). 세기는 applyMood 가 등 밝기에 맞춘다.
   const lampDecals: Array<{ material: THREE.Material & { color: THREE.Color }; gain: number; tint: THREE.Color }> = [];
-  const decal = (parent: THREE.Object3D, geo: THREE.BufferGeometry, material: THREE.Material, pos: [number, number, number], rot: [number, number, number]): void => {
-    const mesh = put(parent, geo, material, pos, { rot, cast: false, receive: false });
-    mesh.userData.noAO = true;
-    mesh.renderOrder = 4;
-  };
 
   const sunDir = new THREE.Vector3();
   const updateSun = (elev: number): void => {
@@ -1671,11 +1666,9 @@ vec2 farSkyUv() {
     const bulb = new THREE.MeshStandardMaterial({ color: 0xfffaf0, emissive: 0xffd39a, emissiveIntensity: 0.15, roughness: 0.4 });
     fixtures.glows.push({ material: bulb, day: 0.15, night: 2.2 });
     const LAMP_LEN = 1.3;
-    // 그림 질감: 등마다 아래 바닥·물에 따뜻한 빛 웅덩이를 깔고, 전구 둘레에 빛무리를 단다(밤에만).
+    // 그림 질감: 전구 둘레에 빛무리를 단다(밤에만). 등 아래 바닥·물에 깔던 둥근 빛 웅덩이는 긴 막대 등과 어울리지 않아 뺐다.
     const glowMap = SKIN ? poolLight() : null;
-    const puddle = glowMap ? lightMat(glowMap) : null;
     const halo = glowMap ? new THREE.SpriteMaterial({ map: glowMap, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }) : null;
-    if (puddle) lampDecals.push({ material: puddle, gain: 0.75, tint: new THREE.Color(1, 0.5, 0.1) });
     if (halo) lampDecals.push({ material: halo, gain: 0.42, tint: new THREE.Color(1, 0.8, 0.5) });
     for (const x of beamX.slice(1, -1)) {
       for (const z of [-0.6, 2.4]) {
@@ -1686,8 +1679,6 @@ vec2 farSkyUv() {
         }
         put(shell, rbox(0.085, 0.024, LAMP_LEN + 0.04, 0.01), shade, [x, H - 0.39, z], { cast: false }).userData.noAO = true;
         put(shell, rbox(0.055, 0.055, LAMP_LEN - 0.04, 0.026), bulb, [x, H - 0.428, z], { cast: false, receive: false }).userData.noAO = true;
-        // 보는 쪽으로 길게 늘여, 젖은 바닥과 물에 번진 불빛처럼 보이게 한다.
-        if (puddle) decal(shell, new THREE.PlaneGeometry(3.0, 4.6), puddle, [x, 0.014, z + 0.5], [-Math.PI / 2, 0, 0]);
         if (halo) {
           const s = new THREE.Sprite(halo);
           s.position.set(x, H - 0.46, z);
