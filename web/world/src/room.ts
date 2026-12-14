@@ -81,6 +81,10 @@ const SOFT_SUN_NOON = 7;
 // 은은한 해가 드는 방은 바탕 빛을 낮춰 빛 조각과 그늘의 차이를 낸다.
 const SOFT_SUN_SHADE = 0.82;
 const WHITE = new THREE.Color(0xffffff);
+// 밤 건물로 바꿔 끼는 때(밤 그림 덮임 정도 0~1)와 그 길이, 그 전까지 노을 건물을 물들이는 색.
+const CITY_SWAP_AT = 0.35;
+const CITY_SWAP_SPAN = 0.07;
+const CITY_DIM = new THREE.Color(0x5a5a8c);
 // 수영장: 물이 하얗게 뜨지 않게 해를 낮추는 비율, 노을에 해를 덜어 내는 비율.
 const POOL_SUN_GAIN = 0.55;
 const DUSK_SUN_CUT = 0.55;
@@ -813,6 +817,9 @@ export function buildRoom(scene: SceneDef): Room {
   const cityMats: THREE.MeshStandardMaterial[] = [];
   const nightMats: THREE.MeshBasicMaterial[] = [];
   const duskMats: THREE.MeshBasicMaterial[] = [];
+  // 밤 건물 그림은 낮·노을 그림과 구도가 달라(타워 자리가 다르다) 서서히 겹치면 타워가 둘로 보인다. 따로 모아 짧게 바꿔 낀다.
+  const nightCityMats: THREE.MeshBasicMaterial[] = [];
+  const duskCityMats: THREE.MeshBasicMaterial[] = [];
   const sunWindows: WindowDef[] = [];
 
   // 벽 하나의 창(벽을 따라 순서대로)과 휘는 구간. ribbed 창이 난 벽은 첫 창과 끝 창에서 기둥 하나만큼 더 휘고, 벽 끝까지 얼마 안 남으면 끝까지 휜다.
@@ -1055,9 +1062,10 @@ export function buildRoom(scene: SceneDef): Room {
         // 노을 건물: 낮 건물 위, 밤 그림 아래.
         const duskCity = new THREE.MeshBasicMaterial({ map: photo.duskCity, transparent: true, opacity: 0, depthWrite: false, side, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
         duskMats.push(duskCity);
+        duskCityMats.push(duskCity);
         layers.push([duskCity, 1.5]);
         const nightCity = over(photo.nightCity);
-        nightMats.push(nightCity);
+        nightCityMats.push(nightCity);
         layers.push([nightCity, 3]);
       }
     }
@@ -1435,9 +1443,18 @@ export function buildRoom(scene: SceneDef): Room {
       duskMat.opacity = m.sunset;
       duskMat.visible = m.sunset > 0.01 && dusk < 0.995;
     }
+    // 건물은 하늘이 어두워지는 동안 노을 그림을 어둡게 물들였다가, 짧은 사이에 밤 그림으로 바꿔 낀다.
+    const swapT = Math.min(1, Math.max(0, (dusk - CITY_SWAP_AT) / CITY_SWAP_SPAN));
+    const swap = SKY_IMG ? swapT * swapT * (3 - 2 * swapT) : dusk;
+    for (const nightCity of nightCityMats) {
+      nightCity.opacity = swap;
+      nightCity.visible = swap > 0.01;
+    }
+    const dim = Math.min(1, dusk / CITY_SWAP_AT);
+    for (const duskCity of duskCityMats) duskCity.color.copy(WHITE).lerp(CITY_DIM, dim);
     for (const lightMat of cityLights) {
-      lightMat.opacity = dusk;
-      lightMat.visible = SKY_IMG ? dusk > 0.01 : m.night > 0.02;
+      lightMat.opacity = swap;
+      lightMat.visible = SKY_IMG ? swap > 0.01 : m.night > 0.02;
     }
     shaftMat.color.copy(m.sunColor).multiplyScalar(0.036 * m.shaft);
     for (const d of lampDecals) {
