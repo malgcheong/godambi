@@ -23,8 +23,6 @@ const EYE_TOP_GAP = 3 * (Math.PI / 180);
 const EYE_WIDE = 84 * (Math.PI / 180);
 const TURN_YAW = 0.5;
 const TURN_DOWN = 0.2;
-// 끌어서 고개를 위로 들 수 있는 만큼. 기본 시야에는 천장이 없고, 들면 천장 끝이 조금 보인다.
-const TURN_UP = num('turnup', 8) * (Math.PI / 180);
 const EYE_MAX_ZOOM = 3;
 export type Face = 'back' | 'left';
 const DISTANCE = 30;
@@ -213,9 +211,9 @@ export class DioramaCamera {
     // 당겨 볼수록 더 멀리 돌릴 수 있다.
     const more = (this.zoomTarget - 1) * 0.18;
     this.turnTarget.x = Math.min(TURN_YAW + more, Math.max(-TURN_YAW - more, this.turnTarget.x));
-    // 위로는 조금만(TURN_UP), 그리고 당겨 봐서 시야가 좁아진 만큼 더 들 수 있다(천장을 크게 올려다보지 못한다).
+    // 위로는 기본 화면의 위쪽 끝까지만: 당겨 봐서 시야가 좁아진 만큼만 고개를 들 수 있다(천장을 올려다보지 못한다).
     const half = this.eyeFov() / 2;
-    const up = TURN_UP + half - Math.atan(Math.tan(half) / this.zoomTarget);
+    const up = half - Math.atan(Math.tan(half) / this.zoomTarget);
     this.turnTarget.y = Math.min(up, Math.max(-TURN_DOWN - more, this.turnTarget.y));
   }
 

@@ -169,8 +169,7 @@ bridge.avatarSet.on(async (next) => {
     window.setTimeout(() => (avatarSaving = false), 3000);
   }
 });
-// 방 자리의 스피너(index.html). 그림·모델이 다 들어오고 프레임이 가벼워진 뒤에 걷는다(그 전에는 방이 버벅인다).
-// 방만 덮는다: 대화 같은 화면은 뜨는 대로 그 위에 보인다.
+// 로딩 판(index.html). 그림·모델이 다 들어오고 프레임이 가벼워진 뒤에 걷는다(그 전에는 화면이 버벅인다).
 let loader = document.getElementById('loader');
 // 불러오는 중인 그림·모델이 있는지(three 의 로더는 모두 기본 관리자를 거친다).
 let assetsBusy = false;
@@ -819,8 +818,6 @@ bridge.insideSet.on((on) => {
 });
 bridge.inset.on((width) => {
   rightInset = Math.max(0, Math.round(width));
-  // 스피너는 대화 창에 가려지지 않은 방 자리의 가운데에 둔다.
-  if (loader) loader.style.paddingRight = `${rightInset}px`;
   resize();
   pacer.wake();
 }, true);
