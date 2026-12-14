@@ -92,6 +92,8 @@ const DUSK_SUN_CUT = 0.55;
 // 끝까지 눕히면(90도) 내려다볼 때 벽 윗등이 유리를 가린다. 그래서 반쯤만 기울인다.
 // 창틀이 벽면보다 나온 두께. 너무 얇으면 테두리 선이 점선처럼 끊겨 보인다.
 const FRAME_OUT = 0.03;
+// 오른쪽 벽 창틀을 스스로 밝히는 세기(뒤 벽 창틀과 같은 밝기로 보이게 맞춘 값). 시험: `?rfg=`.
+const RIGHT_FRAME_GAIN = Number(new URLSearchParams(location.search).get('rfg') ?? 0.2);
 const VAULT = { depth: 0.95, sweep: 0.74, bar: 0.05, frame: 0.07, pier: 0.2 };
 
 function plankTexture(): THREE.CanvasTexture {
@@ -1605,26 +1607,39 @@ export function buildRoom(scene: SceneDef): Room {
         }
       }
     }
-    // 오른쪽 벽: 큰 창 셋과 걸레받이.
+    // 오른쪽 벽: 뒤 벽과 같은 휜 창(같은 폭·간격·창턱·틀)을 앞 끝까지 줄지어 낸다. 모서리에서는 두 휜 벽이 서로 파고들어 만난다.
     const right = new THREE.Group();
-    right.position.set(W / 2 - 0.012, 0, 0);
+    right.position.set(W / 2, 0, 0);
     right.rotation.y = -Math.PI / 2;
     shell.add(right);
-    const rw = 2.4;
-    const rBottom = 0.75;
-    const rTop = H - 0.6;
-    const rh = rTop - rBottom;
-    const rcy = (rTop + rBottom) / 2;
-    for (const zc of [-3.1, 0.3, 3.7]) {
-      addScenery(right, () => new THREE.PlaneGeometry(rw, rh), [zc, rcy, 0], 2 + zc, rw, rh, false);
-      for (const y of [rBottom, rTop]) put(right, box(rw + 0.16, 0.08, 0.09), white, [zc, y, 0.03], { cast: false });
-      put(right, box(rw + 0.3, 0.05, 0.2), white, [zc, rBottom - 0.02, 0.08], { cast: false });
-      for (const side of [-1, 1]) put(right, box(0.08, rh, 0.09), white, [zc + side * (rw / 2), rcy, 0.03], { cast: false });
-      for (let i = 1; BARS && i < 4; i++) {
-        put(right, box(0.045, rh, 0.045), white, [zc - rw / 2 + (rw * i) / 4, rcy, 0.02], { cast: false });
-        put(right, box(rw, 0.045, 0.045), white, [zc, rBottom + (rh * i) / 4, 0.02], { cast: false });
-      }
+    const rw = wins[0].width;
+    const rGap = wins.length > 1 ? wins[1].at - wins[0].at - rw : 0.4;
+    const rBottom = wins[0].bottom;
+    const rf = VAULT.frame;
+    // 곧은 껍데기 벽은 창턱까지만 남긴다(그 위는 휜 벽이 대신한다. 남겨 두면 유리 아래쪽을 가린다).
+    shellRight.scale.y = rBottom / H;
+    shellRight.position.y = rBottom / 2;
+    // 빛을 등진 면이라 벽과 틀을 스스로 조금 밝힌다.
+    const rightFrame = new THREE.MeshStandardMaterial({ color: 0xf6f5f0, roughness: 0.6, emissive: 0xf6f5f0 });
+    lifts.push({ material: rightFrame, gain: RIGHT_FRAME_GAIN });
+    const rFrom = -D / 2;
+    const rFirst = rFrom + VAULT.depth + VAULT.pier + rGap / 2;
+    let rCursor = rFrom;
+    const pier = (z0: number, z1: number): void => {
+      if (z1 - z0 < 1e-3) return;
+      put(right, vaultShell(rBottom, z1 - z0, 0, T, 0, 0.96), shellMat, [(z0 + z1) / 2, 0, 0], { cast: false });
+      put(right, vaultShell(rBottom, z1 - z0, -FRAME_OUT, T + FRAME_OUT, 0.95, 1), rightFrame, [(z0 + z1) / 2, 0, 0], { cast: false });
+    };
+    for (let a = rFirst; a + rw <= zFront - 0.05; a += rw + rGap) {
+      const zc = a + rw / 2;
+      pier(rCursor, a);
+      for (const side of [-1, 1]) put(right, vaultShell(rBottom, rf, -FRAME_OUT, T + FRAME_OUT), rightFrame, [zc + side * (rw / 2 - rf / 2), 0, 0], { cast: false });
+      put(right, vaultShell(rBottom, rw, -FRAME_OUT, T + FRAME_OUT, 0, 0.05), rightFrame, [zc, 0, 0], { cast: false });
+      put(right, vaultShell(rBottom, rw, -FRAME_OUT, T + FRAME_OUT, 0.95, 1), rightFrame, [zc, 0, 0], { cast: false });
+      addScenery(right, () => vaultGlass(rBottom, rw - rf), [zc, 0, 0], 2 + zc, rw - rf, (H - rBottom) * 1.12, true);
+      rCursor = a + rw;
     }
+    pier(rCursor, zFront);
     put(shell, box(0.035, 0.13, D + lz), trimMat, [W / 2 - 0.0175, 0.065, lz / 2], { cast: false });
   }
   group.add(shell);
