@@ -1610,7 +1610,8 @@ export function buildRoom(scene: SceneDef): Room {
     }
     // 매달린 등: 들보 방향으로 긴 선형 등. 기둥의 벽등과 같은 생김새(밝은 몸통, 금색 줄과 마개, 젖빛 막대)다. 밤에 켜진다.
     const shade = mat(0xe9e6dc, { rough: 0.5 });
-    const cord = mat(0xc8a467, { rough: 0.35, metal: 0.6 });
+    const cord = new THREE.MeshStandardMaterial({ color: 0xa29889, roughness: 0.6, metalness: 0.12, emissive: 0x766c60 });
+    lifts.push({ material: cord, gain: 0.55 });
     const bulb = new THREE.MeshStandardMaterial({ color: 0xfffaf0, emissive: 0xffd39a, emissiveIntensity: 0.15, roughness: 0.4 });
     fixtures.glows.push({ material: bulb, day: 0.15, night: 2.2 });
     const LAMP_LEN = 1.3;
@@ -1624,10 +1625,10 @@ export function buildRoom(scene: SceneDef): Room {
       for (const z of [-0.6, 2.4]) {
         // 창밖을 가리지 않게 줄을 짧게 해서 들보 바로 아래에 붙인다.
         for (const side of [-1, 1]) {
-          put(shell, cyl(0.007, 0.007, 0.16, 6), cord, [x, H - 0.3, z + side * (LAMP_LEN / 2 - 0.16)], { cast: false });
-          put(shell, rbox(0.066, 0.062, 0.03, 0.01), cord, [x, H - 0.42, z + side * (LAMP_LEN / 2 + 0.005)], { cast: false });
+          put(shell, cyl(0.007, 0.007, 0.16, 6), cord, [x, H - 0.3, z + side * (LAMP_LEN / 2 - 0.16)], { cast: false }).userData.noAO = true;
+          put(shell, rbox(0.066, 0.062, 0.03, 0.01), cord, [x, H - 0.42, z + side * (LAMP_LEN / 2 + 0.005)], { cast: false }).userData.noAO = true;
         }
-        put(shell, rbox(0.085, 0.024, LAMP_LEN + 0.04, 0.01), shade, [x, H - 0.39, z], { cast: false });
+        put(shell, rbox(0.085, 0.024, LAMP_LEN + 0.04, 0.01), shade, [x, H - 0.39, z], { cast: false }).userData.noAO = true;
         put(shell, rbox(0.055, 0.055, LAMP_LEN - 0.04, 0.026), bulb, [x, H - 0.428, z], { cast: false, receive: false }).userData.noAO = true;
         // 보는 쪽으로 길게 늘여, 젖은 바닥과 물에 번진 불빛처럼 보이게 한다.
         if (puddle) decal(shell, new THREE.PlaneGeometry(3.0, 4.6), puddle, [x, 0.014, z + 0.5], [-Math.PI / 2, 0, 0]);
