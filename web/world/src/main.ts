@@ -263,9 +263,9 @@ const post = createPost(renderer, scene, view.camera, {
   ao: !fx.includes('noao'),
   bloom: !fx.includes('nobloom'),
   bloomHalf: !fx.includes('fullbloom'),
-  // 화소가 촘촘한 화면에서는 겹쳐 찍기(MSAA)가 내장 그래픽에 큰 짐이라, 값싼 가장자리 다듬기(FXAA)로 대신한다.
-  // 배율 100% 화면에서도 4배는 한 장 그리는 시간의 3분의 1을 차지해 2배로 둔다(포스터풍은 FXAA 를 한 번 더 거친다).
-  msaa: fx.includes('msaa0') ? 0 : fx.includes('msaa4') ? 4 : fx.includes('msaa2') ? 2 : (window.devicePixelRatio || 1) >= 1.5 ? 0 : 2,
+  // 겹쳐 찍기(MSAA)는 한 장 그리는 시간의 4분의 1쯤을 차지해 끄고, 값싼 가장자리 다듬기(FXAA)로 대신한다.
+  // 배율 100% 화면에서 두 배로 키워 봐도 윤곽선 차이가 거의 없었다. ?fx=msaa2·msaa4 로 다시 켤 수 있다.
+  msaa: fx.includes('msaa4') ? 4 : fx.includes('msaa2') ? 2 : 0,
   fxaa: !fx.includes('nofxaa'),
   aoSamples: fx.includes('ao16') ? 16 : 8,
   aoScale: fx.includes('aofull') ? 1 : 0.5,
