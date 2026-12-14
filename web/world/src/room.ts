@@ -157,8 +157,8 @@ let sharedSky: SkySet | null = null;
 
 // 창밖은 받은 그림을 겹으로 잘라 쓴다(주소에 ?sky=code 를 붙이면 코드로 그린 그림). 낮 그림과 밤 그림이 따로라 밤에는 밤 그림을 덮는다.
 const SKY_IMG = new URLSearchParams(location.search).get('sky') !== 'code';
-// 시험: `?bars=0` 이면 둥근 창의 창살을 뺀다.
-const BARS = new URLSearchParams(location.search).get('bars') !== '0';
+// 둥근 창과 오른쪽 벽 창은 창살 없는 통유리다. `?bars=1` 이면 예전처럼 창살을 넣는다.
+const BARS = new URLSearchParams(location.search).get('bars') === '1';
 
 interface PhotoCell {
   x: number;
@@ -1546,7 +1546,7 @@ export function buildRoom(scene: SceneDef): Room {
     shell.add(right);
     const rw = 2.4;
     const rBottom = 0.75;
-    const rTop = 3.15;
+    const rTop = H - 0.6;
     const rh = rTop - rBottom;
     const rcy = (rTop + rBottom) / 2;
     for (const zc of [-3.1, 0.3, 3.7]) {
@@ -1554,7 +1554,7 @@ export function buildRoom(scene: SceneDef): Room {
       for (const y of [rBottom, rTop]) put(right, box(rw + 0.16, 0.08, 0.09), white, [zc, y, 0.03], { cast: false });
       put(right, box(rw + 0.3, 0.05, 0.2), white, [zc, rBottom - 0.02, 0.08], { cast: false });
       for (const side of [-1, 1]) put(right, box(0.08, rh, 0.09), white, [zc + side * (rw / 2), rcy, 0.03], { cast: false });
-      for (let i = 1; i < 4; i++) {
+      for (let i = 1; BARS && i < 4; i++) {
         put(right, box(0.045, rh, 0.045), white, [zc - rw / 2 + (rw * i) / 4, rcy, 0.02], { cast: false });
         put(right, box(rw, 0.045, 0.045), white, [zc, rBottom + (rh * i) / 4, 0.02], { cast: false });
       }

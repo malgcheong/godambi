@@ -48,17 +48,20 @@ const lanes: FurnitureDef[] = [
   })),
 ];
 
+// 방 높이. 시험: `?wallh=` 로 바꿔 본다.
+const WALL_H = Number(new URLSearchParams(location.search).get('wallh')) || 5.2;
+
 export const POOL_SCENE: SceneDef = {
   room: {
     width: 15,
     depth: 10.4,
-    wallHeight: 3.75,
+    wallHeight: WALL_H,
     wallThickness: 0.24,
     // 뒤 벽은 방 안으로 둥글게 휘어 넘어오고, 그 곡면에 창이 줄지어 있다. 해가 거기서 물과 타일 위로 내리쬔다.
     // 창은 두 종류다: 낮은 창턱부터 휘는 긴 창 넷과, 출입문 위에서 늦게 휘기 시작하는 짧은 창 하나. 벽 꼭대기는 한 줄로 만난다.
     windows: [
-      ...[-5.4, -2.7, 0, 2.7].map((at) => ({ wall: 'back' as const, at, width: 2.3, bottom: 0.75, top: 3.75, sun: true, style: 'ribbed' as const })),
-      { wall: 'back', at: 5.4, width: 2.3, bottom: 2.25, top: 3.75, sun: true, style: 'ribbed' },
+      ...[-5.4, -2.7, 0, 2.7].map((at) => ({ wall: 'back' as const, at, width: 2.3, bottom: 0.75, top: WALL_H, sun: true, style: 'ribbed' as const })),
+      { wall: 'back', at: 5.4, width: 2.3, bottom: 2.25, top: WALL_H, sun: true, style: 'ribbed' },
     ],
     softSun: true,
     pool: { rect: POOL, depth: 0.62, lanes: LANES, laneWidth: LANE_W },
