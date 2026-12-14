@@ -831,7 +831,7 @@ export function buildRoom(scene: SceneDef): Room {
     const v = Number(new URLSearchParams(location.search).get(key));
     return Number.isFinite(v) && v > 0 ? v : base;
   };
-  const FAR_SKY = { scale: skyParam('skyk', 0.7), flat: skyParam('skyf', 0.35) };
+  const FAR_SKY = { scale: skyParam('skyk', 0.45), flat: skyParam('skyf', 0.35) };
   const farSky = <M extends THREE.Material>(material: M): M => {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.farSkyShift = farSkyShift;
@@ -847,7 +847,10 @@ varying vec3 vFarSkyPos;
 uniform vec2 farSkyShift;
 vec2 farSkyUv() {
   vec3 d = normalize(vFarSkyPos - cameraPosition);
-  return d.xz / (max(d.y, 0.0) + ${FAR_SKY.flat.toFixed(3)}) * ${FAR_SKY.scale.toFixed(3)} + 0.5 + farSkyShift;
+  vec2 q = d.xz / (max(d.y, 0.0) + ${FAR_SKY.flat.toFixed(3)});
+  // 구름 크기는 머리 위가 아니라 앞쪽(뒤 벽 쪽) 낮은 하늘을 기준으로 바꾼다. 머리 위를 기준으로 키우면 앞쪽 구름이 벽 너머로 밀려나 빈 하늘만 남는다.
+  vec2 anchor = vec2(0.0, -0.9);
+  return (q - anchor) * ${FAR_SKY.scale.toFixed(3)} + anchor * 0.7 + 0.5 + farSkyShift;
 }`,
         )
         .replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment.replace('vMapUv', uvOf('vMapUv')))
