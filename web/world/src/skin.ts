@@ -6,8 +6,27 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 const paintParam = new URLSearchParams(location.search).get('paint');
 export const SKIN = paintParam !== '0';
 
+// 수영장 색 시안: 주소에 `?tone=cream` 처럼 붙이면 바닥 타일·벽 색·벽 아래 타일 띠를 바꾼다. 없으면 지금 색 그대로.
+export interface Tone {
+  floor: string; // paint/tex-<이름>.jpg
+  floorTint: number;
+  wall: number;
+  dado: number; // 벽 아래 타일 색
+  trim: number; // 타일 띠 위의 가는 줄
+}
+const TONES: Record<string, Tone> = {
+  cream: { floor: 'floor-cream', floorTint: 0xffffff, wall: 0xfff0d8, dado: 0xe8956a, trim: 0xfff8ea },
+  mint: { floor: 'floor-mint', floorTint: 0xffffff, wall: 0xe4f7ec, dado: 0x6fcfb0, trim: 0x2f8f78 },
+  peach: { floor: 'floor-peach', floorTint: 0xffffff, wall: 0xffe2d4, dado: 0xf4907f, trim: 0xfff3e6 },
+  sand: { floor: 'floor-sand', floorTint: 0xffffff, wall: 0xfbf4e6, dado: 0x35589c, trim: 0xf0cf8e },
+};
+export const TONE: Tone | null = TONES[new URLSearchParams(location.search).get('tone') ?? ''] ?? null;
+// 벽 아래 타일 띠의 높이(뒤 벽 창턱 높이)와 타일 한 장(4칸)이 덮는 길이.
+const DADO_H = 0.75;
+const DADO_SIZE = 1;
+
 // 이음매가 덜 보이게 거울처럼 뒤집어 되풀이한다.
-export function skinTexture(name: 'floor' | 'wall' | 'basin' | 'water'): THREE.Texture {
+export function skinTexture(name: string): THREE.Texture {
   // 면마다 되풀이 수가 달라 따로 읽는다(파일은 브라우저가 한 번만 받는다).
   const texture = new THREE.TextureLoader().load(`./paint/tex-${name}.jpg`);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -18,26 +37,45 @@ export function skinTexture(name: 'floor' | 'wall' | 'basin' | 'water'): THREE.T
 }
 
 // 벽 재질: 도형마다 무늬 좌표가 달라, 놓인 자리(세계 좌표)로 그림을 입힌다. size 는 그림 한 장이 덮는 길이.
-export function skinWall(size: number): THREE.MeshStandardMaterial {
+export function skinWall(size: number, tone: Tone | null = null): THREE.MeshStandardMaterial {
   const map = skinTexture('wall');
   const material = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
+  // 타일 띠는 벽 색(재질 색)에 다시 곱해지므로, 벽 색으로 나눈 값을 넣는다.
+  const wall = new THREE.Color(tone?.wall ?? 0xffffff);
+  const over = (hex: number): THREE.Color => {
+    const c = new THREE.Color(hex);
+    return new THREE.Color(c.r / wall.r, c.g / wall.g, c.b / wall.b);
+  };
+  const dado = tone
+    ? `float skinWallish = step(abs(skinN.y), 0.5) * step(0.0, vSkinPos.y);
+        vec3 dadoTexel = texture2D(dadoMap, (abs(skinN.x) > 0.7 ? vSkinPos.zy : vSkinPos.xy) / ${DADO_SIZE.toFixed(2)}).rgb * dadoTint;
+        skinTexel = mix(skinTexel, dadoTrim, skinWallish * step(vSkinPos.y, ${(DADO_H + 0.05).toFixed(2)}));
+        skinTexel = mix(skinTexel, dadoTexel, skinWallish * step(vSkinPos.y, ${DADO_H.toFixed(2)}));`
+    : '';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.skinMap = { value: map };
+    if (tone) {
+      shader.uniforms.dadoMap = { value: skinTexture('dado') };
+      shader.uniforms.dadoTint = { value: over(tone.dado) };
+      shader.uniforms.dadoTrim = { value: over(tone.trim) };
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSkinPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSkinPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSkinPos;\nuniform sampler2D skinMap;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSkinPos;\nuniform sampler2D skinMap;\nuniform sampler2D dadoMap;\nuniform vec3 dadoTint;\nuniform vec3 dadoTrim;')
       .replace(
         '#include <map_fragment>',
         `vec3 skinN = normalize(cross(dFdx(vSkinPos), dFdy(vSkinPos)));
         vec2 skinUv = abs(skinN.x) > 0.7 ? vSkinPos.zy : vec2(vSkinPos.x, vSkinPos.y + vSkinPos.z);
         vec3 skinTexel = texture2D(skinMap, skinUv / ${size.toFixed(2)}).rgb;
+        ${dado}
         diffuseColor.rgb *= skinTexel;`,
       )
       // 스스로 내는 밝기에도 그림을 곱한다(곱하지 않으면 그림이 뿌옇게 뜬다).
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= skinTexel;');
   };
+  material.customProgramCacheKey = () => `skinWall|${size}|${tone ? 'dado' : ''}`;
   return material;
 }
 

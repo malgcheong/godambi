@@ -9,7 +9,7 @@ import { POOL_CATALOG, tubHole } from './furniture-pool';
 import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
-import { SKIN, leanPlane, lightMat, paneLight, poolLight, skinTexture, skinWall, wetFloor } from './skin';
+import { SKIN, TONE, leanPlane, lightMat, paneLight, poolLight, skinTexture, skinWall, wetFloor } from './skin';
 import { DEG, PAL, box, canvasTexture, cyl, ball, glowMat, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
@@ -231,6 +231,8 @@ const SKY_SPAN_W = 6.4;
 const SKY_SPAN_H = 3;
 // 받은 그림의 가로:세로.
 const PHOTO_ASPECT = 3;
+// 받은 그림에서 남산타워가 선 가로 자리(0~1).
+const TOWER_U = 0.16;
 // 그림에서 가장 높은 빌딩 머리(높이의 0.7)보다 위, 하늘만 있는 부분의 시작.
 const SKY_ONLY_V = 0.72;
 // 불 켜진 창 둘레의 번짐(그림 픽셀).
@@ -694,7 +696,7 @@ export function buildRoom(scene: SceneDef): Room {
     put(live, ring, mat(PAL.base, { rough: 0.9 }), [0, -pool.depth - 0.02, 0]);
     put(live, box(W + T + 0.3, 0.3, D + T + 0.3), mat(PAL.base, { rough: 0.9 }), [-T / 2, -pool.depth - 0.17, -T / 2]);
     // 그림 질감은 한 장에 타일이 4칸씩 들어 있다.
-    const tiles = SKIN ? skinTexture('floor') : deckTexture();
+    const tiles = SKIN ? skinTexture(TONE?.floor ?? 'floor') : deckTexture();
     tiles.repeat.set(SKIN ? 1 / 2.4 : 1 / 0.6, SKIN ? 1 / 2.4 : 1 / 0.6);
     floorMat = new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.5 });
     const deck = new THREE.ShapeGeometry(holedShape([-W / 2, -D / 2, W / 2, D / 2], pool.rect, 0, tubs));
@@ -702,8 +704,8 @@ export function buildRoom(scene: SceneDef): Room {
     floor = put(live, deck, floorMat, [0, 0, 0], { cast: false });
     if (SKIN) {
       // 따뜻한 햇빛과 섞이면 분홍빛이 돌아, 찬 색을 조금 곱하고 그림 색으로 살짝 밝힌다.
-      floorMat.color.set(0xbcd8ff);
-      floorMat.emissive.set(0xdfe8ff);
+      floorMat.color.set(TONE?.floorTint ?? 0xbcd8ff);
+      floorMat.emissive.set(TONE ? 0xffffff : 0xdfe8ff);
       floorMat.emissiveMap = tiles;
       lifts.push({ material: floorMat, gain: 0.16 });
       wet = wetFloor(new THREE.ShapeGeometry(holedShape([-W / 2, -D / 2, W / 2, D / 2], pool.rect, 0, tubs)));
@@ -748,9 +750,9 @@ export function buildRoom(scene: SceneDef): Room {
   }
 
   // ---------- 벽 ----------
-  const wallMat = SKIN && pool ? skinWall(3.2) : mat(scene.style?.wall ?? PAL.wall, { rough: 0.95 });
+  const wallMat = SKIN && pool ? skinWall(3.2, TONE) : mat(scene.style?.wall ?? PAL.wall, { rough: 0.95 });
   if (SKIN && pool) {
-    wallMat.color.set(0xcbe2ff);
+    wallMat.color.set(TONE?.wall ?? 0xcbe2ff);
     wallMat.emissive.set(0xffffff);
     lifts.push({ material: wallMat, gain: 0.22 });
   }
@@ -786,6 +788,13 @@ export function buildRoom(scene: SceneDef): Room {
     const lo = Math.min(...on.map((w) => frames[name].along(w.at) - w.width / 2));
     const hi = Math.max(...on.map((w) => frames[name].along(w.at) + w.width / 2));
     skyRange[name] = on.length > 0 ? { mid: (lo + hi) / 2, span: hi - lo + 0.4 } : { mid: 0, span: SKY_SPAN_W };
+    // 남산타워가 창 사이 기둥에 걸리면 비스듬히 볼 때 가려진다. 가장 가까운 창 한가운데에 오게 그림을 민다.
+    if (SKY_IMG && on.length > 0) {
+      const range = skyRange[name];
+      const at = (w: WindowDef): number => (frames[name].along(w.at) - range.mid) / range.span + 0.5;
+      const near = on.reduce((a, b) => (Math.abs(at(b) - TOWER_U) < Math.abs(at(a) - TOWER_U) ? b : a));
+      range.mid += (at(near) - TOWER_U) * range.span;
+    }
   }
   const skyMats: THREE.MeshStandardMaterial[] = [];
   const cityLights: THREE.MeshBasicMaterial[] = [];
@@ -1326,7 +1335,7 @@ export function buildRoom(scene: SceneDef): Room {
   const merged = mergeStatic(fixed);
   group.add(merged, live);
 
-  const shellMat = SKIN && pool ? skinWall(3.2) : new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  const shellMat = SKIN && pool ? skinWall(3.2, TONE) : new THREE.MeshStandardMaterial({ roughness: 0.95 });
   const dimNight = SKIN && !!pool;
   const NIGHT_DIM = 0.45;
   const dimBase = new Map<THREE.MeshStandardMaterial, THREE.Color>();
