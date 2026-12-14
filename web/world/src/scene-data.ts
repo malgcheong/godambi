@@ -164,7 +164,7 @@ export interface FurnitureDef {
 }
 
 // sconce: 밤에 켜지는 벽등(체육관 방들).
-export type WallItemKind = 'frame' | 'clock' | 'fairyLights' | 'wallShelf' | 'sconce' | OfficeWallItemKind;
+export type WallItemKind = 'frame' | 'mural' | 'clock' | 'fairyLights' | 'wallShelf' | 'sconce' | OfficeWallItemKind;
 // 사무실 벽에 거는 것(furniture-office.ts). 문은 `y` 가 문 아래끝(바닥)이다.
 export type OfficeWallItemKind = 'whiteboard' | 'door' | 'pinboard';
 

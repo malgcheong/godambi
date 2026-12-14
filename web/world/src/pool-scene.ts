@@ -88,6 +88,12 @@ export const POOL_SCENE: SceneDef = {
 
     // ---------- 앞쪽 ----------
     { id: 'right-plant', kind: 'plant', at: [7.05, 4.7], variant: 1, scale: 1.0 },
+    // 빈 앞 바닥과 왼쪽 벽 앞을 화분 무리로 채운다.
+    { id: 'front-palm-a', kind: 'plant', at: [-4.9, 4.7], variant: 0, scale: 1.3 },
+    { id: 'front-palm-b', kind: 'plant', at: [-4.2, 4.88], variant: 2, scale: 1.05 },
+    { id: 'front-palm-c', kind: 'plant', at: [-5.5, 4.9], variant: 1, scale: 0.85 },
+    { id: 'wall-plant-a', kind: 'plant', at: [-7.05, -1.9], variant: 0, scale: 1.25 },
+    { id: 'wall-plant-b', kind: 'plant', at: [-7.05, -1.2], variant: 2, scale: 1.0 },
   ],
   wallItems: [
     { kind: 'door', wall: 'left', at: 4.2, y: 0, width: 1.0, height: 2.1 },
@@ -98,6 +104,7 @@ export const POOL_SCENE: SceneDef = {
     { kind: 'sconce', wall: 'back', at: 4.05, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'whiteboard', wall: 'left', at: 2.3, y: 1.5, width: 1.9, height: 1.0 },
     { kind: 'clock', wall: 'left', at: -0.15, y: 2.45 },
+    { kind: 'mural', wall: 'left', at: 0.6, y: 3.9, width: 6.0, height: 2.0 },
   ],
   spots: [
     // 한가할 때(일을 끝내고 기다릴 때): 물에서 나와 오른쪽 온수탕 둘레에 서 있다.

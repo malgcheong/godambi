@@ -906,6 +906,17 @@ function drawLedClock(c: CanvasRenderingContext2D, hour24: number, minute: numbe
 }
 
 export function buildWallItem(def: WallItemDef, ctx: BuildCtx, g: THREE.Group, live: THREE.Group): void {
+  if (def.kind === 'mural') {
+    // 타일 벽화: 받은 그림 한 장을 얇은 흰 테 안에 붙인다.
+    const w = def.width ?? 6;
+    const h = def.height ?? 2;
+    put(g, rbox(w + 0.1, h + 0.1, 0.03, 0.012), mat(0xf1efe8, { rough: 0.6 }), [0, 0, 0.015], { cast: false });
+    const map = new THREE.TextureLoader().load('./paint/mural-wave.jpg');
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    put(g, new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.55 }), [0, 0, 0.0315], { cast: false });
+    return;
+  }
   if (def.kind === 'frame') {
     const w = def.width ?? 0.5;
     const h = def.height ?? 0.6;
