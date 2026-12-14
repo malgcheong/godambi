@@ -15,7 +15,7 @@ const PITCH = angle('pitch', 33);
 const EYE_OUT = QUERY.has('eye') && Number.isFinite(Number(QUERY.get('eye'))) ? Number(QUERY.get('eye')) : 2.5;
 const num = (name: string, fallback: number): number => (QUERY.has(name) && Number.isFinite(Number(QUERY.get(name))) ? Number(QUERY.get(name)) : fallback);
 // 눈 높이(방 높이에 대한 비율)와 내려다보는 각도. `?eyeh=`, `?dip=` 로 바꿔 볼 수 있다.
-const EYE_HIGH = num('eyeh', 0.85);
+const EYE_HIGH = num('eyeh', 0.7);
 const EYE_DIP = num('dip', 19) * (Math.PI / 180);
 // 주소로 각을 정해 주지 않았으면 천장이 화면에 들어오지 않을 만큼 더 숙인다. 뒤 벽 꼭대기에서 이만큼 아래까지만 보인다.
 const EYE_DIP_FIXED = QUERY.has('dip');
@@ -23,6 +23,8 @@ const EYE_TOP_GAP = 3 * (Math.PI / 180);
 const EYE_WIDE = 84 * (Math.PI / 180);
 const TURN_YAW = 0.5;
 const TURN_DOWN = 0.2;
+// 기본 화면에서 고개를 위로 들 수 있는 각도. `?up=` 으로 바꿔 볼 수 있다(도).
+const TURN_UP = num('up', 15) * (Math.PI / 180);
 const EYE_MAX_ZOOM = 3;
 export type Face = 'back' | 'left';
 const DISTANCE = 30;
@@ -211,9 +213,9 @@ export class DioramaCamera {
     // 당겨 볼수록 더 멀리 돌릴 수 있다.
     const more = (this.zoomTarget - 1) * 0.18;
     this.turnTarget.x = Math.min(TURN_YAW + more, Math.max(-TURN_YAW - more, this.turnTarget.x));
-    // 위로는 기본 화면의 위쪽 끝까지만: 당겨 봐서 시야가 좁아진 만큼만 고개를 들 수 있다(천장을 올려다보지 못한다).
+    // 위로는 기본 화면의 위쪽 끝에서 TURN_UP 만큼, 당겨 봐서 시야가 좁아진 만큼 더 들 수 있다.
     const half = this.eyeFov() / 2;
-    const up = half - Math.atan(Math.tan(half) / this.zoomTarget);
+    const up = TURN_UP + half - Math.atan(Math.tan(half) / this.zoomTarget);
     this.turnTarget.y = Math.min(up, Math.max(-TURN_DOWN - more, this.turnTarget.y));
   }
 
