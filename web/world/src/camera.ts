@@ -26,6 +26,8 @@ export type Face = 'back' | 'left';
 const DISTANCE = 30;
 const MAX_ZOOM = 4.2;
 const MIN_ZOOM = 0.82;
+// 세로로 긴 화면에서는 방을 이만큼 더 크게 맞춘다(양 끝 모서리가 조금 잘리고, 끌거나 줄여서 본다). `?fill=` 로 바꿔 볼 수 있다.
+const TALL_FILL = num('fill', 1.5);
 
 export interface Bounds {
   minX: number;
@@ -50,6 +52,8 @@ export class DioramaCamera {
   private readonly forward = new THREE.Vector3(-Math.sin(YAW), 0, -Math.cos(YAW));
   // 방 전체가 화면에 들어오는 보기 높이(세계 단위).
   private fitHeight = 10;
+  // 세로 화면에서 더 크게 맞춘 배율(가로 화면은 1).
+  private fill = 1;
   private aspect = 1;
   private zoom = 1;
   private zoomTarget = 1;
@@ -137,7 +141,11 @@ export class DioramaCamera {
     const needW = (maxR - minR) * margin;
     // 머리 위 이름표와 말풍선 몫으로 위쪽에 여유를 더 둔다.
     const needH = (maxU - minU) * margin + 0.7;
-    this.fitHeight = Math.max(needH, needW / this.aspect);
+    const wide = needW / this.aspect;
+    // 화면이 세로로 길수록 더 키운다(가로세로 비 0.8 부터 시작해 0.55 아래에서 다 키운다).
+    const tall = Math.min(1, Math.max(0, (0.8 - this.aspect) / 0.25));
+    this.fill = wide > needH ? 1 + (Math.min(TALL_FILL, wide / needH) - 1) * tall : 1;
+    this.fitHeight = Math.max(needH, wide / this.fill);
     // 보이는 덩어리의 한가운데를 기준 중심으로 삼는다.
     const midR = (minR + maxR) / 2;
     const midU = (minU + maxU) / 2 + 0.3;
@@ -167,7 +175,7 @@ export class DioramaCamera {
       this.clampTurn();
       return;
     }
-    const after = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, before * factor));
+    const after = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM / this.fill, before * factor));
     if (after === before) return;
     const halfH = this.fitHeight / 2;
     const halfW = halfH * this.aspect;
@@ -225,7 +233,7 @@ export class DioramaCamera {
   private clamp(): void {
     const b = this.bounds;
     // 많이 확대할수록 멀리까지 갈 수 있다. 기본 배율에서는 거의 움직이지 않는다.
-    const slack = Math.min(1, Math.max(0, (this.zoomTarget - 1) / 1.2));
+    const slack = Math.min(1, Math.max(0, (this.zoomTarget * this.fill - 1) / 1.2));
     const reachX = ((b.maxX - b.minX) / 2 + 1) * slack + 0.6;
     const reachZ = ((b.maxZ - b.minZ) / 2 + 1) * slack + 0.6;
     this.centerTarget.x = Math.min(this.home.x + reachX, Math.max(this.home.x - reachX, this.centerTarget.x));
@@ -253,7 +261,7 @@ export class DioramaCamera {
       this.clampTurn();
       return;
     }
-    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+    this.zoomTarget = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM / this.fill, zoom));
     // 머리 높이쯤이 가운데 오도록 조금 올려 잡는다.
     this.centerTarget.set(target.x, 0, target.z).addScaledVector(this.forward, 0.75 / Math.tan(PITCH));
     this.clamp();

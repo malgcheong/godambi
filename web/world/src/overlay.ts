@@ -39,6 +39,9 @@ interface Entry {
   dx: number;
   wantUp: number;
   wantDx: number;
+  // 이름표끼리 겹칠 때 뒤쪽 이름표를 밀어 올린 높이와 가려는 값.
+  tagUp: number;
+  wantTagUp: number;
   // 말풍선이 막 나타났다(미끄러지지 않고 제자리에서 나타나야 한다).
   fresh: boolean;
   // 새 자리로 미끄러져 가는 중인가.
@@ -202,6 +205,8 @@ export class Overlay {
         selected: false,
         x: 0,
         y: 0,
+        tagUp: 0,
+        wantTagUp: 0,
         tagW: 40,
         tagH: 22,
         bubbleW: 0,
@@ -322,11 +327,25 @@ export class Overlay {
       }
     }
 
-    // 이름표는 움직이지 않는 장애물이다.
-    const tags = all.map((entry) => ({
-      owner: entry,
-      box: { left: entry.x - entry.tagW / 2, right: entry.x + entry.tagW / 2, top: entry.y - entry.tagH, bottom: entry.y },
-    }));
+    // 이름표끼리 겹치면 뒤에 있는(화면 위쪽) 사람의 이름표가 위로 비킨다. 고른 사람과 앞사람은 제자리다.
+    const tags: { owner: Entry; box: Box }[] = [];
+    for (const entry of [...all].sort((a, b) => Number(b.selected) - Number(a.selected) || b.y - a.y)) {
+      const left = entry.x - entry.tagW / 2;
+      const right = entry.x + entry.tagW / 2;
+      // 이미 올라가 있던 이름표는 넉넉히 비어야 내려온다(경계에서 떨지 않게).
+      const sticky = entry.wantTagUp > 0 ? 5 : 0;
+      let up = 0;
+      for (let pass = 0; pass < 6; pass++) {
+        const box: Box = { left, right, top: entry.y - up - entry.tagH, bottom: entry.y - up };
+        const blocker = tags.find((t) => overlaps(box, t.box, 1 + sticky));
+        if (!blocker) break;
+        const next = entry.y - (blocker.box.top - 3);
+        if (next <= up || entry.y - next - entry.tagH < EDGE) break;
+        up = next;
+      }
+      entry.wantTagUp = up;
+      tags.push({ owner: entry, box: { left, right, top: entry.y - up - entry.tagH, bottom: entry.y - up } });
+    }
     // 앞에 있는(화면 아래쪽) 사람과 고른 사람의 말풍선이 제자리를 먼저 차지하고, 뒤쪽 것이 위로 비킨다.
     const speaking = all
       .filter((entry) => !entry.bubble.hidden && entry.bubbleW > 0)
@@ -338,7 +357,7 @@ export class Overlay {
       const limit = Math.max(0, half - 14);
       let cx = Math.min(viewW - EDGE - half, Math.max(EDGE + half, entry.x));
       cx = Math.min(entry.x + limit, Math.max(entry.x - limit, cx));
-      const base = entry.y - entry.tagH - GAP;
+      const base = entry.y - entry.wantTagUp - entry.tagH - GAP;
       let up = 0;
       // 이미 밀려 올라가 있던 말풍선은 넉넉히 비어야 내려온다(경계에서 오르내리며 떨지 않게).
       const sticky = entry.wantUp > 0 ? 7 : 0;
@@ -374,6 +393,12 @@ export class Overlay {
     let moving = false;
     const ease = 1 - Math.exp(-dt * 16);
     for (const entry of all) {
+      if (entry.tagUp !== entry.wantTagUp) {
+        const gap = entry.wantTagUp - entry.tagUp;
+        entry.tagUp = Math.abs(gap) < 0.5 ? entry.wantTagUp : entry.tagUp + gap * ease;
+        entry.tag.style.bottom = `${snap(entry.tagUp)}px`;
+        if (entry.tagUp !== entry.wantTagUp) moving = true;
+      }
       if (entry.bubble.hidden) {
         entry.up = 0;
         entry.dx = 0;
@@ -393,16 +418,17 @@ export class Overlay {
         entry.chasing = (Math.abs(gapUp) > 2 || Math.abs(gapDx) > 2 || entry.chasing) && (entry.up !== entry.wantUp || entry.dx !== entry.wantDx);
         if (entry.chasing) moving = true;
       }
-      const applied = `${entry.up.toFixed(1)}|${entry.dx.toFixed(1)}|${entry.tagH}`;
+      const tagTop = entry.tagH + entry.tagUp;
+      const applied = `${entry.up.toFixed(1)}|${entry.dx.toFixed(1)}|${tagTop.toFixed(1)}`;
       if (applied === entry.applied) continue;
       entry.applied = applied;
-      entry.lift.style.bottom = `${entry.tagH + GAP}px`;
+      entry.lift.style.bottom = `${tagTop + GAP}px`;
       entry.lift.style.transform = `translate(calc(-50% + ${snap(entry.dx)}px), ${snap(-entry.up)}px)`;
       entry.bubble.style.setProperty('--tail', `${(-entry.dx).toFixed(1)}px`);
       const lifted = entry.up > 3;
       entry.leader.hidden = !lifted;
       if (lifted) {
-        entry.leader.style.bottom = `${entry.tagH + 1}px`;
+        entry.leader.style.bottom = `${tagTop + 1}px`;
         entry.leader.style.height = `${(entry.up + GAP - 2).toFixed(1)}px`;
       }
     }

@@ -12,7 +12,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
 import { useEffect, useState, type ReactNode } from 'react';
 import { bridge } from '../bridge';
-import { ROOMS, TONE_NAMES, switchRoom, switchTone, toneName, type RoomName, type ToneName } from '../room-choice';
+import { ROOMS, ROOM_BUTTONS, TONE_NAMES, switchRoom, switchTone, toneName, type RoomName, type ToneName } from '../room-choice';
 import { AvatarSettings, useAnimalReady } from './Decor';
 import { Icon } from './Icon';
 import { IN_APP, PhoneSection, RemoteSection, ServerListSection } from './Remote';
@@ -674,11 +674,13 @@ function RoomSettings() {
   useEffect(() => bridge.room.on(setCurrent, true), []);
   return (
     <>
-      <SegmentedControl label="방" value={current ?? ''} onChange={(next) => next !== current && switchRoom(next as RoomName)}>
-        {ROOMS.map(([name, label]) => (
-          <SegmentedControlItem key={name} value={name} label={label} />
-        ))}
-      </SegmentedControl>
+      {(ROOM_BUTTONS.length > 1 || (current !== null && !ROOM_BUTTONS.some(([name]) => name === current))) && (
+        <SegmentedControl label="방" value={current ?? ''} onChange={(next) => next !== current && switchRoom(next as RoomName)}>
+          {ROOM_BUTTONS.map(([name, label]) => (
+            <SegmentedControlItem key={name} value={name} label={label} />
+          ))}
+        </SegmentedControl>
+      )}
       {current === 'pool' && (
         <SegmentedControl
           label="색"

@@ -11,6 +11,11 @@ export const ROOMS = [
 
 export type RoomName = (typeof ROOMS)[number][0];
 
+// 설정에서 고를 수 있는 방. 헬스장·클라이밍장은 당분간 뺐다(2026-12-14, 수영장에 집중).
+// 코드는 남아 있고 `?layout=gym`·`?layout=climb` 으로 열 수 있다. 되살리려면 여기에 이름을 더한다.
+const SHOWN: readonly RoomName[] = ['pool'];
+export const ROOM_BUTTONS = ROOMS.filter(([name]) => SHOWN.includes(name));
+
 const KEY = 'nh.room';
 const DEFAULT_ROOM: RoomName = 'pool';
 
@@ -20,7 +25,8 @@ export function asRoom(value: string | null): RoomName | null {
 
 function stored(): RoomName {
   try {
-    return asRoom(localStorage.getItem(KEY)) ?? DEFAULT_ROOM;
+    const room = asRoom(localStorage.getItem(KEY));
+    return room && SHOWN.includes(room) ? room : DEFAULT_ROOM;
   } catch {
     return DEFAULT_ROOM;
   }
