@@ -333,14 +333,16 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   // 양 끝 벽에서 조금 들어온 자리에 물을 가로질러 건다(배영할 때 벽이 가까웠음을 안다).
   const flagY = 1.15;
   const poleZ = [z0 - 0.3, z1 + 0.3];
+  // 기둥은 가늘고 옅게: 안에서 볼 때 가까운 기둥이 수면과 이름표를 검게 가로지르지 않게 한다.
+  const pole = mat(0xa9b8c4, { rough: 0.45, metal: 0.1 });
   const flagMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
   const flagGeo = flagGeometry(poleZ[1] - poleZ[0] - 0.2);
   for (const fx of [x0 + 1.5, x1 - 1.5]) {
     for (const pz of poleZ) {
-      put(g, cyl(0.016, 0.02, flagY + 0.06, 10), steel, [fx, (flagY + 0.06) / 2, pz]);
-      put(g, cyl(0.07, 0.08, 0.025, 12), steel, [fx, 0.0125, pz], { cast: false });
+      put(g, cyl(0.011, 0.013, flagY + 0.06, 10), pole, [fx, (flagY + 0.06) / 2, pz], { cast: false });
+      put(g, cyl(0.055, 0.065, 0.02, 12), pole, [fx, 0.01, pz], { cast: false });
     }
-    put(g, cyl(0.007, 0.007, poleZ[1] - poleZ[0], 6), steel, [fx, flagY, (poleZ[0] + poleZ[1]) / 2], { rot: [Math.PI / 2, 0, 0], cast: false });
+    put(g, cyl(0.005, 0.005, poleZ[1] - poleZ[0], 6), pole, [fx, flagY, (poleZ[0] + poleZ[1]) / 2], { rot: [Math.PI / 2, 0, 0], cast: false });
     put(g, flagGeo, flagMat, [fx, flagY, (poleZ[0] + poleZ[1]) / 2], { cast: false });
   }
 

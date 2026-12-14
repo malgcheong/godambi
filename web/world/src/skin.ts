@@ -202,6 +202,28 @@ export function poolLight(): THREE.Texture {
   });
 }
 
+// 간접 조명이 천장을 타고 번지는 빛 띠. 아래(v=0)가 가장 밝고 위로 갈수록 사라진다. 양 끝도 흐려진다.
+export function coveLight(): THREE.Texture {
+  return canvasMap(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    const up = ctx.createLinearGradient(0, h, 0, 0);
+    up.addColorStop(0, 'rgba(255,255,255,1)');
+    up.addColorStop(0.12, 'rgba(255,255,255,0.6)');
+    up.addColorStop(0.4, 'rgba(255,255,255,0.2)');
+    up.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = up;
+    ctx.fillRect(0, 0, w, h);
+    const ends = ctx.createLinearGradient(0, 0, w, 0);
+    ends.addColorStop(0, 'rgba(0,0,0,1)');
+    ends.addColorStop(0.06, 'rgba(0,0,0,0)');
+    ends.addColorStop(0.94, 'rgba(0,0,0,0)');
+    ends.addColorStop(1, 'rgba(0,0,0,1)');
+    ctx.fillStyle = ends;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
 // 빛을 더하기만 하는 재질(검은 곳은 아무것도 더하지 않는다).
 export function lightMat(map: THREE.Texture): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
