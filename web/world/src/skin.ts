@@ -199,6 +199,10 @@ const WET_SHADER = {
     }`,
 };
 
+// 바닥 거울 그림을 몇 프레임에 한 번 새로 그릴지. 장면을 한 번 더 그리는 값이라 두 프레임에 한 번으로 줄인다
+// (젖은 바닥의 비침은 옅고 흐려서 한 프레임 늦어도 눈에 띄지 않는다). `?fx=fullreflect` 면 매 프레임.
+const REFLECT_EVERY = (new URLSearchParams(window.location.search).get('fx') ?? '').split(',').includes('fullreflect') ? 1 : 2;
+
 export function wetFloor(geo: THREE.BufferGeometry): Reflector {
   const mirror = new Reflector(geo, { textureWidth: 896, textureHeight: 560, clipBias: 0.003, shader: WET_SHADER, multisample: 0 });
   const material = mirror.material as THREE.ShaderMaterial;
@@ -206,8 +210,10 @@ export function wetFloor(geo: THREE.BufferGeometry): Reflector {
   material.depthWrite = false;
   // 선·그늘을 뽑느라 장면을 다른 재질로 다시 그릴 때는 거울 그림을 새로 그리지 않는다.
   const render = mirror.onBeforeRender;
+  let turn = 0;
   mirror.onBeforeRender = function (renderer, scene, camera, geometry, mat, group) {
     if ((scene as THREE.Scene).overrideMaterial) return;
+    if (turn++ % REFLECT_EVERY !== 0) return;
     render.call(this, renderer, scene, camera, geometry, mat, group);
   };
   mirror.userData.noAO = true;

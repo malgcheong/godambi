@@ -372,6 +372,7 @@ export interface Post {
 export interface PostOptions {
   ao: boolean;
   bloom: boolean;
+  bloomHalf: boolean;
   msaa: number;
   fxaa: boolean;
   aoSamples: number;
@@ -395,6 +396,11 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, fi
   if (options.ao && !options.poster) composer.addPass(ao);
 
   const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.35, 0.75, 0.95);
+  // 빛 번짐은 어차피 흐린 그림이라 절반 해상도로 그린다(화소가 많은 화면에서 값이 크다).
+  if (options.bloomHalf) {
+    const setSize = bloom.setSize.bind(bloom);
+    bloom.setSize = (width: number, height: number) => setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+  }
   if (options.bloom) composer.addPass(bloom);
   composer.addPass(new OutputPass());
   // 겹쳐 찍기를 끈 경우에는 값싼 가장자리 다듬기로 대신한다.

@@ -252,16 +252,20 @@ if (window.innerWidth < 640 && window.innerHeight > window.innerWidth) {
   if (baseDef === HOUSE) view.focus({ x: 1.2, z: 1.0 }, 2.1);
   else if (baseDef === OFFICE) view.focus({ x: -1.2, z: 0.9 }, 1.7);
 }
-// 성능 실험용: ?fx=noposter,noao,nobloom,noshadow,msaa0,msaa2,msaa4,nofxaa,ao16,aofull,nogov,q0~q4,nopace 처럼 바꿀 것을 적는다.
+// 성능 실험용: ?fx=noposter,noao,nobloom,noshadow,fullshadow,fullbloom,fullreflect,msaa0,msaa2,msaa4,nofxaa,ao16,aofull,nogov,q0~q4,nopace 처럼 바꿀 것을 적는다.
 const fx = (params.get('fx') ?? '').split(',');
 // 확인용 느린 화면(`?slow=4` 면 모든 움직임이 네 배 느리다). 움직임을 한 장씩 찍어 볼 때 쓴다.
 const slowMotion = Math.max(1, Number(params.get('slow')) || 1);
 if (fx.includes('noshadow')) renderer.shadowMap.enabled = false;
+const fullShadow = fx.includes('fullshadow');
+let shadowTurn = 0;
 const post = createPost(renderer, scene, view.camera, {
   ao: !fx.includes('noao'),
   bloom: !fx.includes('nobloom'),
+  bloomHalf: !fx.includes('fullbloom'),
   // 화소가 촘촘한 화면에서는 겹쳐 찍기(MSAA)가 내장 그래픽에 큰 짐이라, 값싼 가장자리 다듬기(FXAA)로 대신한다.
-  msaa: fx.includes('msaa0') ? 0 : fx.includes('msaa4') ? 4 : fx.includes('msaa2') ? 2 : (window.devicePixelRatio || 1) >= 1.5 ? 0 : 4,
+  // 배율 100% 화면에서도 4배는 한 장 그리는 시간의 3분의 1을 차지해 2배로 둔다(포스터풍은 FXAA 를 한 번 더 거친다).
+  msaa: fx.includes('msaa0') ? 0 : fx.includes('msaa4') ? 4 : fx.includes('msaa2') ? 2 : (window.devicePixelRatio || 1) >= 1.5 ? 0 : 2,
   fxaa: !fx.includes('nofxaa'),
   aoSamples: fx.includes('ao16') ? 16 : 8,
   aoScale: fx.includes('aofull') ? 1 : 0.5,
@@ -1599,13 +1603,15 @@ function step(dt: number, now: number, measure = false): Activity {
 
   // 잔잔한 프레임에서는 그림자와 구석 그늘을 지난 것 그대로 쓴다(숨쉬기 정도로는 달라 보이지 않는다).
   // 바쁜 프레임과, 잔잔할 때도 1초에 한 번쯤은 새로 계산한다.
+  // 바쁜 프레임이 이어질 때 그림자는 두 프레임에 한 번만 새로 그린다(장면을 빛마다 다시 그리는 값이다. `?fx=fullshadow` 면 매 프레임).
   const calm = activity <= Activity.Ambient && need <= Activity.Ambient && !measure;
   sinceFresh = calm ? sinceFresh + 1 : 0;
   const fresh = !calm || needFresh || sinceFresh >= 12;
   if (fresh) {
+    shadowTurn = calm || needFresh || fullShadow ? 0 : (shadowTurn + 1) % 2;
     sinceFresh = 0;
     needFresh = false;
-    renderer.shadowMap.needsUpdate = true;
+    if (shadowTurn === 0) renderer.shadowMap.needsUpdate = true;
   }
   drawCalls = renderer.info.render.calls;
   triangles = renderer.info.render.triangles;
