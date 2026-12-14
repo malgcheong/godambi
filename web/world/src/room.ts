@@ -918,7 +918,7 @@ vec2 farSkyUv() {
         }
         // 창 꼭대기 틀을 기둥 위로도 이어, 벽 꼭대기가 한 가지 색 띠로 보이게 한다.
         for (const [p0, p1] of [[cursor, a], [b, hi]]) {
-          if (p1 - p0 > 1e-3) put(g, vaultShell(low, p1 - p0, -FRAME_OUT, T + FRAME_OUT, 0.95, 1), vaultTopMat, [(p0 + p1) / 2, 0, 0], { cast: false });
+          if (p1 - p0 > 1e-3) put(g, vaultShell(low, p1 - p0, pool && name === 'back' ? -0.002 : -FRAME_OUT, pool && name === 'back' ? T + 0.002 : T + FRAME_OUT, 0.95, 1), vaultTopMat, [(p0 + p1) / 2, 0, 0], { cast: false });
         }
         buildVaultWindow(def, x, low, f0, g, frame.live);
         if (def.sun) sunWindows.push(def);
@@ -928,20 +928,24 @@ vec2 farSkyUv() {
         // 휜 벽은 꼭대기에서 기울어 끝나 윗면이 방 안쪽으로 비탈진다. 그 위를 쐐기로 채워 윗면을 바닥과 평행한 선반처럼 만든다.
         const cos = Math.cos(VAULT.sweep);
         const sin = Math.sin(VAULT.sweep);
-        const outerZ = VAULT.depth - (T + FRAME_OUT) * cos;
-        const innerZ = VAULT.depth + FRAME_OUT * cos;
-        const topY = H + FRAME_OUT * sin;
+        const outerZ = VAULT.depth - T * cos;
+        const innerZ = VAULT.depth;
+        // 윗면 높이는 옆 벽 꼭대기(단면 띠 윗면)와 같게 해서, 모서리에서 턱 없이 한 줄로 이어지게 한다.
+        const ridgeY = H;
+        const topY = H + 0.03;
         const section = new THREE.Shape();
         section.moveTo(outerZ, topY);
         section.lineTo(innerZ, topY);
-        section.lineTo(innerZ, topY - (T + 2 * FRAME_OUT) * sin);
+        section.lineTo(innerZ, ridgeY - T * sin);
+        section.lineTo(outerZ, ridgeY);
         section.closePath();
-        // 양 끝의 「단면」 띠(폭 0.03) 위까지 덮어, 끝에서 비탈진 단면이 삐져나오지 않게 한다.
-        const from = v0 > frame.from ? v0 - 0.03 : v0;
+        // 왼쪽은 모서리까지 휘면 옆 벽 두께 위까지, 오른쪽은 끝의 「단면」 띠(폭 0.03) 위까지 덮는다.
+        const from = v0 > frame.from ? v0 - 0.03 : v0 - T;
         const to = v1 + 0.03;
         const top = new THREE.ExtrudeGeometry(section, { depth: to - from, bevelEnabled: false });
         top.rotateY(-Math.PI / 2);
-        put(g, top, vaultTopMat, [to, 0, 0], { cast: false });
+        put(g, top, capMat, [to, 0, 0], { cast: false });
+
       }
       // 휜 구간 양 끝의 「단면」 색.
       if (v0 > frame.from) put(g, vaultShell(low, 0.03, 0, T, startOf(windows[0].def.bottom)), capMat, [v0 - 0.015, 0, 0], { cast: false });
