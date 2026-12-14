@@ -83,6 +83,8 @@ const SOFT_SUN_SHADE = 0.82;
 const WHITE = new THREE.Color(0xffffff);
 // 휜 벽(ribbed 창이 난 벽): 벽 꼭대기가 방 안으로 넘어오는 거리, 꼭대기가 기우는 각, 휜 창살의 굵기, 유리 둘레 흰 틀의 폭, 끝 창 바깥 기둥의 폭.
 // 끝까지 눕히면(90도) 내려다볼 때 벽 윗등이 유리를 가린다. 그래서 반쯤만 기울인다.
+// 창틀이 벽면보다 나온 두께. 너무 얇으면 테두리 선이 점선처럼 끊겨 보인다.
+const FRAME_OUT = 0.03;
 const VAULT = { depth: 0.95, sweep: 0.74, bar: 0.05, frame: 0.07, pier: 0.2 };
 
 function plankTexture(): THREE.CanvasTexture {
@@ -827,7 +829,10 @@ export function buildRoom(scene: SceneDef): Room {
       if (a - frame.from > 1) v0 = a;
       if (frame.to - b > 1) v1 = b;
     }
-    return { windows, vault, v0, v1 };
+    // 휜 벽은 창턱이 가장 낮은 창의 곡선 하나를 다 같이 쓴다. 창턱이 높은 창(문 위)은 그 곡선의 중간(f0)부터 시작한다.
+    const low = vault ? Math.min(...windows.map((w) => w.def.bottom)) : 0;
+    const startOf = (bottom: number): number => (bottom > low + 1e-3 ? Math.asin((bottom - low) / vaultRadii(low)[1]) / VAULT.sweep : 0);
+    return { windows, vault, v0, v1, low, startOf };
   };
   // 뒤 벽이 왼쪽 모서리까지 휘면, 왼쪽 벽의 뒤 끝도 그 등과 같은 곡선으로 깎는다(곧게 두면 휜 벽 뒤로 모서리가 튀어나온다).
   // 값은 모서리에 닿는 휜 벽의 창턱 높이. 왼쪽 벽도 휘는 방이면 깎지 않는다.
@@ -838,7 +843,7 @@ export function buildRoom(scene: SceneDef): Room {
   for (const name of ['left', 'back'] as const) {
     const frame = frames[name];
     const g = frame.group;
-    const { windows, vault, v0, v1 } = wallSpan(name);
+    const { windows, vault, v0, v1, low, startOf } = wallSpan(name);
     const y0 = -0.04;
     const piece = (x0: number, x1: number, bottom: number, top: number): void => {
       if (x1 - x0 < 1e-3 || top - bottom < 1e-3) return;
@@ -854,19 +859,25 @@ export function buildRoom(scene: SceneDef): Room {
         const a = x - def.width / 2;
         const b = x + def.width / 2;
         piece(cursor, hi, y0, def.bottom);
-        put(g, vaultShell(def.bottom, a - cursor, 0, T, 0, 0.96), wallMat, [(cursor + a) / 2, 0, 0]);
-        put(g, vaultShell(def.bottom, hi - b, 0, T, 0, 0.96), wallMat, [(b + hi) / 2, 0, 0]);
+        const f0 = startOf(def.bottom);
+        put(g, vaultShell(low, a - cursor, 0, T, f0, 0.96), wallMat, [(cursor + a) / 2, 0, 0]);
+        put(g, vaultShell(low, hi - b, 0, T, f0, 0.96), wallMat, [(b + hi) / 2, 0, 0]);
+        // 곧은 벽 위에서 휜 벽이 시작하는 자리(문 위)는 안으로 조금 나와 있다. 그 턱을 흰 선반으로 받친다.
+        if (f0 > 0) {
+          const out = vaultRadii(low)[0] * (1 - Math.cos(f0 * VAULT.sweep));
+          put(g, box(hi - cursor, 0.07, T + out + 0.05), vaultTopMat, [(cursor + hi) / 2, def.bottom - 0.035, (out + 0.05 - T) / 2], { cast: false });
+        }
         // 창 꼭대기 틀을 기둥 위로도 이어, 벽 꼭대기가 한 가지 색 띠로 보이게 한다.
         for (const [p0, p1] of [[cursor, a], [b, hi]]) {
-          if (p1 - p0 > 1e-3) put(g, vaultShell(def.bottom, p1 - p0, -0.012, T + 0.012, 0.95, 1), vaultTopMat, [(p0 + p1) / 2, 0, 0], { cast: false });
+          if (p1 - p0 > 1e-3) put(g, vaultShell(low, p1 - p0, -FRAME_OUT, T + FRAME_OUT, 0.95, 1), vaultTopMat, [(p0 + p1) / 2, 0, 0], { cast: false });
         }
-        buildVaultWindow(def, x, def.bottom, g, frame.live);
+        buildVaultWindow(def, x, low, f0, g, frame.live);
         if (def.sun) sunWindows.push(def);
         cursor = hi;
       });
       // 휜 구간 양 끝의 「단면」 색.
-      if (v0 > frame.from) put(g, vaultShell(windows[0].def.bottom, 0.03, 0, T), capMat, [v0 - 0.015, 0, 0], { cast: false });
-      put(g, vaultShell(windows[windows.length - 1].def.bottom, 0.03, 0, T), capMat, [v1 + 0.015, 0, 0], { cast: false });
+      if (v0 > frame.from) put(g, vaultShell(low, 0.03, 0, T, startOf(windows[0].def.bottom)), capMat, [v0 - 0.015, 0, 0], { cast: false });
+      put(g, vaultShell(low, 0.03, 0, T, startOf(windows[windows.length - 1].def.bottom)), capMat, [v1 + 0.015, 0, 0], { cast: false });
       // 곧은 구간.
       for (const [x0, x1] of [[frame.from, v0], [v1, frame.to]]) {
         if (x1 - x0 < 1e-3) continue;
@@ -939,7 +950,7 @@ export function buildRoom(scene: SceneDef): Room {
     shape.lineTo(ra + (ra + T - s1) * Math.cos(to), bottom + (rb + T - s1) * Math.sin(to));
     shape.absellipse(ra, bottom, ra + T - s1, rb + T - s1, to, from, false);
     shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 16 });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 28 });
     // 그림의 가로를 방 안쪽(+z)으로, 두께를 벽을 따라(x) 가게 돌린다.
     geo.rotateY(-Math.PI / 2);
     geo.translate(width / 2, 0, 0);
@@ -954,13 +965,13 @@ export function buildRoom(scene: SceneDef): Room {
   }
 
   // 휜 벽의 유리: 벽 두께 한가운데를 따라 휜 면. 창밖 하늘 그림을 입힌다.
-  function vaultGlass(bottom: number, width: number): THREE.BufferGeometry {
-    const steps = 12;
+  function vaultGlass(bottom: number, width: number, f0 = 0): THREE.BufferGeometry {
+    const steps = 28;
     const pos: number[] = [];
     const uv: number[] = [];
     const index: number[] = [];
     for (let i = 0; i <= steps; i++) {
-      const [y, z] = vaultPoint(bottom, i / steps);
+      const [y, z] = vaultPoint(bottom, f0 + ((1 - f0) * i) / steps);
       pos.push(-width / 2, y, z, width / 2, y, z);
       uv.push(0, i / steps, 1, i / steps);
       if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
@@ -974,26 +985,27 @@ export function buildRoom(scene: SceneDef): Room {
   }
 
   // 휜 벽에 난 창 한 칸: 벽과 같은 곡면의 유리, 둘레의 흰 틀, 곡면을 따라 휜 흰 창살.
-  function buildVaultWindow(def: WindowDef, x: number, bottom: number, g: THREE.Group, l: THREE.Group): void {
+  // bottom 은 곡선이 시작하는 높이, f0 은 이 창이 그 곡선의 어디서부터 시작하는가(0 이면 창턱이 bottom).
+  function buildVaultWindow(def: WindowDef, x: number, bottom: number, f0: number, g: THREE.Group, l: THREE.Group): void {
     const w = def.width;
     const frameMat = mat(0xf6f5f0, { rough: 0.6 });
     const f = VAULT.frame;
     // 양옆 틀, 창턱, 꼭대기 틀(벽 두께 전체).
-    for (const side of [-1, 1]) put(g, vaultShell(bottom, f, -0.012, T + 0.012), frameMat, [x + side * (w / 2 - f / 2), 0, 0]);
-    put(g, vaultShell(bottom, w, -0.012, T + 0.012, 0, 0.05), frameMat, [x, 0, 0]);
-    put(g, vaultShell(bottom, w, -0.012, T + 0.012, 0.95, 1), frameMat, [x, 0, 0]);
+    for (const side of [-1, 1]) put(g, vaultShell(bottom, f, -FRAME_OUT, T + FRAME_OUT, f0), frameMat, [x + side * (w / 2 - f / 2), 0, 0]);
+    put(g, vaultShell(bottom, w, -FRAME_OUT, T + FRAME_OUT, f0, f0 + 0.05 * (1 - f0)), frameMat, [x, 0, 0]);
+    put(g, vaultShell(bottom, w, -FRAME_OUT, T + FRAME_OUT, 0.95, 1), frameMat, [x, 0, 0]);
     // 휜 세로 창살.
     const s = T / 2 - VAULT.bar / 2;
     const cols = Math.max(2, Math.round(w / 0.6));
-    for (let i = 1; BARS && i < cols; i++) put(g, vaultShell(bottom, VAULT.bar, s, s + VAULT.bar), frameMat, [x - w / 2 + (w * i) / cols, 0, 0]);
+    for (let i = 1; BARS && i < cols; i++) put(g, vaultShell(bottom, VAULT.bar, s, s + VAULT.bar, f0), frameMat, [x - w / 2 + (w * i) / cols, 0, 0]);
     // 곡면을 따라 놓인 가로 창살.
-    const rows = Math.max(2, Math.round((H - bottom) / 0.62));
+    const rows = Math.max(2, Math.round((H - def.bottom) / 0.62));
     for (let i = 1; BARS && i < rows; i++) {
-      const [y, z, angle] = vaultPoint(bottom, i / rows);
+      const [y, z, angle] = vaultPoint(bottom, f0 + ((1 - f0) * i) / rows);
       put(g, box(w, VAULT.bar, VAULT.bar), frameMat, [x, y, z], { rot: [angle, 0, 0] });
     }
     // 창턱이 높은 짧은 창(문 위)은 올려다보는 자리라 빌딩 없이 하늘만 보인다.
-    addScenery(l, () => vaultGlass(bottom, w - f), [x, 0, 0], x, w - f, (H - bottom) * 1.12, true, bottom > 1.8 ? SKY_ONLY_V : 0);
+    addScenery(l, () => vaultGlass(bottom, w - f, f0), [x, 0, 0], x, w - f, (H - def.bottom) * 1.12, true, def.bottom > 1.8 ? SKY_ONLY_V : 0);
   }
 
   // 창 한 칸의 창밖 풍경: 낮 그림 위에 밤의 불빛 그림을 겹친다. 벽을 따라 x 자리만큼 그림을 밀어 창마다 다른 빌딩이 보인다.
@@ -1104,6 +1116,16 @@ export function buildRoom(scene: SceneDef): Room {
     const g = new THREE.Group();
     const l = new THREE.Group();
     for (const node of [g, l]) node.position.set(frame.along(item.at), item.y, 0);
+    // 휜 벽에 건 것은 벽 안쪽 면을 따라 앞으로 나오고 같은 각으로 기운다(곧게 두면 벽에 묻힌다).
+    const span = wallSpan(item.wall);
+    if (span.vault && item.y > span.low) {
+      const [ra, rb] = vaultRadii(span.low);
+      const angle = Math.asin(Math.min(1, (item.y - span.low) / rb));
+      for (const node of [g, l]) {
+        node.position.z = ra * (1 - Math.cos(angle));
+        node.rotation.x = Math.atan2(ra * Math.sin(angle), rb * Math.cos(angle));
+      }
+    }
     frame.group.add(g);
     frame.live.add(l);
     const action = WALL_ACTIONS[item.kind];

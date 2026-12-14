@@ -962,6 +962,20 @@ export function buildWallItem(def: WallItemDef, ctx: BuildCtx, g: THREE.Group, l
       const mesh = put(live, ball(0.032, 10, 8), bulb, [point.x, point.y - 0.035, point.z], { cast: false, receive: false });
       mesh.userData.noAO = true;
     }
+  } else if (def.kind === 'sconce' && def.variant === 1) {
+    // 선형 벽등: 가는 금속 받침에 길쭉한 젖빛 등. 낮에는 흰 막대로, 밤에는 따뜻한 빛줄기로 보인다.
+    const h = def.height ?? 1.0;
+    const brass = mat(0xc8a467, { rough: 0.35, metal: 0.6 });
+    put(g, rbox(0.085, h + 0.1, 0.022, 0.01), mat(0xe9e6dc, { rough: 0.5 }), [0, 0, 0.011], { cast: false });
+    for (const side of [-1, 1]) put(g, rbox(0.075, 0.05, 0.07, 0.012), brass, [0, side * (h / 2 + 0.005), 0.04], { cast: false });
+    const tubeMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, emissive: 0xffd39a, emissiveIntensity: 0.15, roughness: 0.4 });
+    const tube = put(live, rbox(0.05, h - 0.04, 0.05, 0.024), tubeMat, [0, 0, 0.045], { cast: false, receive: false });
+    tube.userData.noAO = true;
+    ctx.fixtures.glows.push({ material: tubeMat, day: 0.15, night: 2.2 });
+    const light = new THREE.PointLight(0xffbf7a, 0, 4.5, 1);
+    light.position.set(0, -0.15, 1.0);
+    live.add(light);
+    ctx.fixtures.lamps.push({ light, night: 0.9, shadow: false });
   } else if (def.kind === 'sconce') {
     // 벽등: 벽에 붙은 받침 위로 반원통 갓. 밤에는 갓이 빛나고 둘레 벽과 바닥을 데운다.
     put(g, rbox(0.12, 0.2, 0.03, 0.01), CHARCOAL, [0, 0, 0.015]);

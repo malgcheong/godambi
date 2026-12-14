@@ -95,10 +95,10 @@ export const POOL_SCENE: SceneDef = {
   ],
   wallItems: [
     { kind: 'door', wall: 'back', at: 4.7, y: 0, width: 1.0, height: 2.1 },
-    // 아치 창 사이 벽등.
-    { kind: 'sconce', wall: 'back', at: -4.05, y: 2.55 },
-    { kind: 'sconce', wall: 'back', at: -1.35, y: 2.55 },
-    { kind: 'sconce', wall: 'back', at: 1.35, y: 2.55 },
+    // 아치 창 사이 기둥의 선형 벽등.
+    { kind: 'sconce', wall: 'back', at: -4.05, y: 2.5, variant: 1, height: 1.1 },
+    { kind: 'sconce', wall: 'back', at: -1.35, y: 2.5, variant: 1, height: 1.1 },
+    { kind: 'sconce', wall: 'back', at: 1.35, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'whiteboard', wall: 'left', at: 2.3, y: 1.5, width: 1.9, height: 1.0 },
     { kind: 'clock', wall: 'left', at: -0.15, y: 2.45 },
   ],
