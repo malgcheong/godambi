@@ -686,6 +686,8 @@ export function buildRoom(scene: SceneDef): Room {
   let floor: THREE.Mesh;
   // 받침 밑면 깊이(그림자 판을 그 아래에 깐다).
   let baseBottom = -0.52;
+  // 수영장의 받침과 벽 단면은 갈색 대신 밝은 돌색으로 맞춘다.
+  const baseMat = mat(scene.room.pool && SKIN ? 0xd3d9d4 : PAL.base, { rough: 0.9 });
   // 그림 질감: 젖은 바닥 반사 판(안에서 볼 때는 앞바닥까지 잇는다).
   let wet: ReturnType<typeof wetFloor> | null = null;
   if (pool) {
@@ -696,8 +698,8 @@ export function buildRoom(scene: SceneDef): Room {
     const tubs = scene.furniture.filter((def) => def.kind === 'hotTub').map(tubHole);
     const ring = new THREE.ExtrudeGeometry(holedShape(outer, pool.rect, 0.12, tubs), { depth: pool.depth, bevelEnabled: false });
     ring.rotateX(-Math.PI / 2);
-    put(live, ring, mat(PAL.base, { rough: 0.9 }), [0, -pool.depth - 0.02, 0]);
-    put(live, box(W + T + 0.3, 0.3, D + T + 0.3), mat(PAL.base, { rough: 0.9 }), [-T / 2, -pool.depth - 0.17, -T / 2]);
+    put(live, ring, baseMat, [0, -pool.depth - 0.02, 0]);
+    put(live, box(W + T + 0.3, 0.3, D + T + 0.3), baseMat, [-T / 2, -pool.depth - 0.17, -T / 2]);
     // 그림 질감은 한 장에 타일이 4칸씩 들어 있다.
     const tiles = SKIN ? skinTexture(TONE?.floor ?? 'floor') : deckTexture();
     tiles.repeat.set(SKIN ? 1 / 2.4 : 1 / 0.6, SKIN ? 1 / 2.4 : 1 / 0.6);
@@ -718,7 +720,7 @@ export function buildRoom(scene: SceneDef): Room {
     }
     buildPool(pool, ctx);
   } else {
-    put(fixed, rbox(W + T + 0.3, 0.5, D + T + 0.3, 0.12), mat(PAL.base, { rough: 0.9 }), [-T / 2, -0.27, -T / 2]);
+    put(fixed, rbox(W + T + 0.3, 0.5, D + T + 0.3, 0.12), baseMat, [-T / 2, -0.27, -T / 2]);
     put(fixed, box(W + 0.02, 0.06, D + 0.02), mat(PAL.woodDark), [0, -0.031, 0], { cast: false });
     const planks = plankTexture();
     planks.repeat.set(W / 4.2, D / 4.2);
@@ -759,7 +761,7 @@ export function buildRoom(scene: SceneDef): Room {
     wallMat.emissive.set(0xffffff);
     lifts.push({ material: wallMat, gain: 0.22 });
   }
-  const capMat = mat(PAL.wallCap, { rough: 0.95 });
+  const capMat = mat(SKIN && pool ? 0xf1efe8 : PAL.wallCap, { rough: 0.95 });
   const trimMat = mat(PAL.wallTrim, { rough: 0.8 });
   const vaultTopMat = mat(0xf6f5f0, { rough: 0.6 });
   const frames: Record<WallName, WallFrame> = {
@@ -1511,8 +1513,8 @@ export function buildRoom(scene: SceneDef): Room {
       for (let i = 1; i < 4; i++) put(shell, box(0.05, 0.05, skyLen), white, [w.at - gw / 2 + (gw * i) / 4, H - 0.03, z0 + skyLen / 2], { cast: false });
       for (let i = 1; i < 6; i++) put(shell, box(gw, 0.05, 0.05), white, [w.at, H - 0.03, z0 + (skyLen * i) / 6], { cast: false });
     }
-    // 매달린 등: 파란 갓에 둥근 전구. 밤에 켜진다.
-    const shade = mat(0x2f6fb5, { rough: 0.5 });
+    // 매달린 등: 흰 갓에 둥근 전구. 밤에 켜진다.
+    const shade = mat(0xf6f5f0, { rough: 0.5 });
     const cord = mat(0x3a3d44, { rough: 0.6 });
     const bulb = glowMat(0xfff3d6, 0xffe2a8, 0.25);
     fixtures.glows.push({ material: bulb, day: 0.25, night: 1.8 });
@@ -1524,14 +1526,15 @@ export function buildRoom(scene: SceneDef): Room {
     if (halo) lampDecals.push({ material: halo, gain: 0.42, tint: new THREE.Color(1, 0.8, 0.5) });
     for (const x of beamX.slice(1, -1)) {
       for (const z of [-0.6, 2.4]) {
-        put(shell, cyl(0.008, 0.008, 0.5, 6), cord, [x, H - 0.47, z], { cast: false });
-        put(shell, cyl(0.05, 0.21, 0.15, 20), shade, [x, H - 0.79, z], { cast: false });
-        put(shell, ball(0.065, 14, 10), bulb, [x, H - 0.87, z], { cast: false, receive: false });
+        // 창밖을 가리지 않게 줄을 짧게, 갓을 작게 해서 들보 바로 아래에 붙인다.
+        put(shell, cyl(0.008, 0.008, 0.14, 6), cord, [x, H - 0.29, z], { cast: false });
+        put(shell, cyl(0.04, 0.15, 0.11, 20), shade, [x, H - 0.41, z], { cast: false });
+        put(shell, ball(0.05, 14, 10), bulb, [x, H - 0.47, z], { cast: false, receive: false });
         // 보는 쪽으로 길게 늘여, 젖은 바닥과 물에 번진 불빛처럼 보이게 한다.
         if (puddle) decal(shell, new THREE.PlaneGeometry(3.0, 4.6), puddle, [x, 0.014, z + 0.5], [-Math.PI / 2, 0, 0]);
         if (halo) {
           const s = new THREE.Sprite(halo);
-          s.position.set(x, H - 0.9, z);
+          s.position.set(x, H - 0.5, z);
           s.scale.set(1.15, 1.15, 1);
           s.userData.noAO = true;
           s.renderOrder = 6;
