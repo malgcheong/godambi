@@ -92,6 +92,8 @@ export const bridge = {
   // 방을 안에서 보고 있는가(방 → 화면), 그렇게 바꿔 달라(화면 → 방).
   inside: new Signal<boolean>(),
   insideSet: new Signal<boolean>(),
+  // 설정에서 고른 시간대. 방(main.ts)이 듣고 시각을 고정하거나 푼다.
+  timeSet: new Signal<string>(),
 
   // ---- 화면 → 방 ----
   // 「시키기」 를 분류하는 중인가(방은 출입문 위에 「?」 를 띄운다).

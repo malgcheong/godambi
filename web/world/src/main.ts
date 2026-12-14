@@ -8,7 +8,7 @@ import { mountUi } from './ui/mount';
 import { DioramaCamera } from './camera';
 import type { ActorInput } from './store';
 import type { MemberStatus, WireLook } from './proto';
-import { emptyMood, moodAt } from './daylight';
+import { TIME_NAMES, emptyMood, moodAt, presetHours, type TimeName } from './daylight';
 import { setHoursSource } from './furniture';
 import { connect } from './net';
 import { Overlay } from './overlay';
@@ -82,7 +82,18 @@ function clockHours(): number {
   return now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
 }
 
-let forcedHours: number | null = parseTime(params.get('time'));
+// 설정에서 고른 시간대는 이 브라우저에 적어 둔다. 주소의 `?time=` 이 먼저다.
+const TIME_KEY = 'nh.time';
+function storedTime(): TimeName {
+  try {
+    const value = localStorage.getItem(TIME_KEY);
+    return TIME_NAMES.find(([name]) => name === value)?.[0] ?? 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+let timePreset: TimeName = params.get('time') ? 'auto' : storedTime();
+let forcedHours: number | null = parseTime(params.get('time')) ?? presetHours(timePreset);
 // 확인용: `?rest=play` 처럼 주면 쉬는 식구가 모두 그 일만 한다.
 if (params.get('rest')) setRestOverride(params.get('rest') as Animation | 'own');
 if (params.get('stroke')) setStrokeOverride(params.get('stroke'));
@@ -419,7 +430,8 @@ function refreshMood(force = false): void {
 
 function setForcedHours(hours: number | null): void {
   forcedHours = hours === null ? null : ((hours % 24) + 24) % 24;
-  clockPill.hidden = forcedHours === null;
+  // 설정에서 고른 시간대일 때는 알림 글을 띄우지 않는다.
+  clockPill.hidden = forcedHours === null || timePreset !== 'auto';
   if (forcedHours !== null) {
     const h = Math.floor(forcedHours);
     const m = Math.round((forcedHours - h) * 60);
@@ -427,6 +439,17 @@ function setForcedHours(hours: number | null): void {
   }
 }
 setForcedHours(forcedHours);
+bridge.timeSet.on((value) => {
+  const next = TIME_NAMES.find(([name]) => name === value)?.[0] ?? 'auto';
+  try {
+    localStorage.setItem(TIME_KEY, next);
+  } catch {
+    // 저장이 막혀도 이번 화면에서는 바뀐다.
+  }
+  timePreset = next;
+  pacer.wake();
+  setForcedHours(presetHours(next));
+});
 
 window.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -434,6 +457,7 @@ window.addEventListener('keydown', (event) => {
   if (event.target instanceof Element && event.target.closest('input, textarea, select, button, [contenteditable]')) return;
   pacer.wake();
   // [ ] 로 한 시간씩, N 으로 낮과 밤을 오가고, 0 으로 실제 시각으로 돌아간다.
+  if ('[]nN0'.includes(event.key)) timePreset = 'auto';
   if (event.key === '[') setForcedHours((forcedHours ?? shownHours) - 1);
   else if (event.key === ']') setForcedHours((forcedHours ?? shownHours) + 1);
   else if (event.key === 'n' || event.key === 'N') setForcedHours(mood.night > 0.5 ? 13 : 22);

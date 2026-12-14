@@ -184,6 +184,24 @@ function sunTimes(date: Date): { rise: number; set: number } {
   return { rise: noon - half, set: noon + half };
 }
 
+// 설정에서 고르는 시간대. 아침과 노을은 그날 해 뜨는·지는 시각에 맞춘다.
+export const TIME_NAMES = [
+  ['auto', '실제 시각'],
+  ['morning', '아침'],
+  ['day', '낮'],
+  ['dusk', '노을'],
+  ['night', '밤'],
+] as const;
+export type TimeName = (typeof TIME_NAMES)[number][0];
+export function presetHours(name: TimeName): number | null {
+  if (name === 'auto') return null;
+  const { rise, set } = sunTimes(new Date());
+  if (name === 'morning') return rise + 1.35;
+  if (name === 'day') return 13;
+  if (name === 'dusk') return set - 0.35;
+  return 22;
+}
+
 // 하루 시간표. 시각(시)과 그때의 기분. 해 뜨는·지는 시각을 따라 날마다 다시 짠다.
 type Timeline = Array<[number, Mood]>;
 let timelineDay = '';

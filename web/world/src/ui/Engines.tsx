@@ -12,6 +12,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
 import { useEffect, useState, type ReactNode } from 'react';
 import { bridge } from '../bridge';
+import { TIME_NAMES } from '../daylight';
 import { ROOMS, ROOM_BUTTONS, TONE_NAMES, switchRoom, switchTone, toneName, type RoomName, type ToneName } from '../room-choice';
 import { AvatarSettings, useAnimalReady } from './Decor';
 import { Icon } from './Icon';
@@ -673,6 +674,13 @@ function RoomSettings() {
   const [current, setCurrent] = useState<RoomName | null>(null);
   const [tone, setTone] = useState<ToneName>(toneName);
   const [inside, setInside] = useState(false);
+  const [time, setTime] = useState<string>(() => {
+    try {
+      return localStorage.getItem('nh.time') ?? 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
   useEffect(() => bridge.room.on(setCurrent, true), []);
   useEffect(() => bridge.inside.on(setInside, true), []);
   return (
@@ -680,6 +688,19 @@ function RoomSettings() {
       <SegmentedControl label="보기" value={inside ? 'inside' : 'top'} onChange={(next) => (next === 'inside') !== inside && bridge.insideSet.emit(next === 'inside')}>
         <SegmentedControlItem value="top" label="위에서" />
         <SegmentedControlItem value="inside" label="안에서" />
+      </SegmentedControl>
+      <SegmentedControl
+        label="시간"
+        value={time}
+        onChange={(next) => {
+          if (next === time) return;
+          setTime(next);
+          bridge.timeSet.emit(next);
+        }}
+      >
+        {TIME_NAMES.map(([name, label]) => (
+          <SegmentedControlItem key={name} value={name} label={label} />
+        ))}
       </SegmentedControl>
       {(ROOM_BUTTONS.length > 1 || (current !== null && !ROOM_BUTTONS.some(([name]) => name === current))) && (
         <SegmentedControl label="방" value={current ?? ''} onChange={(next) => next !== current && switchRoom(next as RoomName)}>
