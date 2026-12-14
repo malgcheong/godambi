@@ -95,8 +95,8 @@ export const POOL_SCENE: SceneDef = {
     { kind: 'sconce', wall: 'back', at: 1.35, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'sconce', wall: 'back', at: 4.05, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'whiteboard', wall: 'left', at: 2.3, y: 1.5, width: 1.9, height: 1.0 },
-    { kind: 'clock', wall: 'left', at: -2.4, y: 1.6 },
-    { kind: 'mural', wall: 'left', at: 1.1, y: 3.4, width: 7.5, height: 2.5 },
+    { kind: 'clock', wall: 'left', at: 0.75, y: 1.6 },
+    { kind: 'mural', wall: 'left', at: 0, y: 3.4, width: 7.5, height: 2.5 },
   ],
   spots: [
     // 한가할 때(일을 끝내고 기다릴 때): 물에서 나와 물가 둘레에 서 있다.
