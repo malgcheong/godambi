@@ -9,7 +9,7 @@ import { POOL_CATALOG, tubHole } from './furniture-pool';
 import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
-import { SKIN, TONE, leanPlane, lightMat, paneLight, poolLight, skinTexture, skinWall, wetFloor } from './skin';
+import { SKIN, tone, leanPlane, lightMat, paneLight, poolLight, skinTexture, skinWall, wetFloor } from './skin';
 import { DEG, PAL, box, canvasTexture, cyl, ball, glowMat, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
@@ -668,6 +668,7 @@ export function layoutRoom(scene: SceneDef): { nav: NavGrid; spots: Record<SpotK
 }
 
 export function buildRoom(scene: SceneDef): Room {
+  const TONE = tone();
   const { width: W, depth: D, wallHeight: H, wallThickness: T } = scene.room;
   const group = new THREE.Group();
   const fixed = new THREE.Group();

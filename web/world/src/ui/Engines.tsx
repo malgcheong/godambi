@@ -12,7 +12,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Switch } from '@astryxdesign/core/Switch';
 import { useEffect, useState, type ReactNode } from 'react';
 import { bridge } from '../bridge';
-import { ROOMS, switchRoom, type RoomName } from '../room-choice';
+import { ROOMS, TONE_NAMES, switchRoom, switchTone, toneName, type RoomName, type ToneName } from '../room-choice';
 import { AvatarSettings, useAnimalReady } from './Decor';
 import { Icon } from './Icon';
 import { IN_APP, PhoneSection, RemoteSection, ServerListSection } from './Remote';
@@ -670,13 +670,31 @@ function StageSettings({ onChange }: { onChange?: (on: boolean) => void }) {
 // 고르면 페이지를 새로 열지 않고 방만 바꾼다. 사무실(`?layout=office`)처럼 목록에 없는 방이면 아무 칸도 골라져 있지 않다.
 function RoomSettings() {
   const [current, setCurrent] = useState<RoomName | null>(null);
+  const [tone, setTone] = useState<ToneName>(toneName);
   useEffect(() => bridge.room.on(setCurrent, true), []);
   return (
-    <SegmentedControl label="방" value={current ?? ''} onChange={(next) => next !== current && switchRoom(next as RoomName)}>
-      {ROOMS.map(([name, label]) => (
-        <SegmentedControlItem key={name} value={name} label={label} />
-      ))}
-    </SegmentedControl>
+    <>
+      <SegmentedControl label="방" value={current ?? ''} onChange={(next) => next !== current && switchRoom(next as RoomName)}>
+        {ROOMS.map(([name, label]) => (
+          <SegmentedControlItem key={name} value={name} label={label} />
+        ))}
+      </SegmentedControl>
+      {current === 'pool' && (
+        <SegmentedControl
+          label="색"
+          value={tone}
+          onChange={(next) => {
+            if (next === tone) return;
+            setTone(next as ToneName);
+            switchTone(next as ToneName);
+          }}
+        >
+          {TONE_NAMES.map(([name, label]) => (
+            <SegmentedControlItem key={name} value={name} label={label} />
+          ))}
+        </SegmentedControl>
+      )}
+    </>
   );
 }
 

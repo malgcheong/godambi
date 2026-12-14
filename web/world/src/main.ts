@@ -27,7 +27,7 @@ import { POOL_SCENE } from './pool-scene';
 import { GYM_SCENE } from './gym-scene';
 import type { GymProp } from './furniture-gym';
 import { CLIMB_SCENE } from './climb-scene';
-import { asRoom, layoutName, layoutParam, setRoomSwapper, type RoomName } from './room-choice';
+import { asRoom, layoutName, layoutParam, setRoomRepainter, setRoomSwapper, type RoomName } from './room-choice';
 import { gearFor } from './gear';
 import { HOME, HOME_BACKS, type SceneDef } from './scene-data';
 import { Splash } from './splash';
@@ -1700,10 +1700,10 @@ function buildStage(next: RoomName): void {
   bridge.room.emit(next);
 }
 let swapping = false;
-function swapRoom(next: RoomName): boolean {
+function swapRoom(next: RoomName, repaint = false): boolean {
   // 버튼으로 고르는 방끼리만 그 자리에서 바꾼다. 사무실(꾸미기)이나 확인용 배치에서는 페이지를 새로 연다.
   if (asRoom(layoutNow) === null || decor?.active) return false;
-  if (next === layoutNow || swapping) return true;
+  if ((next === layoutNow && !repaint) || swapping) return true;
   swapping = true;
   // 잠깐 흐려졌다가 새 방으로 밝아진다(방이 뚝 바뀌어 보이지 않게).
   document.body.classList.add('swapping');
@@ -1719,6 +1719,11 @@ function swapRoom(next: RoomName): boolean {
   return true;
 }
 setRoomSwapper(swapRoom);
+// 수영장 색을 바꾸면 같은 방을 새로 짓는다.
+setRoomRepainter(() => {
+  const now = asRoom(layoutNow);
+  return now !== null && swapRoom(now, true);
+});
 const startRoom = asRoom(layoutNow);
 if (startRoom) bridge.room.emit(startRoom);
 

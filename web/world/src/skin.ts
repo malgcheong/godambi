@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { toneName } from './room-choice';
 
 // 그림 질감: 수영장의 벽·바닥·안쪽 타일·물에 받은 그림을 질감으로 붙이고 빛과 젖은 바닥 반사를 얹는다.
 // 방은 3D 그대로라 어느 자리에서 봐도 된다. 기본으로 켜져 있고 주소에 `?paint=0` 을 붙이면 꺼진다.
 const paintParam = new URLSearchParams(location.search).get('paint');
 export const SKIN = paintParam !== '0';
 
-// 수영장 색 시안: 주소에 `?tone=cream` 처럼 붙이면 바닥 타일·벽 색·벽 아래 타일 띠를 바꾼다. 없으면 지금 색 그대로.
+// 수영장 색: 바닥 타일·벽 색·벽 아래 타일 띠. 설정이나 주소의 `?tone=` 으로 고른다(room-choice.ts). 라벤더는 예전 색 그대로라 표에 없다.
 export interface Tone {
   floor: string; // paint/tex-<이름>.jpg
   floorTint: number;
@@ -20,7 +21,9 @@ const TONES: Record<string, Tone> = {
   peach: { floor: 'floor-peach', floorTint: 0xffffff, wall: 0xffe2d4, dado: 0xf4907f, trim: 0xfff3e6 },
   sand: { floor: 'floor-sand', floorTint: 0xffffff, wall: 0xfbf4e6, dado: 0x35589c, trim: 0xf0cf8e },
 };
-export const TONE: Tone | null = TONES[new URLSearchParams(location.search).get('tone') ?? ''] ?? null;
+export function tone(): Tone | null {
+  return TONES[toneName()] ?? null;
+}
 // 벽 아래 타일 띠의 높이(뒤 벽 창턱 높이)와 타일 한 장(4칸)이 덮는 길이.
 const DADO_H = 0.75;
 const DADO_SIZE = 1;

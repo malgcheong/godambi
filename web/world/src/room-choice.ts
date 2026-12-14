@@ -59,3 +59,55 @@ export function switchRoom(next: RoomName): void {
   if (stored() === next) url.searchParams.delete('layout');
   location.assign(url);
 }
+
+// 수영장 색. 주소의 `?tone=` 이 먼저고, 없으면 이 브라우저에 적어 둔 값, 그것도 없으면 민트다.
+// 설정에서 고르면 페이지는 그대로 두고 방만 새로 짓는다(main.ts 의 repaintRoom).
+export const TONE_NAMES = [
+  ['mint', '민트'],
+  ['sand', '샌드'],
+  ['cream', '크림'],
+  ['peach', '피치'],
+  ['lavender', '라벤더'],
+] as const;
+
+export type ToneName = (typeof TONE_NAMES)[number][0];
+
+const TONE_KEY = 'nh.tone';
+const DEFAULT_TONE: ToneName = 'mint';
+
+function asTone(value: string | null): ToneName | null {
+  return TONE_NAMES.find(([name]) => name === value)?.[0] ?? null;
+}
+
+function storedTone(): ToneName {
+  try {
+    return asTone(localStorage.getItem(TONE_KEY)) ?? DEFAULT_TONE;
+  } catch {
+    return DEFAULT_TONE;
+  }
+}
+
+let toneNow: ToneName = asTone(new URLSearchParams(location.search).get('tone')) ?? storedTone();
+export function toneName(): ToneName {
+  return toneNow;
+}
+
+let repainter: (() => boolean) | null = null;
+export function setRoomRepainter(fn: () => boolean): void {
+  repainter = fn;
+}
+
+export function switchTone(next: ToneName): void {
+  try {
+    localStorage.setItem(TONE_KEY, next);
+  } catch {
+    // 저장이 막혀도 이번 화면에서는 바뀐다.
+  }
+  toneNow = next;
+  const url = new URL(location.href);
+  if (url.searchParams.has('tone')) {
+    url.searchParams.set('tone', next);
+    history.replaceState(null, '', url);
+  }
+  if (!repainter?.()) location.assign(url);
+}
