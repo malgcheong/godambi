@@ -822,6 +822,8 @@ export function buildRoom(scene: SceneDef): Room {
   // 밤 건물 그림은 낮·노을 그림과 구도가 달라(타워 자리가 다르다) 서서히 겹치면 타워가 둘로 보인다. 따로 모아 짧게 바꿔 낀다.
   const nightCityMats: THREE.MeshBasicMaterial[] = [];
   const duskCityMats: THREE.MeshBasicMaterial[] = [];
+  // 천창에 깐 올려다본 하늘 그림들. 창밖 구름과 같은 빠르기로 흐른다.
+  const zenithMaps: THREE.Texture[] = [];
   const sunWindows: WindowDef[] = [];
 
   // 벽 하나의 창(벽을 따라 순서대로)과 휘는 구간. ribbed 창이 난 벽은 첫 창과 끝 창에서 기둥 하나만큼 더 휘고, 벽 끝까지 얼마 안 남으면 끝까지 휜다.
@@ -1365,6 +1367,7 @@ export function buildRoom(scene: SceneDef): Room {
       if (set) set.sky.offset.x = (time * CLOUD_DRIFT) % 1;
       // 뒤집어 이어 붙인 그림은 두 장이 한 바퀴다.
       if (photo) photo.daySky.offset.x = photo.duskSky.offset.x = photo.nightSky.offset.x = (time * CLOUD_DRIFT) % 2;
+      for (const map of zenithMaps) map.offset.x = (time * CLOUD_DRIFT) % 2;
       since += dt;
       if (since < FLICKER_EVERY) return;
       since = 0;
@@ -1561,9 +1564,42 @@ export function buildRoom(scene: SceneDef): Room {
     const roof = new THREE.Group();
     roof.position.set(0, 0, -D / 2);
     shell.add(roof);
+    // 받은 그림이면 올려다본 하늘 그림(낮·노을·밤, 셋이 같은 구도)을 천장 전체에 한 장으로 깐다. 창밖 그림의 하늘 띠를 늘이면 구름이 길게 늘어진다.
+    const ZENITH_SPAN = 13.5;
+    const zenith = (name: string): THREE.Texture => {
+      const texture = new THREE.TextureLoader().load(`./sky/zenith-${name}.webp`);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+      texture.anisotropy = 16;
+      zenithMaps.push(texture);
+      return texture;
+    };
+    const zenithLayers: Array<[THREE.Material, number]> = [];
+    if (SKY_IMG) {
+      const day = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: zenith('day'), emissiveIntensity: 1, roughness: 1, side: THREE.DoubleSide });
+      const dusk = new THREE.MeshBasicMaterial({ map: zenith('dusk'), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const night = new THREE.MeshBasicMaterial({ map: zenith('night'), color: 0x9a9aa6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      skyMats.push(day);
+      duskMats.push(dusk);
+      nightMats.push(night);
+      zenithLayers.push([day, 0], [dusk, 1.5], [night, 2]);
+    }
     for (const w of wins) {
       const gw = w.width - 0.1;
-      addScenery(roof, () => new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2), [w.at, H - 0.004, VAULT.depth + skyLen / 2], w.at, gw, skyLen, true, SKY_ONLY_V);
+      if (!SKY_IMG) {
+        addScenery(roof, () => new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2), [w.at, H - 0.004, VAULT.depth + skyLen / 2], w.at, gw, skyLen, true, SKY_ONLY_V);
+        continue;
+      }
+      for (const [material, order] of zenithLayers) {
+        const geo = new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2);
+        const uv = geo.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, (w.at - gw / 2 + gw * uv.getX(i)) / ZENITH_SPAN + 0.5, (skyLen * uv.getY(i)) / ZENITH_SPAN);
+        const mesh = put(roof, geo, material, [w.at, H - 0.004, VAULT.depth + skyLen / 2], { cast: false, receive: false });
+        if (order > 0) {
+          mesh.renderOrder = order;
+          mesh.userData.noAO = true;
+        }
+      }
     }
     // 천창이 젖은 바닥에 비치면 앞 바닥에 푸른 세로 줄이 선다. 거울 그림을 그릴 때만 천창을 숨긴다.
     if (wet) {
