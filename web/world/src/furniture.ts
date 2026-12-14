@@ -65,6 +65,8 @@ export interface LampLight {
 export interface Fixtures {
   screens: DeskScreen[];
   glows: Glow[];
+  // 노을의 낮은 빛이 거울처럼 번쩍이지 않게, 노을에만 거칠게 만들 매끈한 면(물).
+  sheens: THREE.MeshStandardMaterial[];
   lamps: LampLight[];
   // 매 프레임 불러 줄 것(고양이 숨쉬기, 시계 바늘 등).
   tickers: Array<(time: number, dt: number) => void>;

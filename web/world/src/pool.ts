@@ -308,6 +308,7 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
   waterMat.emissiveMap = ripples;
   waterMat.emissiveIntensity = 0;
   ctx.fixtures.glows.push({ material: waterMat, day: 0, night: 0.55 });
+  ctx.fixtures.sheens.push(waterMat);
   const water = put(g, new THREE.PlaneGeometry(L, Wd), waterMat, [cx, WATER_Y, cz], { rot: [-Math.PI / 2, 0, 0], cast: false });
   water.userData.noAO = true;
   water.renderOrder = 2;

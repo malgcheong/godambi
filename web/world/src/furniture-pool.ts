@@ -180,6 +180,7 @@ function buildHotTub(g: THREE.Group, live: THREE.Group, ctx: BuildCtx): void {
   waterMat.emissiveMap = ripples;
   waterMat.emissiveIntensity = 0;
   ctx.fixtures.glows.push({ material: waterMat, day: 0.08, night: 0.6 });
+  ctx.fixtures.sheens.push(waterMat);
   const waterGeo = new THREE.ShapeGeometry(new THREE.Shape(flatPts(inner)), 1);
   waterGeo.rotateX(-Math.PI / 2);
   const water = put(live, waterGeo, waterMat, [0, TUB_WATER, 0], { cast: false });

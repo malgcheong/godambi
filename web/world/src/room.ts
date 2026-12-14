@@ -680,7 +680,7 @@ export function buildRoom(scene: SceneDef): Room {
   const group = new THREE.Group();
   const fixed = new THREE.Group();
   const live = new THREE.Group();
-  const fixtures: Fixtures = { screens: [], glows: [], lamps: [], tickers: [], flags: { tv: false }, doors: [] };
+  const fixtures: Fixtures = { screens: [], glows: [], sheens: [], lamps: [], tickers: [], flags: { tv: false }, doors: [] };
   const ctx: BuildCtx = { fixed, live, fixtures };
   // 빛을 등져 어둡게 죽는 면을 스스로 조금 밝히는 재질들(밝기는 applyMood 가 낮밤에 맞춘다).
   const lifts: Array<{ material: THREE.MeshStandardMaterial; gain: number }> = [];
@@ -1211,6 +1211,7 @@ export function buildRoom(scene: SceneDef): Room {
   group.add(fill);
   // 노을빛: 뒤 창 쪽에서 방 안으로 낮게 비춘다(그림자 없음). applyMood 가 노을·새벽에만 켠다.
   const DUSK_WARM = new THREE.Color(0xffa27a);
+  const sheenBase = new Map<THREE.MeshStandardMaterial, number>();
   const duskSun = new THREE.DirectionalLight(0xff9463, 0);
   duskSun.position.set(3, 4, -10);
   group.add(duskSun);
@@ -1386,6 +1387,14 @@ export function buildRoom(scene: SceneDef): Room {
     const glow = pool ? m.sunset * (1 - Math.min(1, Math.max(0, (m.night - 0.45) / 0.5))) : 0;
     duskSun.intensity = 3.2 * glow;
     duskSun.visible = glow > 0.01;
+    // 낮게 든 빛이 물과 바닥에 하얗게 번쩍이지 않게, 노을에는 매끈한 면을 거칠게 한다.
+    if (pool) {
+      for (const material of [floorMat, ...fixtures.sheens]) {
+        let base = sheenBase.get(material);
+        if (base === undefined) sheenBase.set(material, (base = material.roughness));
+        material.roughness = base + (1 - base) * glow;
+      }
+    }
     hemi.color.lerp(DUSK_WARM, 0.7 * glow);
     hemi.groundColor.lerp(DUSK_WARM, 0.5 * glow);
     key.color.copy(m.keyColor);
