@@ -65,7 +65,7 @@ export const POOL_SCENE: SceneDef = {
     // 밤: 물 위 큰 등 하나(그림자), 온수탕 쪽 따뜻한 등, 물가 앞쪽을 밝히는 등.
     lights: [
       { kind: 'spot', at: [-0.1, 0.2], y: 6.2, target: [-0.1, -0.9], angle: 1.3, penumbra: 1, color: 0xdff1ff, night: 15.6, distance: 14, shadow: true },
-      { kind: 'spot', at: [3.4, 4.4], y: 4.6, target: [3.4, 3.4], angle: 1.3, penumbra: 1, color: 0xffc98a, night: 9.6, distance: 11 },
+      { kind: 'spot', at: [3.6, 4.4], y: 4.6, target: [3.6, 3.4], angle: 1.3, penumbra: 1, color: 0xffc98a, night: 9.6, distance: 11 },
       { kind: 'point', at: [-2.6, 4.0], y: 2.4, color: 0xffd9a8, night: 3, distance: 7 },
     ],
   },
@@ -76,7 +76,7 @@ export const POOL_SCENE: SceneDef = {
     { id: 'ladder-back', kind: 'poolLadder', at: [4.6, -3.3] },
 
     // ---------- 쉬는 곳(앞 오른쪽): 바닥에 파묻은 구불구불한 온수탕. 앞 바닥에 맞게 가로로 눕혔다 ----------
-    { id: 'hot-tub', kind: 'hotTub', at: [3.4, 3.45], rot: 90 },
+    { id: 'hot-tub', kind: 'hotTub', at: [3.6, 3.4], rot: 90 },
 
     // ---------- 뒤 벽을 따라 ----------
     { id: 'bench-a', kind: 'bench', at: [-3.6, -4.92] },

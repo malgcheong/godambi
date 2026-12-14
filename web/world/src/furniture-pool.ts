@@ -62,8 +62,8 @@ function buildStartBlock(def: FurnitureDef, g: THREE.Group): void {
 // ---------- 온수탕 ----------
 // 수영장처럼 바닥에 파묻은 구불구불한 둥근 탕. 원점은 탕 가운데, 안쪽 테두리는 가로 TUB_RX·세로 TUB_RZ 타원에 물결을 얹은 모양이다.
 // 바닥 구멍은 room.ts 가 tubHole 로 낸다. 테두리 돌은 수영장 가장자리 돌과 같은 높이로 바닥에 얹힌다.
-const TUB_RX = 1.35;
-const TUB_RZ = 1.75;
+const TUB_RX = 1.0;
+const TUB_RZ = 2.3;
 // 테두리 돌 너비와 높이(수영장 가장자리 돌과 같다), 탕 깊이, 물 높이(수영장 물과 같다).
 const TUB_RIM = 0.2;
 const TUB_LIP = 0.035;
