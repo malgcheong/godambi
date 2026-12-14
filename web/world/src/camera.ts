@@ -19,7 +19,6 @@ const EYE_HIGH = num('eyeh', 0.85);
 const EYE_DIP = num('dip', 19) * (Math.PI / 180);
 const EYE_WIDE = 84 * (Math.PI / 180);
 const TURN_YAW = 0.5;
-const TURN_UP = 0.3;
 const TURN_DOWN = 0.2;
 const EYE_MAX_ZOOM = 3;
 export type Face = 'back' | 'left';
@@ -209,7 +208,10 @@ export class DioramaCamera {
     // 당겨 볼수록 더 멀리 돌릴 수 있다.
     const more = (this.zoomTarget - 1) * 0.18;
     this.turnTarget.x = Math.min(TURN_YAW + more, Math.max(-TURN_YAW - more, this.turnTarget.x));
-    this.turnTarget.y = Math.min(TURN_UP, Math.max(-TURN_DOWN - more, this.turnTarget.y));
+    // 위로는 기본 화면의 위쪽 끝까지만: 당겨 봐서 시야가 좁아진 만큼만 고개를 들 수 있다(천장을 올려다보지 못한다).
+    const half = this.eyeFov() / 2;
+    const up = half - Math.atan(Math.tan(half) / this.zoomTarget);
+    this.turnTarget.y = Math.min(up, Math.max(-TURN_DOWN - more, this.turnTarget.y));
   }
 
   // 안에서 볼 때의 세로 시야각: 가로로 넓게 보이도록 화면 비율에 맞춘다.

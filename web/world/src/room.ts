@@ -9,7 +9,7 @@ import { POOL_CATALOG, tubHole } from './furniture-pool';
 import { GYM_CATALOG } from './furniture-gym';
 import { CLIMB_CATALOG } from './furniture-climb';
 import { buildPool, holedShape } from './pool';
-import { SKIN, tone, leanPlane, lightMat, paneLight, poolLight, coveLight, skinTexture, skinWall, wetFloor } from './skin';
+import { SKIN, tone, leanPlane, lightMat, paneLight, poolLight, skinTexture, skinWall, wetFloor } from './skin';
 import { DEG, PAL, box, canvasTexture, cyl, ball, mat, mergeStatic, put, rbox, seeded } from './kit';
 import { NavGrid } from './path';
 import type { FurnitureKind, PartitionDef, SceneDef, SpotKind, WallName, WindowDef } from './scene-data';
@@ -1486,13 +1486,7 @@ export function buildRoom(scene: SceneDef): Room {
   const back = sunWall === 'back';
   const lx = back ? 0 : lip;
   const lz = back ? lip : 0;
-  // 수영장 천장은 벽에 맞춘 밝은 회백색 민무늬로 칠한다(벽 그림 질감을 그대로 쓰면 차갑고 얼룩져 보인다).
-  const CEIL = 0xe6e9e5;
-  const ceilMat = pool && back ? new THREE.MeshStandardMaterial({ color: CEIL, emissive: CEIL, roughness: 0.95 }) : shellMat;
-  if (ceilMat !== shellMat) lifts.push({ material: ceilMat, gain: 0.5 });
-  const ceiling = put(shell, box(W + T + lx, 0.14, D + T + lz), ceilMat, [-T / 2 + lx / 2, H + 0.07, -T / 2 + lz / 2], { cast: false, receive: ceilMat === shellMat });
-  // 민무늬 천장에는 밤 등의 그림자와 구석 음영이 얼룩으로 보인다.
-  if (ceilMat !== shellMat) ceiling.userData.noAO = true;
+  put(shell, box(W + T + lx, 0.14, D + T + lz), shellMat, [-T / 2 + lx / 2, H + 0.07, -T / 2 + lz / 2], { cast: false });
   const shellRight = put(shell, box(T, H, D + T + lz), shellMat, [W / 2 + T / 2, H / 2, -T / 2 + lz / 2], { cast: false });
   const shellFront = put(shell, box(W + T + lx, H, T), shellMat, [-T / 2 + lx / 2, H / 2, D / 2 + T / 2], { cast: false });
   // 있던 벽도 같은 길이만큼 잇는다.
@@ -1523,42 +1517,57 @@ export function buildRoom(scene: SceneDef): Room {
   }
   shellRight.visible = sunWall === 'back';
   shellFront.visible = sunWall === 'left';
-  // 수영장: 천장은 막혀 있다. 천장에 붙는 등과 뒤 벽 위 간접 조명을 달고, 오른쪽 벽에 큰 창을 낸다.
+  // 수영장: 창을 천장으로 이어 천창을 내고, 천장에 보와 매달린 등을 달고, 오른쪽 벽에 큰 창을 낸다.
   if (pool && back) {
     const white = new THREE.MeshStandardMaterial({ color: 0xf6f5f0, roughness: 0.6, emissive: 0xf6f5f0 });
     lifts.push({ material: white, gain: 0.35 });
+    const wins = scene.room.windows.filter((w) => w.wall === 'back').sort((a, b) => a.at - b.at);
     const z0 = -D / 2 + VAULT.depth;
-    // 뒤 벽과 천장이 만나는 선: 한 단짜리 얇은 몰딩. 밤에는 그 앞 천장에 간접 조명이 옅게 번진다.
-    put(shell, box(W, 0.08, 0.04), white, [0, H - 0.04, z0 + 0.02], { cast: false });
-    if (SKIN) {
-      const wash = lightMat(coveLight());
-      lampDecals.push({ material: wash, gain: 0.5, tint: new THREE.Color(1, 0.945, 0.84) });
-      decal(shell, new THREE.PlaneGeometry(W, 2.2), wash, [0, H - 0.006, z0 + 0.04 + 1.1], [Math.PI / 2, 0, 0]);
+    const zFront = D / 2 + lz;
+    const skyLen = 4.6;
+    // 보: 창 사이 기둥에서 앞으로 뻗는 세로 보와, 천창 끝에서 가로지르는 보.
+    const beamX = [wins[0].at - wins[0].width / 2 - 0.2];
+    for (let i = 1; i < wins.length; i++) beamX.push((wins[i - 1].at + wins[i - 1].width / 2 + wins[i].at - wins[i].width / 2) / 2);
+    beamX.push(wins[wins.length - 1].at + wins[wins.length - 1].width / 2 + 0.2);
+    for (const x of beamX) put(shell, box(0.2, 0.22, zFront - z0), white, [x, H - 0.11, (z0 + zFront) / 2], { cast: false });
+    for (const z of [z0 + 0.06, z0 + skyLen, z0 + skyLen + 2.6, z0 + skyLen + 5.2, z0 + skyLen + 7.8]) put(shell, box(W, 0.16, 0.16), white, [0, H - 0.08, z], { cast: false });
+    // 천창: 뒤 벽의 창과 같은 자리·폭으로 하늘만 보인다.
+    const roof = new THREE.Group();
+    roof.position.set(0, 0, -D / 2);
+    shell.add(roof);
+    for (const w of wins) {
+      const gw = w.width - 0.1;
+      addScenery(roof, () => new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2), [w.at, H - 0.004, VAULT.depth + skyLen / 2], w.at, gw, skyLen, true, SKY_ONLY_V);
+      for (let i = 1; i < 4; i++) put(shell, box(0.05, 0.05, skyLen), white, [w.at - gw / 2 + (gw * i) / 4, H - 0.03, z0 + skyLen / 2], { cast: false });
+      for (let i = 1; i < 6; i++) put(shell, box(gw, 0.05, 0.05), white, [w.at, H - 0.03, z0 + (skyLen * i) / 6], { cast: false });
     }
-    // 천장 등: 창과 나란한 가로 방향 선형 등 여섯(3열 2행). 앞뒤로 길게 두면 원근 때문에 부채꼴로 벌어져 보인다.
-    // 벽등과 같은 생김새(밝은 받침, 금색 마개, 젖빛 막대)다. 밤에 켜진다.
+    // 매달린 등: 들보 방향으로 긴 선형 등. 기둥의 벽등과 같은 생김새(밝은 몸통, 금색 줄과 마개, 젖빛 막대)다. 밤에 켜진다.
     const shade = mat(0xe9e6dc, { rough: 0.5 });
     const cord = mat(0xc8a467, { rough: 0.35, metal: 0.6 });
     const bulb = new THREE.MeshStandardMaterial({ color: 0xfffaf0, emissive: 0xffd39a, emissiveIntensity: 0.15, roughness: 0.4 });
     fixtures.glows.push({ material: bulb, day: 0.15, night: 2.2 });
-    const LAMP_LEN = 1.6;
+    const LAMP_LEN = 1.3;
     // 그림 질감: 등마다 아래 바닥·물에 따뜻한 빛 웅덩이를 깔고, 전구 둘레에 빛무리를 단다(밤에만).
     const glowMap = SKIN ? poolLight() : null;
     const puddle = glowMap ? lightMat(glowMap) : null;
     const halo = glowMap ? new THREE.SpriteMaterial({ map: glowMap, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }) : null;
     if (puddle) lampDecals.push({ material: puddle, gain: 0.75, tint: new THREE.Color(1, 0.5, 0.1) });
-    if (halo) lampDecals.push({ material: halo, gain: 0.22, tint: new THREE.Color(1, 0.9, 0.72) });
-    for (const x of [-4.3, 0, 4.3]) {
+    if (halo) lampDecals.push({ material: halo, gain: 0.42, tint: new THREE.Color(1, 0.8, 0.5) });
+    for (const x of beamX.slice(1, -1)) {
       for (const z of [-0.6, 2.4]) {
-        for (const side of [-1, 1]) put(shell, rbox(0.03, 0.06, 0.07, 0.01), cord, [x + side * (LAMP_LEN / 2 + 0.005), H - 0.042, z], { cast: false });
-        put(shell, rbox(LAMP_LEN + 0.08, 0.024, 0.11, 0.01), shade, [x, H - 0.012, z], { cast: false });
-        put(shell, rbox(LAMP_LEN - 0.04, 0.055, 0.055, 0.026), bulb, [x, H - 0.05, z], { cast: false, receive: false }).userData.noAO = true;
+        // 창밖을 가리지 않게 줄을 짧게 해서 들보 바로 아래에 붙인다.
+        for (const side of [-1, 1]) {
+          put(shell, cyl(0.007, 0.007, 0.16, 6), cord, [x, H - 0.3, z + side * (LAMP_LEN / 2 - 0.16)], { cast: false });
+          put(shell, rbox(0.066, 0.062, 0.03, 0.01), cord, [x, H - 0.42, z + side * (LAMP_LEN / 2 + 0.005)], { cast: false });
+        }
+        put(shell, rbox(0.085, 0.024, LAMP_LEN + 0.04, 0.01), shade, [x, H - 0.39, z], { cast: false });
+        put(shell, rbox(0.055, 0.055, LAMP_LEN - 0.04, 0.026), bulb, [x, H - 0.428, z], { cast: false, receive: false }).userData.noAO = true;
         // 보는 쪽으로 길게 늘여, 젖은 바닥과 물에 번진 불빛처럼 보이게 한다.
-        if (puddle) decal(shell, new THREE.PlaneGeometry(3.4, 4.6), puddle, [x, 0.014, z + 0.5], [-Math.PI / 2, 0, 0]);
+        if (puddle) decal(shell, new THREE.PlaneGeometry(3.0, 4.6), puddle, [x, 0.014, z + 0.5], [-Math.PI / 2, 0, 0]);
         if (halo) {
           const s = new THREE.Sprite(halo);
-          s.position.set(x, H - 0.09, z);
-          s.scale.set(2.2, 0.7, 1);
+          s.position.set(x, H - 0.46, z);
+          s.scale.set(1.5, 0.8, 1);
           s.userData.noAO = true;
           s.renderOrder = 6;
           shell.add(s);
