@@ -1,17 +1,17 @@
 // 수영장 배치. 일하는 구성원은 레인을 헤엄쳐 오가고, 쉬는 구성원은 온수탕과 긴 의자에서 쉰다.
-// 한가한 구성원은 물에서 나와 오른쪽 온수탕 둘레에서 기다린다.
+// 한가한 구성원은 물에서 나와 물가 둘레에서 기다린다. 온수탕은 앞 오른쪽 바닥에 있다.
 // `?layout=pool` 로 본다.
 //
 //   뒤 벽:  긴 의자 · 킥판 선반 · 긴 의자 · 긴 의자. 낮은 창턱부터 휜 긴 창 다섯. 출입문은 왼쪽 벽 앞쪽에 있다. 일정판은 왼쪽 벽에 있다.
-//          ┌──────────────────────────────────────┬──────────────┐
-//   왼     │  ┌────────────────────────────────┐  │              │
-//   벽     │  │▣ 레인 4                         │  │              │
-//          │  │▣ 레인 3                         │  │   ╭~~~~~╮    │
-//          │  │▣ 레인 2                         │  │  (온수탕 )    │
-//          │  │▣ 레인 1                         │  │              │
-//          │  │ 노는 물                          │  │   ╰~~~~~╯    │
-//          │  └────────────────────────────────┘  │              │
-//          └──────────────────────────────────────┴──────────────┘
+//          ┌──────────────────────────────────────────────────────┐
+//   왼     │  ┌────────────────────────────────────────────────┐  │
+//   벽     │  │▣ 레인 4                                         │  │
+//          │  │▣ 레인 3                                         │  │
+//          │  │▣ 레인 2                                         │  │
+//          │  │▣ 레인 1                                         │  │
+//          │  └────────────────────────────────────────────────┘  │
+//          │                               ╭~~~ 온수탕 ~~~╮        │
+//          └──────────────────────────────────────────────────────┘
 //
 // 좌표는 scene-data.ts 의 설명과 같다: 오른쪽이 +x, 아래(카메라 쪽)가 +z. ▣ 는 출발대.
 // 자리 배정표가 없다. 구성원이 몇이든 레인과 쉬는 자리를 앞 번호부터 하나씩 맡는다(sim.ts 의 claim).
@@ -75,7 +75,7 @@ export const POOL_SCENE: SceneDef = {
     { id: 'ladder-front', kind: 'poolLadder', at: [-0.4, 1.5], rot: 180 },
     { id: 'ladder-back', kind: 'poolLadder', at: [4.6, -3.3] },
 
-    // ---------- 쉬는 곳(오른쪽): 바닥에 파묻은 구불구불한 둥근 온수탕 ----------
+    // ---------- 쉬는 곳(앞 오른쪽): 바닥에 파묻은 구불구불한 온수탕. 앞 바닥에 맞게 가로로 눕혔다 ----------
     { id: 'hot-tub', kind: 'hotTub', at: [3.4, 3.4], rot: 90 },
 
     // ---------- 뒤 벽을 따라 ----------
@@ -86,7 +86,6 @@ export const POOL_SCENE: SceneDef = {
     { id: 'corner-plant', kind: 'plant', at: [7.05, -4.75], variant: 0, scale: 1.0 },
     { id: 'left-plant', kind: 'plant', at: [-7.05, -4.75], variant: 1, scale: 0.95 },
 
-    // ---------- 앞쪽 ----------
   ],
   wallItems: [
     { kind: 'door', wall: 'left', at: 4.2, y: 0, width: 1.0, height: 2.1 },
@@ -96,17 +95,17 @@ export const POOL_SCENE: SceneDef = {
     { kind: 'sconce', wall: 'back', at: 1.35, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'sconce', wall: 'back', at: 4.05, y: 2.5, variant: 1, height: 1.1 },
     { kind: 'whiteboard', wall: 'left', at: 2.3, y: 1.5, width: 1.9, height: 1.0 },
-    { kind: 'clock', wall: 'left', at: -0.15, y: 2.45 },
-    { kind: 'mural', wall: 'left', at: 0.6, y: 3.9, width: 6.0, height: 2.0 },
+    { kind: 'clock', wall: 'left', at: -2.4, y: 1.6 },
+    { kind: 'mural', wall: 'left', at: 1.1, y: 3.4, width: 7.5, height: 2.5 },
   ],
   spots: [
-    // 한가할 때(일을 끝내고 기다릴 때): 물에서 나와 오른쪽 온수탕 둘레에 서 있다.
+    // 한가할 때(일을 끝내고 기다릴 때): 물에서 나와 물가 둘레에 서 있다.
     // 탕에 들어가는 자리(뒤쪽 둘레와 왼쪽)와 출입문 길은 비워 둔다.
     { kind: 'lounge', name: 'deck-a', at: [0.6, 3.2], facing: 30 },
-    { kind: 'lounge', name: 'deck-b', at: [6.5, 3.2], facing: -40 },
+    { kind: 'lounge', name: 'deck-b', at: [-1.3, -4.1], facing: 10 },
     { kind: 'lounge', name: 'deck-c', at: [6.8, -2.6], facing: -30 },
     { kind: 'lounge', name: 'deck-d', at: [6.8, 0.3], facing: -40 },
-    { kind: 'lounge', name: 'deck-e', at: [-1.3, -4.1], facing: 10 },
+    { kind: 'lounge', name: 'deck-e', at: [6.5, 3.2], facing: -40 },
     { kind: 'lounge', name: 'deck-f', at: [4.8, -4.1], facing: -10 },
     { kind: 'lounge', name: 'deck-g', at: [6.7, 4.5], facing: -30 },
     { kind: 'lounge', name: 'deck-h', at: [-1.6, 3.2], facing: 15 },

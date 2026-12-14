@@ -357,10 +357,11 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
       const z = z0 + laneW * (pool.lanes - n - 0.5) - 0.42;
       const sign = new THREE.Group();
       sign.position.set(x1 + 0.5, 0, z);
-      // 앞면이 수영장 바깥(물가를 걷는 사람 쪽)을 본다.
+      // 한 면은 수영장 바깥을, 다른 면은 물 쪽을 본다.
       sign.rotation.y = Math.PI / 2;
       sign.scale.setScalar(0.6);
       g.add(sign);
+      const plate = new THREE.MeshStandardMaterial({ map: levelTexture(name), roughness: 0.7 });
       for (const side of [1, -1]) {
         // 두 판이 꼭대기에서 만나 아래로 벌어진다.
         const leaf = new THREE.Group();
@@ -368,10 +369,8 @@ export function buildPool(pool: PoolDef, ctx: BuildCtx): void {
         leaf.rotation.x = -side * lean;
         sign.add(leaf);
         put(leaf, rbox(0.46, boardH, 0.026, 0.01), yellow, [0, 0, 0]);
-        if (side === 1) {
-          const plate = new THREE.MeshStandardMaterial({ map: levelTexture(name), roughness: 0.7 });
-          put(leaf, new THREE.PlaneGeometry(0.34, 0.54), plate, [0, 0.04, 0.0145], { cast: false });
-        }
+        // 글자판은 두 판 바깥 면에 모두 붙여 물가 양쪽에서 읽힌다.
+        put(leaf, new THREE.PlaneGeometry(0.34, 0.54), plate, [0, 0.04, side * 0.0145], { rot: [0, side === 1 ? 0 : Math.PI, 0], cast: false });
       }
     });
   }
