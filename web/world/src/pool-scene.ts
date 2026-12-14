@@ -88,12 +88,8 @@ export const POOL_SCENE: SceneDef = {
 
     // ---------- 앞쪽 ----------
     { id: 'right-plant', kind: 'plant', at: [7.05, 4.7], variant: 1, scale: 1.0 },
-    // 빈 앞 바닥과 왼쪽 벽 앞을 화분 무리로 채운다.
+    // 문 옆 빈 바닥에 키 큰 화분 하나.
     { id: 'front-palm-a', kind: 'plant', at: [-4.9, 4.7], variant: 0, scale: 1.3 },
-    { id: 'front-palm-b', kind: 'plant', at: [-4.2, 4.88], variant: 2, scale: 1.05 },
-    { id: 'front-palm-c', kind: 'plant', at: [-5.5, 4.9], variant: 1, scale: 0.85 },
-    { id: 'wall-plant-a', kind: 'plant', at: [-7.05, -1.9], variant: 0, scale: 1.25 },
-    { id: 'wall-plant-b', kind: 'plant', at: [-7.05, -1.2], variant: 2, scale: 1.0 },
   ],
   wallItems: [
     { kind: 'door', wall: 'left', at: 4.2, y: 0, width: 1.0, height: 2.1 },
