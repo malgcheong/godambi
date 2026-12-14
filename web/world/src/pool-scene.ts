@@ -70,6 +70,9 @@ export const POOL_SCENE: SceneDef = {
       { kind: 'spot', at: [-1.4, 0.8], y: 6.2, target: [-1.4, -0.3], angle: 1.3, penumbra: 1, color: 0xdff1ff, night: 15.6, distance: 14, shadow: true },
       { kind: 'spot', at: [4.95, 1.4], y: 4.6, target: [4.95, 0.2], angle: 1.3, penumbra: 1, color: 0xffc98a, night: 9.6, distance: 11 },
       { kind: 'point', at: [-1.4, 4.0], y: 2.4, color: 0xffd9a8, night: 3, distance: 7 },
+      // 2층 카페의 따뜻한 등.
+      { kind: 'point', at: [-6.5, -2.6], y: 4.3, color: 0xffc98a, night: 5, distance: 5.5 },
+      { kind: 'point', at: [-6.5, 0.2], y: 4.1, color: 0xffd9a8, night: 3.5, distance: 4.5 },
     ],
   },
   furniture: [
@@ -89,7 +92,12 @@ export const POOL_SCENE: SceneDef = {
     { id: 'corner-plant', kind: 'plant', at: [7.05, -4.75], variant: 0, scale: 1.0 },
     { id: 'left-plant', kind: 'plant', at: [-7.05, -4.75], variant: 1, scale: 0.95 },
 
+    // ---------- 왼쪽 벽 2층: 카페 발코니 ----------
+    { id: 'cafe-loft', kind: 'cafeLoft', at: [-7.5, -1.5], rot: 90 },
+
     // ---------- 앞쪽 ----------
+    { id: 'sunbed-a', kind: 'sunbed', at: [-0.95, 4.2] },
+    { id: 'sunbed-b', kind: 'sunbed', at: [0.05, 4.2] },
     { id: 'front-plant', kind: 'plant', at: [-7.05, 4.75], variant: 2, scale: 0.9 },
     { id: 'right-plant', kind: 'plant', at: [7.05, 4.7], variant: 1, scale: 1.0 },
   ],
@@ -99,8 +107,9 @@ export const POOL_SCENE: SceneDef = {
     { kind: 'sconce', wall: 'back', at: -4.05, y: 2.55 },
     { kind: 'sconce', wall: 'back', at: -1.35, y: 2.55 },
     { kind: 'sconce', wall: 'back', at: 1.35, y: 2.55 },
-    { kind: 'whiteboard', wall: 'left', at: 2.3, y: 1.5, width: 1.9, height: 1.0 },
-    { kind: 'clock', wall: 'left', at: -0.15, y: 2.45 },
+    // 일정판과 시계는 카페 발코니와 계단을 피해 앞쪽 벽으로 모았다.
+    { kind: 'whiteboard', wall: 'left', at: 3.95, y: 1.5, width: 1.9, height: 1.0 },
+    { kind: 'clock', wall: 'left', at: 3.95, y: 2.7 },
   ],
   spots: [
     // 한가할 때(일을 끝내고 기다릴 때): 물에서 나와 오른쪽 온수탕 둘레에 서 있다.
