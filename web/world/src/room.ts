@@ -822,6 +822,39 @@ export function buildRoom(scene: SceneDef): Room {
   const duskCityMats: THREE.MeshBasicMaterial[] = [];
   // 천창에 깐 올려다본 하늘 그림들. 창밖 구름과 같은 빠르기로 흐른다.
   const zenithMaps: THREE.Texture[] = [];
+  // 천창의 하늘을 천장 면에 붙은 그림이 아니라 먼 하늘로 보이게 한다: 그림 자리를 면 위의 자리가 아니라 눈에서 그 점을 보는 방향으로 정한다.
+  // 그러면 걸어도 구름이 천장에 붙어 따라 밀리지 않고, 창 쪽(낮은 하늘)으로 갈수록 구름이 작고 촘촘해져 멀리 떠 있는 것처럼 보인다.
+  // 위에서 보는 직교 카메라에는 보는 방향이 하나뿐이라 원래 자리대로 그린다.
+  const farSkyShift = { value: new THREE.Vector2() };
+  // 시안: 주소의 `?skyk=`(구름 크기. 클수록 작고 촘촘하다)·`?skyf=`(낮은 하늘이 눌리는 정도. 작을수록 많이 눌린다)로 바꿔 볼 수 있다.
+  const skyParam = (key: string, base: number): number => {
+    const v = Number(new URLSearchParams(location.search).get(key));
+    return Number.isFinite(v) && v > 0 ? v : base;
+  };
+  const FAR_SKY = { scale: skyParam('skyk', 0.7), flat: skyParam('skyf', 0.35) };
+  const farSky = <M extends THREE.Material>(material: M): M => {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.farSkyShift = farSkyShift;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vFarSkyPos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvFarSkyPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      const uvOf = (fallback: string): string => `(isOrthographic ? ${fallback} : farSkyUv())`;
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying vec3 vFarSkyPos;
+uniform vec2 farSkyShift;
+vec2 farSkyUv() {
+  vec3 d = normalize(vFarSkyPos - cameraPosition);
+  return d.xz / (max(d.y, 0.0) + ${FAR_SKY.flat.toFixed(3)}) * ${FAR_SKY.scale.toFixed(3)} + 0.5 + farSkyShift;
+}`,
+        )
+        .replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment.replace('vMapUv', uvOf('vMapUv')))
+        .replace('#include <emissivemap_fragment>', THREE.ShaderChunk.emissivemap_fragment.replace('vEmissiveMapUv', uvOf('vEmissiveMapUv')));
+    };
+    return material;
+  };
   const sunWindows: WindowDef[] = [];
 
   // 벽 하나의 창(벽을 따라 순서대로)과 휘는 구간. ribbed 창이 난 벽은 첫 창과 끝 창에서 기둥 하나만큼 더 휘고, 벽 끝까지 얼마 안 남으면 끝까지 휜다.
@@ -888,6 +921,25 @@ export function buildRoom(scene: SceneDef): Room {
         if (def.sun) sunWindows.push(def);
         cursor = hi;
       });
+      if (pool && name === 'back') {
+        // 휜 벽은 꼭대기에서 기울어 끝나 윗면이 방 안쪽으로 비탈진다. 그 위를 쐐기로 채워 윗면을 바닥과 평행한 선반처럼 만든다.
+        const cos = Math.cos(VAULT.sweep);
+        const sin = Math.sin(VAULT.sweep);
+        const outerZ = VAULT.depth - (T + FRAME_OUT) * cos;
+        const innerZ = VAULT.depth + FRAME_OUT * cos;
+        const topY = H + FRAME_OUT * sin;
+        const section = new THREE.Shape();
+        section.moveTo(outerZ, topY);
+        section.lineTo(innerZ, topY);
+        section.lineTo(innerZ, topY - (T + 2 * FRAME_OUT) * sin);
+        section.closePath();
+        // 양 끝의 「단면」 띠(폭 0.03) 위까지 덮어, 끝에서 비탈진 단면이 삐져나오지 않게 한다.
+        const from = v0 > frame.from ? v0 - 0.03 : v0;
+        const to = v1 + 0.03;
+        const top = new THREE.ExtrudeGeometry(section, { depth: to - from, bevelEnabled: false });
+        top.rotateY(-Math.PI / 2);
+        put(g, top, vaultTopMat, [to, 0, 0], { cast: false });
+      }
       // 휜 구간 양 끝의 「단면」 색.
       if (v0 > frame.from) put(g, vaultShell(low, 0.03, 0, T, startOf(windows[0].def.bottom)), capMat, [v0 - 0.015, 0, 0], { cast: false });
       put(g, vaultShell(low, 0.03, 0, T, startOf(windows[windows.length - 1].def.bottom)), capMat, [v1 + 0.015, 0, 0], { cast: false });
@@ -1366,6 +1418,7 @@ export function buildRoom(scene: SceneDef): Room {
       // 뒤집어 이어 붙인 그림은 두 장이 한 바퀴다.
       if (photo) photo.daySky.offset.x = photo.duskSky.offset.x = photo.nightSky.offset.x = (time * CLOUD_DRIFT) % 2;
       for (const map of zenithMaps) map.offset.x = (time * CLOUD_DRIFT) % 2;
+      farSkyShift.value.x = (time * CLOUD_DRIFT) % 2;
       since += dt;
       if (since < FLICKER_EVERY) return;
       since = 0;
@@ -1574,9 +1627,9 @@ export function buildRoom(scene: SceneDef): Room {
     };
     const zenithLayers: Array<[THREE.Material, number]> = [];
     if (SKY_IMG) {
-      const day = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: zenith('day'), emissiveIntensity: 1, roughness: 1, side: THREE.DoubleSide });
-      const dusk = new THREE.MeshBasicMaterial({ map: zenith('dusk'), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-      const night = new THREE.MeshBasicMaterial({ map: zenith('night'), color: 0x9a9aa6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const day = farSky(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: zenith('day'), emissiveIntensity: 1, roughness: 1, side: THREE.DoubleSide }));
+      const dusk = farSky(new THREE.MeshBasicMaterial({ map: zenith('dusk'), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      const night = farSky(new THREE.MeshBasicMaterial({ map: zenith('night'), color: 0x9a9aa6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
       skyMats.push(day);
       duskMats.push(dusk);
       nightMats.push(night);
