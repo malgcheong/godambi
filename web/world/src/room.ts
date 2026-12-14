@@ -179,7 +179,8 @@ interface PhotoSky {
   nightSky: THREE.Texture;
   nightCity: THREE.Texture;
   // 노을 그림은 하늘과 건물을 나누지 않은 한 장이다.
-  dusk: THREE.Texture;
+  duskSky: THREE.Texture;
+  duskCity: THREE.Texture;
   lights: THREE.CanvasTexture;
   // 불 켜진 창 덩어리와, 다시 켤 때 베껴 올 원래 불빛 그림.
   cells: PhotoCell[];
@@ -202,7 +203,7 @@ function photoSky(): PhotoSky {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 683;
-  const set: PhotoSky = { daySky: load('day-sky'), dayCity: load('day-city'), nightSky: load('night-sky'), nightCity: load('night-city'), dusk: load('dusk'), lights: tune(new THREE.CanvasTexture(canvas)), cells: [], lit: null };
+  const set: PhotoSky = { daySky: load('day-sky'), dayCity: load('day-city'), nightSky: load('night-sky'), nightCity: load('night-city'), duskSky: load('dusk-sky'), duskCity: load('dusk-city'), lights: tune(new THREE.CanvasTexture(canvas)), cells: [], lit: null };
   const lit = new Image();
   lit.onload = () => {
     canvas.getContext('2d')?.drawImage(lit, 0, 0);
@@ -1040,6 +1041,10 @@ export function buildRoom(scene: SceneDef): Room {
       const nightSky = over(photo.nightSky);
       nightMats.push(nightSky);
       layers.push([nightSky, 2]);
+      // 노을 하늘: 낮 하늘 위, 건물 아래. 낮 하늘과 같이 흘러간다.
+      const duskSky = new THREE.MeshBasicMaterial({ map: photo.duskSky, transparent: true, opacity: 0, depthWrite: false, side });
+      duskMats.push(duskSky);
+      layers.push([duskSky, 0.5]);
     }
     // 하늘만 보이는 짧은 창에는 빌딩 겹이 필요 없다.
     if (v0 === 0) {
@@ -1047,16 +1052,14 @@ export function buildRoom(scene: SceneDef): Room {
       cityMats.push(cityMat);
       layers.push([cityMat, 1]);
       if (photo) {
+        // 노을 건물: 낮 건물 위, 밤 그림 아래.
+        const duskCity = new THREE.MeshBasicMaterial({ map: photo.duskCity, transparent: true, opacity: 0, depthWrite: false, side, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        duskMats.push(duskCity);
+        layers.push([duskCity, 1.5]);
         const nightCity = over(photo.nightCity);
         nightMats.push(nightCity);
         layers.push([nightCity, 3]);
       }
-    }
-    // 노을 그림: 낮 그림(하늘·건물) 위, 밤 그림 아래.
-    if (photo) {
-      const duskMat = new THREE.MeshBasicMaterial({ map: photo.dusk, transparent: true, opacity: 0, depthWrite: false, side });
-      duskMats.push(duskMat);
-      layers.push([duskMat, 1.5]);
     }
     layers.push([lightMat, 4]);
     for (const [material, order] of layers) {
@@ -1351,7 +1354,7 @@ export function buildRoom(scene: SceneDef): Room {
     fixtures.tickers.push((time, dt) => {
       if (set) set.sky.offset.x = (time * CLOUD_DRIFT) % 1;
       // 뒤집어 이어 붙인 그림은 두 장이 한 바퀴다.
-      if (photo) photo.daySky.offset.x = photo.nightSky.offset.x = (time * CLOUD_DRIFT) % 2;
+      if (photo) photo.daySky.offset.x = photo.duskSky.offset.x = photo.nightSky.offset.x = (time * CLOUD_DRIFT) % 2;
       since += dt;
       if (since < FLICKER_EVERY) return;
       since = 0;
