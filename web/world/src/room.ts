@@ -1647,7 +1647,8 @@ export function buildRoom(scene: SceneDef): Room {
     right.rotation.y = -Math.PI / 2;
     shell.add(right);
     const rw = 2.4;
-    const rBottom = 0.75;
+    // 창턱은 뒤 벽 창과 같은 높이로 맞춘다.
+    const rBottom = backSpan.vault ? backSpan.low : 0.75;
     const rTop = H - 0.6;
     const rh = rTop - rBottom;
     const rcy = (rTop + rBottom) / 2;

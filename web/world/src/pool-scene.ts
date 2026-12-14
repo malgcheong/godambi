@@ -50,6 +50,8 @@ const lanes: FurnitureDef[] = [
 
 // 방 높이. 시험: `?wallh=` 로 바꿔 본다.
 const WALL_H = Number(new URLSearchParams(location.search).get('wallh')) || 5.2;
+// 창턱 높이. 벽 아래 타일 띠(0.75)보다 높여 띠와 그 위 선이 창 아래로 드러나게 한다. `?sill=0.75` 로 시험.
+const SILL = Number(new URLSearchParams(location.search).get('sill')) || 1.0;
 
 export const POOL_SCENE: SceneDef = {
   room: {
@@ -59,7 +61,7 @@ export const POOL_SCENE: SceneDef = {
     wallThickness: 0.24,
     // 뒤 벽은 방 안으로 둥글게 휘어 넘어오고, 그 곡면에 창이 줄지어 있다. 해가 거기서 물과 타일 위로 내리쬔다.
     // 낮은 창턱부터 휘는 긴 창 다섯이 벽 끝에서 끝까지 이어진다. 출입문은 왼쪽 벽 앞쪽에 있다.
-    windows: [-5.4, -2.7, 0, 2.7, 5.4].map((at) => ({ wall: 'back' as const, at, width: 2.3, bottom: 0.75, top: WALL_H, sun: true, style: 'ribbed' as const })),
+    windows: [-5.4, -2.7, 0, 2.7, 5.4].map((at) => ({ wall: 'back' as const, at, width: 2.3, bottom: SILL, top: WALL_H, sun: true, style: 'ribbed' as const })),
     softSun: true,
     pool: { rect: POOL, depth: 0.62, lanes: LANES, laneWidth: LANE_W },
     // 밤: 물 위 큰 등 하나(그림자), 온수탕 쪽 따뜻한 등, 물가 앞쪽을 밝히는 등.
