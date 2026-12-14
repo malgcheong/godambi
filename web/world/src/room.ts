@@ -1524,13 +1524,15 @@ export function buildRoom(scene: SceneDef): Room {
     const wins = scene.room.windows.filter((w) => w.wall === 'back').sort((a, b) => a.at - b.at);
     const z0 = -D / 2 + VAULT.depth;
     const zFront = D / 2 + lz;
-    const skyLen = 4.6;
+    // 천창은 앞 끝까지 잇는다. 눈높이가 천장 바로 아래라, 뒤쪽 띠만으로는 보에 가려 하늘이 보이지 않는다.
+    const skyLen = zFront - z0;
     // 보: 창 사이 기둥에서 앞으로 뻗는 세로 보와, 천창 끝에서 가로지르는 보.
     const beamX = [wins[0].at - wins[0].width / 2 - 0.2];
     for (let i = 1; i < wins.length; i++) beamX.push((wins[i - 1].at + wins[i - 1].width / 2 + wins[i].at - wins[i].width / 2) / 2);
     beamX.push(wins[wins.length - 1].at + wins[wins.length - 1].width / 2 + 0.2);
     for (const x of beamX) put(shell, box(0.2, 0.22, zFront - z0), white, [x, H - 0.11, (z0 + zFront) / 2], { cast: false });
-    for (const z of [z0 + 0.06, z0 + skyLen, z0 + skyLen + 2.6, z0 + skyLen + 5.2, z0 + skyLen + 7.8]) put(shell, box(W, 0.16, 0.16), white, [0, H - 0.08, z], { cast: false });
+    // 가로 보는 얕게 해서 유리를 덜 가린다.
+    for (let z = z0 + 0.06; z < zFront; z += 3.3) put(shell, box(W, 0.07, 0.12), white, [0, H - 0.035, z], { cast: false });
     // 천창: 뒤 벽의 창과 같은 자리·폭으로 하늘만 보인다.
     const roof = new THREE.Group();
     roof.position.set(0, 0, -D / 2);
@@ -1538,8 +1540,6 @@ export function buildRoom(scene: SceneDef): Room {
     for (const w of wins) {
       const gw = w.width - 0.1;
       addScenery(roof, () => new THREE.PlaneGeometry(gw, skyLen).rotateX(Math.PI / 2), [w.at, H - 0.004, VAULT.depth + skyLen / 2], w.at, gw, skyLen, true, SKY_ONLY_V);
-      for (let i = 1; i < 4; i++) put(shell, box(0.05, 0.05, skyLen), white, [w.at - gw / 2 + (gw * i) / 4, H - 0.03, z0 + skyLen / 2], { cast: false });
-      for (let i = 1; i < 6; i++) put(shell, box(gw, 0.05, 0.05), white, [w.at, H - 0.03, z0 + (skyLen * i) / 6], { cast: false });
     }
     // 매달린 등: 들보 방향으로 긴 선형 등. 기둥의 벽등과 같은 생김새(밝은 몸통, 금색 줄과 마개, 젖빛 막대)다. 밤에 켜진다.
     const shade = mat(0xe9e6dc, { rough: 0.5 });
