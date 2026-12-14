@@ -758,6 +758,7 @@ export function buildRoom(scene: SceneDef): Room {
   }
   const capMat = mat(PAL.wallCap, { rough: 0.95 });
   const trimMat = mat(PAL.wallTrim, { rough: 0.8 });
+  const vaultTopMat = mat(0xf6f5f0, { rough: 0.6 });
   const frames: Record<WallName, WallFrame> = {
     left: makeWallFrame('left'),
     back: makeWallFrame('back'),
@@ -848,8 +849,12 @@ export function buildRoom(scene: SceneDef): Room {
         const a = x - def.width / 2;
         const b = x + def.width / 2;
         piece(cursor, hi, y0, def.bottom);
-        put(g, vaultShell(def.bottom, a - cursor, 0, T), wallMat, [(cursor + a) / 2, 0, 0]);
-        put(g, vaultShell(def.bottom, hi - b, 0, T), wallMat, [(b + hi) / 2, 0, 0]);
+        put(g, vaultShell(def.bottom, a - cursor, 0, T, 0, 0.96), wallMat, [(cursor + a) / 2, 0, 0]);
+        put(g, vaultShell(def.bottom, hi - b, 0, T, 0, 0.96), wallMat, [(b + hi) / 2, 0, 0]);
+        // 창 꼭대기 틀을 기둥 위로도 이어, 벽 꼭대기가 한 가지 색 띠로 보이게 한다.
+        for (const [p0, p1] of [[cursor, a], [b, hi]]) {
+          if (p1 - p0 > 1e-3) put(g, vaultShell(def.bottom, p1 - p0, -0.012, T + 0.012, 0.95, 1), vaultTopMat, [(p0 + p1) / 2, 0, 0], { cast: false });
+        }
         buildVaultWindow(def, x, def.bottom, g, frame.live);
         if (def.sun) sunWindows.push(def);
         cursor = hi;
