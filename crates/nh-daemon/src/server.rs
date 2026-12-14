@@ -357,8 +357,13 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             shared.send_to(conn_id, reports_msg(shared));
             Ok(())
         }
-        ClientMsg::MarkReports { files, read, decided } => {
-            reports::mark(&shared.reports_dir, &files, read, decided).map_err(explain)?;
+        ClientMsg::MarkReports { files, read, decided, living } => {
+            if read.is_some() || decided.is_some() {
+                reports::mark(&shared.reports_dir, &files, read, decided).map_err(explain)?;
+            }
+            if let Some(living) = living {
+                reports::set_living(&shared.reports_dir, &files, living).map_err(explain)?;
+            }
             shared.broadcast(reports_msg(shared));
             Ok(())
         }

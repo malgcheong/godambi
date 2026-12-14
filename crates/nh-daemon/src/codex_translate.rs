@@ -45,6 +45,11 @@ impl CodexTranslator {
         self.interrupt_requested = true;
     }
 
+    /// Codex 는 턴 밖에서 도는 작업을 알려 주지 않는다.
+    pub fn background_tasks(&self) -> u32 {
+        0
+    }
+
     pub fn force_status(&mut self, status: MemberStatus) -> bool {
         if self.status == status {
             return false;
