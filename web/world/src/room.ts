@@ -1253,7 +1253,7 @@ export function buildRoom(scene: SceneDef): Room {
     return { def, geo };
   });
 
-  // 그림 질감: 벽에 든 창 모양 햇빛과, 젖은 바닥에 비친 창을 빛 판으로 덧그린다(낮에만 보인다).
+  // 그림 질감: 창으로 든 빛이 바닥에 떨어진 조각을 빛 판으로 덧그린다(낮에만 보인다). 벽에는 그리지 않는다.
   const lightDecals: Array<{ material: THREE.MeshBasicMaterial; gain: number; tint: THREE.Color }> = [];
   const sunPatch = lightMat(BARS ? paneLight() : paneLight(1, 1));
   // 밤에 켜지는 빛 판(등 아래 빛 웅덩이, 전구 빛무리). 세기는 applyMood 가 등 밝기에 맞춘다.
@@ -1265,11 +1265,6 @@ export function buildRoom(scene: SceneDef): Room {
   };
   if (SKIN && pool && sunBack) {
     lightDecals.push({ material: sunPatch, gain: 0.8, tint: new THREE.Color(1, 0.82, 0.58) });
-    // 왼쪽 벽: 뒤 창으로 든 해가 비스듬히 떨어진 조각 둘.
-    decal(live, leanPlane(1.7, 2.3, 0.7), sunPatch, [-W / 2 + 0.012, 1.55, -3.6], [0, Math.PI / 2, 0]);
-    decal(live, leanPlane(1.3, 1.7, 0.45), sunPatch, [-W / 2 + 0.012, 1.15, -1.85], [0, Math.PI / 2, 0]);
-    // 뒤 벽의 문 오른쪽에도 한 조각.
-    decal(live, leanPlane(1.25, 1.7, -0.45), sunPatch, [6.15, 1.2, -D / 2 + 0.012], [0, 0, 0]);
   }
 
   const sunDir = new THREE.Vector3();
@@ -1564,10 +1559,6 @@ export function buildRoom(scene: SceneDef): Room {
     }
     put(shell, box(0.035, 0.13, D + lz), trimMat, [W / 2 - 0.0175, 0.065, lz / 2], { cast: false });
     // 그림 질감: 오른쪽 창으로 든 빛이 바닥에 떨어진 조각(온수탕 자리는 비운다).
-    if (SKIN) {
-      // 오른쪽 벽: 창 사이 벽에 좁은 햇빛 조각.
-      for (const zc of [-1.4, 2.0]) decal(right, leanPlane(0.8, 1.9, 0.35), sunPatch, [zc, 1.45, 0.006], [0, 0, 0]);
-    }
     if (SKIN) for (const zc of [-3.1, 3.7]) decal(shell, leanPlane(rw - 0.2, 2.4, -0.8), sunPatch, [W / 2 - 1.9, 0.006, zc], [-Math.PI / 2, 0, Math.PI / 2]);
   }
   group.add(shell);

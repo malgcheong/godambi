@@ -1,5 +1,5 @@
 // 이름표와 말풍선. 3D 지점을 화면 좌표로 옮겨 HTML 로 그린다(한글이 또렷하게 나온다).
-// 말풍선끼리, 또는 남의 이름표와 겹치면 위로 밀어 올리고 가는 줄로 주인과 이어 준다.
+// 말풍선끼리, 또는 남의 이름표와 겹치면 옆으로 조금 비키거나 위로 밀어 올리고 가는 줄로 주인과 이어 준다.
 
 import { countdown, etaLine, etaOf, subscribeProgress } from './eta';
 import { growthLabel, growthOf, subscribeGrowth } from './growth';
@@ -361,34 +361,59 @@ export class Overlay {
       const half = entry.bubbleW / 2;
       // 화면 밖으로 나가지 않게 옆으로 비킨다(꼬리는 주인을 계속 가리킨다).
       const limit = Math.max(0, half - 14);
-      let cx = Math.min(viewW - EDGE - half, Math.max(EDGE + half, entry.x));
-      cx = Math.min(entry.x + limit, Math.max(entry.x - limit, cx));
+      const clampX = (x: number): number => {
+        const inView = Math.min(viewW - EDGE - half, Math.max(EDGE + half, x));
+        return Math.min(entry.x + limit, Math.max(entry.x - limit, inView));
+      };
       const base = entry.y - entry.wantTagUp - entry.tagH - GAP;
-      let up = 0;
       // 이미 밀려 올라가 있던 말풍선은 넉넉히 비어야 내려온다(경계에서 오르내리며 떨지 않게).
       const sticky = entry.wantUp > 0 ? 7 : 0;
-      for (let pass = 0; pass < 16; pass++) {
-        const box: Box = { left: cx - half, right: cx + half, top: base - up - entry.bubbleH, bottom: base - up };
-        let blocker: Box | null = null;
-        for (const other of placed) {
-          if (blocks(box, other, 3 + sticky, 5)) {
-            blocker = other;
-            break;
-          }
-        }
-        if (!blocker) {
-          for (const tagBox of tags) {
-            if (tagBox.owner !== entry && blocks(box, tagBox.box, 2 + sticky, 5)) {
-              blocker = tagBox.box;
+      // 가운데가 cx 일 때 위로 얼마나 올라가야 비는가.
+      const liftAt = (cx: number): number => {
+        let up = 0;
+        for (let pass = 0; pass < 16; pass++) {
+          const box: Box = { left: cx - half, right: cx + half, top: base - up - entry.bubbleH, bottom: base - up };
+          let blocker: Box | null = null;
+          for (const other of placed) {
+            if (blocks(box, other, 3 + sticky, 5)) {
+              blocker = other;
               break;
             }
           }
+          if (!blocker) {
+            for (const tagBox of tags) {
+              if (tagBox.owner !== entry && blocks(box, tagBox.box, 2 + sticky, 5)) {
+                blocker = tagBox.box;
+                break;
+              }
+            }
+          }
+          if (!blocker) break;
+          const next = base - (blocker.top - 5);
+          // 화면 위로 넘어가게 되면 더 올리지 않는다(겹치더라도 보이는 쪽이 낫다).
+          if (base - next - entry.bubbleH < EDGE || next <= up) break;
+          up = next;
         }
-        if (!blocker) break;
-        const next = base - (blocker.top - 5);
-        // 화면 위로 넘어가게 되면 더 올리지 않는다(겹치더라도 보이는 쪽이 낫다).
-        if (base - next - entry.bubbleH < EDGE || next <= up) break;
-        up = next;
+        return up;
+      };
+      // 제자리에서 위로만 비키면 높이 쌓인다. 옆으로 조금 비킨 자리도 재 보고 덜 올라가는 쪽을 고른다.
+      // 지금 쓰는 쪽은 넉넉히 봐줘서(12px) 두 자리 사이를 오가며 떨지 않게 한다.
+      const home = clampX(entry.x);
+      let cx = home;
+      let up = liftAt(home);
+      if (up > 0 && limit > 6) {
+        let best = up + (Math.abs(home - entry.x - entry.wantDx) < 4 ? -12 : 0);
+        for (const step of [-1, 1, -0.5, 0.5]) {
+          const x = clampX(entry.x + step * limit);
+          if (Math.abs(x - home) < 4) continue;
+          const u = liftAt(x);
+          const cost = u + Math.abs(x - home) * 0.3 + (Math.abs(x - entry.x - entry.wantDx) < 4 ? -12 : 0);
+          if (cost < best) {
+            best = cost;
+            cx = x;
+            up = u;
+          }
+        }
       }
       placed.push({ left: cx - half, right: cx + half, top: base - up - entry.bubbleH, bottom: base - up });
       entry.wantUp = up;
