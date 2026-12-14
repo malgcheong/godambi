@@ -12,8 +12,11 @@ const YAW = angle('yaw', 45);
 const PITCH = angle('pitch', 33);
 // 안에서 보기: 창 맞은편 벽 자리의 높은 곳(관람석)에서 원근으로 본다.
 // 방 앞 끝에서 눈까지의 거리. 주소의 `?eye=` 로 바꿔 볼 수 있다.
-const EYE_OUT = QUERY.has('eye') && Number.isFinite(Number(QUERY.get('eye'))) ? Number(QUERY.get('eye')) : 1.0;
-const EYE_DIP = 17 * (Math.PI / 180);
+const EYE_OUT = QUERY.has('eye') && Number.isFinite(Number(QUERY.get('eye'))) ? Number(QUERY.get('eye')) : 2.5;
+const num = (name: string, fallback: number): number => (QUERY.has(name) && Number.isFinite(Number(QUERY.get(name))) ? Number(QUERY.get(name)) : fallback);
+// 눈 높이(방 높이에 대한 비율)와 내려다보는 각도. `?eyeh=`, `?dip=` 로 바꿔 볼 수 있다.
+const EYE_HIGH = num('eyeh', 0.85);
+const EYE_DIP = num('dip', 19) * (Math.PI / 180);
 const EYE_WIDE = 84 * (Math.PI / 180);
 const TURN_YAW = 0.5;
 const TURN_UP = 0.3;
@@ -210,7 +213,7 @@ export class DioramaCamera {
   // 안에서 볼 때 눈의 자리와 기본으로 보는 방향(y 축 회전).
   private eyeSpot(out: THREE.Vector3): number {
     const b = this.bounds;
-    const y = Math.min(2.4, b.height * 0.7);
+    const y = b.height * EYE_HIGH;
     if (this.face === 'back') {
       out.set((b.minX + b.maxX) / 2, y, b.maxZ + EYE_OUT);
       return 0;
