@@ -48,7 +48,7 @@ function claudeState(engines: EngineInfo[] | null): { step: Step; text: string }
   return { step: 'now', text: 'Claude Code에 로그인했는지 알 수 없어요. 「설정」에서 확인해 주세요.' };
 }
 
-export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => void; onClose: () => void }) {
+export function Onboarding({ onOpenEngines, onTour, onClose }: { onOpenEngines: () => void; onTour: () => void; onClose: () => void }) {
   const engines = useStore((s) => s.engines);
   const connected = useStore((s) => s.connected);
   const [picked, setPicked] = useState<string | null>(null);
@@ -126,6 +126,9 @@ export function Onboarding({ onOpenEngines, onClose }: { onOpenEngines: () => vo
             </button>
           </div>
         )}
+        <button type="button" className="onb-tour" onClick={onTour}>
+          사용법 둘러보기
+        </button>
         {!away && (
           <div className="onb-foot">
             {ready && (

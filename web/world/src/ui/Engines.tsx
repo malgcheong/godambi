@@ -18,6 +18,7 @@ import { Icon } from './Icon';
 import { IN_APP, PhoneSection, RemoteSection, ServerListSection } from './Remote';
 import { previewStage, reducedMotion, setStageEnabled, stageEnabled } from './RouteStage';
 import { permCount, takeSettingsSection } from './macPerms';
+import { startTour } from './Tour';
 import { isLoopback } from '../servers';
 import { LOCAL_ACCOUNT_NAME, useStore, type EngineInfo, type EngineJob, type MacPermission, type MacPermissions, type UpdateInfo } from './state';
 
@@ -766,6 +767,10 @@ export function SettingsView() {
     <div className="sheet-body settings-view">
       <div className="sheet-head set-top">
         <h2>설정</h2>
+        <span className="grow" />
+        <button type="button" className="rooms-tidy" onClick={startTour}>
+          사용법 둘러보기
+        </button>
       </div>
       <div className="set-wrap">
         <nav className="set-rail" aria-label="설정 구역">

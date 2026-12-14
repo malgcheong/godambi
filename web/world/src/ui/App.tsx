@@ -13,6 +13,7 @@ import { Icon } from './Icon';
 import { Face, useFaces, useWantFaces } from './Face';
 import { RouteBar } from './RouteBar';
 import { PREVIEW_EVENT, RouteStage, afterHandoff } from './RouteStage';
+import { TOUR_EVENT, TOUR_STEPS, Tour } from './Tour';
 import { clearNotices, markAllRead, markToastRead, startNotify, toggleNotify, useNotices, useNotifyMode, usePresent, type NotifyMode } from './notify';
 import { UsageView } from './Usage';
 import { UsageTable } from './UsageTable';
@@ -444,6 +445,8 @@ export function App() {
   const [view, setView] = useState<'room' | 'reports' | 'notes' | 'usage' | 'settings'>('room');
   // 처음 쓰는 사람 안내를 닫았는지(이 기기에 기억한다).
   const [onboardingOff, setOnboardingOff] = useState(onboardingClosed);
+  // 사용법 둘러보기의 지금 단계(닫혀 있으면 null).
+  const [tour, setTour] = useState<number | null>(null);
   // 대화 판을 연다. 아이패드 폭에서는 떠 있던 리포트·사용량을 닫고 사무실로 돌아간다.
   const openPanel = (): void => {
     if (isTablet()) setView('room');
@@ -743,6 +746,23 @@ export function App() {
     setView(next);
     if (phone || (isTablet() && next !== 'room')) setOpen(false);
   };
+  // 사용법 둘러보기: 단계마다 그 단계의 화면으로 바꾸고, 세션이 있으면 대화 창을 열거나 닫는다.
+  const tourStep = (index: number): void => {
+    const step = TOUR_STEPS[index];
+    changeView(step.view);
+    if (step.panel === true && members.length > 0) {
+      if (!selectedId) select(members[0].id);
+      setOpen(true);
+    } else if (step.panel === false && (phone || narrow)) setOpen(false);
+    setTour(index);
+  };
+  const tourGo = useRef(tourStep);
+  tourGo.current = tourStep;
+  useEffect(() => {
+    const start = (): void => tourGo.current(0);
+    window.addEventListener(TOUR_EVENT, start);
+    return () => window.removeEventListener(TOUR_EVENT, start);
+  }, []);
   const decor = useDecor();
   const decorating = decor?.active ?? false;
   const selected = members.find((m) => m.id === selectedId) ?? null;
@@ -951,10 +971,21 @@ export function App() {
       {/* 세션이 없으면: 목록을 받은 뒤에는 처음 쓰는 법 카드, 그 전이거나 카드를 닫았으면 짧은 안내. */}
       {members.length === 0 && connected && view === 'room' && !decorating &&
         (helloReceived() && !onboardingOff ? (
-          <Onboarding onOpenEngines={() => changeView('settings')} onClose={() => setOnboardingOff(true)} />
+          <Onboarding onOpenEngines={() => changeView('settings')} onTour={() => tourStep(0)} onClose={() => setOnboardingOff(true)} />
         ) : (
           <FirstHint />
         ))}
+      {tour !== null && (
+        <Tour
+          index={tour}
+          hasSession={members.length > 0}
+          onStep={tourStep}
+          onClose={() => {
+            setTour(null);
+            changeView('room');
+          }}
+        />
+      )}
     </div>
     </Theme>
   );
