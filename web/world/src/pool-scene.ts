@@ -76,7 +76,7 @@ export const POOL_SCENE: SceneDef = {
     { id: 'ladder-back', kind: 'poolLadder', at: [4.6, -3.3] },
 
     // ---------- 쉬는 곳(앞 오른쪽): 바닥에 파묻은 구불구불한 온수탕. 앞 바닥에 맞게 가로로 눕혔다 ----------
-    { id: 'hot-tub', kind: 'hotTub', at: [3.4, 3.4], rot: 90 },
+    { id: 'hot-tub', kind: 'hotTub', at: [3.4, 3.45], rot: 90 },
 
     // ---------- 뒤 벽을 따라 ----------
     { id: 'bench-a', kind: 'bench', at: [-3.6, -4.92] },
