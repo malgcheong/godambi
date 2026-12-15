@@ -831,7 +831,7 @@ export function buildRoom(scene: SceneDef): Room {
     const v = Number(new URLSearchParams(location.search).get(key));
     return Number.isFinite(v) && v > 0 ? v : base;
   };
-  const FAR_SKY = { scale: skyParam('skyk', 0.6), flat: skyParam('skyf', 0.35) };
+  const FAR_SKY = { scale: skyParam('skyk', 1.5), flat: skyParam('skyf', 0.35) };
   const farSky = <M extends THREE.Material>(material: M): M => {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.farSkyShift = farSkyShift;
