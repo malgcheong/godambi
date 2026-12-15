@@ -823,15 +823,16 @@ export function buildRoom(scene: SceneDef): Room {
   // 천창에 깐 올려다본 하늘 그림들. 창밖 구름과 같은 빠르기로 흐른다.
   const zenithMaps: THREE.Texture[] = [];
   // 천창의 하늘을 천장 면에 붙은 그림이 아니라 먼 하늘로 보이게 한다: 그림 자리를 면 위의 자리가 아니라 눈에서 그 점을 보는 방향으로 정한다.
-  // 그러면 걸어도 구름이 천장에 붙어 따라 밀리지 않고, 창 쪽(낮은 하늘)으로 갈수록 구름이 작고 촘촘해져 멀리 떠 있는 것처럼 보인다.
+  // 그러면 걸어도 구름이 천장에 붙어 따라 밀리지 않고 멀리 떠 있는 것처럼 보인다.
   // 위에서 보는 직교 카메라에는 보는 방향이 하나뿐이라 원래 자리대로 그린다.
   const farSkyShift = { value: new THREE.Vector2() };
-  // 시안: 주소의 `?skyk=`(구름 크기. 클수록 작고 촘촘하다)·`?skyf=`(낮은 하늘이 눌리는 정도. 작을수록 많이 눌린다)로 바꿔 볼 수 있다.
+  // 시안: 주소의 `?skyk=`(구름 크기. 클수록 작고 촘촘하다)·`?skyf=`(판으로 볼 때 낮은 하늘이 눌리는 정도. 작을수록 많이 눌린다)로 바꿔 볼 수 있다.
   const skyParam = (key: string, base: number): number => {
     const v = Number(new URLSearchParams(location.search).get(key));
     return Number.isFinite(v) && v > 0 ? v : base;
   };
-  const FAR_SKY = { scale: skyParam('skyk', 1.5), flat: skyParam('skyf', 0.35) };
+  // `?skym=`(0 초과~1): 구름 층을 평평한 판(0 쪽)으로 볼지, 둥근 하늘(1)로 볼지. 판으로 보면 머리 위 구름이 크고 낮은 하늘 구름이 작아, 창에서 머리 위로 비스듬히 올라오는 판에 구름이 붙은 것처럼 보인다. 그래서 둥근 하늘로 본다.
+  const FAR_SKY = { scale: skyParam('skyk', 2.2), flat: skyParam('skyf', 0.35), dome: Math.min(1, skyParam('skym', 1)) };
   const farSky = <M extends THREE.Material>(material: M): M => {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.farSkyShift = farSkyShift;
@@ -847,7 +848,11 @@ varying vec3 vFarSkyPos;
 uniform vec2 farSkyShift;
 vec2 farSkyUv() {
   vec3 d = normalize(vFarSkyPos - cameraPosition);
-  vec2 q = d.xz / (max(d.y, 0.0) + ${FAR_SKY.flat.toFixed(3)});
+  float up = max(d.y, 0.0);
+  float out_ = max(length(d.xz), 1e-5);
+  // 판으로 본 거리와 둥근 하늘로 본 거리(올려다보는 각도에 비례)를 섞는다. 0.93 은 기준 자리(anchor)에서 둘이 같아지는 값이다.
+  float reach = mix(out_ / (up + ${FAR_SKY.flat.toFixed(3)}), atan(out_, up) * 0.93, ${FAR_SKY.dome.toFixed(3)});
+  vec2 q = d.xz / out_ * reach;
   // 구름 크기는 머리 위가 아니라 앞쪽(뒤 벽 쪽) 낮은 하늘을 기준으로 바꾼다. 머리 위를 기준으로 키우면 앞쪽 구름이 벽 너머로 밀려나 빈 하늘만 남는다.
   vec2 anchor = vec2(0.0, -0.9);
   return (q - anchor) * ${FAR_SKY.scale.toFixed(3)} + anchor * 0.7 + 0.5 + farSkyShift;
