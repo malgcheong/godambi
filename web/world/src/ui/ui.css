@@ -820,6 +820,10 @@ pre.code code { font: inherit; background: none; padding: 0; }
 .ui.phone .chat-meta { flex-wrap: wrap; row-gap: 6px; }
 .ui.phone .chat-detail { flex-basis: 100%; }
 .ui.phone .chat-scroll { padding: 12px 14px 8px; }
+/* 대화 내용을 오른쪽으로 밀어 판을 닫는다(swipeClose.ts). 위아래 스크롤만 브라우저에 맡기고 가로 몸짓은 받는다. */
+.ui.phone .chat-scroll { touch-action: pan-y; }
+/* 옆으로 넘기는 칸은 그 안에서 가로로도 넘긴다. */
+.ui.phone .chat-scroll pre, .ui.phone .chat-scroll table { touch-action: pan-x pan-y; }
 .ui.phone .bubble-mine { max-width: 90%; }
 .ui.phone .composer { gap: 8px; padding: 10px 10px calc(env(safe-area-inset-bottom) + 10px); }
 /* 붙인 사진이 있으면 윗변 폴라로이드 자리를 비운다. 위 줄이 .composer:has(> .polaroids) 의 위 여백을 덮어 사진이 글을 가렸다. */

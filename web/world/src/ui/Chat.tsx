@@ -567,7 +567,7 @@ export function ChatPanel({
 
   const pending = member.model_choice !== null && member.model !== null && !member.model.includes(member.model_choice);
   const tone = statusTone(member.status);
-  // 머리를 끌어 판을 닫는다(휴대폰은 아래로, 넓은 화면은 오른쪽으로).
+  // 밀어서 판을 닫는다(휴대폰은 머리를 아래로·오른쪽으로, 대화 내용을 오른쪽으로. 넓은 화면은 머리를 오른쪽으로).
   const swipe = useSwipeClose(phone, onClose);
 
   return (
@@ -628,7 +628,7 @@ export function ChatPanel({
           />
           <IconButton
             label="닫기"
-            tooltip={phone ? '대화 닫고 방으로(이름 줄을 아래로 끌어도 닫혀요)' : '대화 닫기(이름 줄을 오른쪽으로 끌어도 닫혀요)'}
+            tooltip={phone ? '대화 닫고 방으로(아래나 오른쪽으로 밀어도 닫혀요)' : '대화 닫기(이름 줄을 오른쪽으로 끌어도 닫혀요)'}
             variant="ghost"
             icon={<Icon name="close" />}
             onClick={onClose}
@@ -646,7 +646,10 @@ export function ChatPanel({
         ref={scroller}
         onScroll={onScroll}
         onWheel={touched}
-        onPointerDown={touched}
+        onPointerDown={(event) => {
+          touched();
+          swipe.onBodyPointerDown(event);
+        }}
         onTouchMove={touched}
         onKeyDown={touched}
       >
