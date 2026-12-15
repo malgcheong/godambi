@@ -24,6 +24,7 @@ pub const TEMPLATE: &str = "---\n\
 작성: 김하늘\n\
 날짜: 2026-11-18 14:32\n\
 요청: 일반 대화 모델을 A로 바꿨는데 B와 품질 비교해 줘\n\
+종류: 참고용\n\
 ---\n\
 \n\
 # 모델 A 대 B 응답 품질 비교\n\
@@ -120,6 +121,10 @@ pub fn list_with(dir: &Path, shelf: &Shelf) -> Vec<ReportInfo> {
         if let Some(living) = seen.living.get(&report.file) {
             report.living = *living;
         }
+        // 이어 쓰는 보고서는 치우지 않는다.
+        if report.living {
+            report.temp = false;
+        }
     }
     {
         let _guard = FILED_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -215,6 +220,7 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
             read: false,
             decided: false,
             living: field("종류").is_some_and(|kind| says_living(&kind)),
+            temp: temp_in(&fields),
             project: None,
             topic: None,
         });
@@ -741,6 +747,37 @@ pub fn resolve(dir: &Path, file: &str) -> Result<PathBuf> {
 /// 지운 리포트를 모아 두는 폴더(목록은 `_` 로 시작하는 폴더를 보지 않는다).
 pub const TRASH_DIR: &str = "_지운것";
 
+/// 머리말의 「종류」 가 확인용인가. 확인용 보고서(시안, 고치기 전·후 사진)는 사용자가 답해 반영이 끝나면 쓸모가 다한다.
+/// 적지 않았거나 다른 값이면 참고용으로 본다(모르는 것은 치우지 않는다).
+pub fn is_temp(dir: &Path, file: &str) -> bool {
+    let Ok(path) = resolve(dir, file) else { return false };
+    let head = read_head(&path, 8 * 1024);
+    let fields = if report_kind(&path) == Kind::Html { html_fields(&head) } else { front_matter(&head) };
+    temp_in(&fields)
+}
+
+/// 머리말 칸들에서 「종류」(옛 이름 「성격」)가 확인용인가. 옛 값 `임시` 도 받는다.
+fn temp_in(fields: &[(String, String)]) -> bool {
+    fields.iter().any(|(key, value)| (key == "종류" || key == "성격") && matches!(value.trim().to_lowercase().as_str(), "확인용" | "임시" | "temp" | "temporary"))
+}
+
+/// 사용자가 정할 것을 닫은 리포트 가운데 확인용인 것을 `_지운것` 으로 옮긴다. 옮긴 리포트의 경로를 돌려준다.
+pub fn tidy_decided(dir: &Path, files: &[String]) -> Vec<String> {
+    let mut moved = Vec::new();
+    // 사용자가 화면에서 이어 쓰는 보고서로 바꾼 것은 확인용이라 적혀 있어도 치우지 않는다.
+    let kept = load_seen(dir).living;
+    for file in files {
+        if !is_temp(dir, file) || kept.get(file).copied().unwrap_or(false) {
+            continue;
+        }
+        match trash(dir, file) {
+            Ok(_) => moved.push(file.clone()),
+            Err(e) => tracing::warn!(file, "확인용 보고서를 치우지 못했어요: {e}"),
+        }
+    }
+    moved
+}
+
 /// 리포트를 `_지운것/<같은 경로>` 로 옮긴다. 같은 이름이 있으면 뒤에 번호를 붙인다. 옮긴 곳을 돌려준다.
 pub fn trash(dir: &Path, file: &str) -> Result<PathBuf> {
     let mut from = resolve(dir, file)?;
@@ -848,6 +885,34 @@ mod tests {
         let to = trash(&dir, "2026-11/서비스-구조도/index.html").unwrap();
         assert!(to.join("근거").join("a.html").is_file());
         assert!(!month.join("서비스-구조도").exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn 정한_확인용_리포트만_치운다() {
+        let dir = std::env::temp_dir().join(format!("nh-report-kind-{}", std::process::id()));
+        let month = dir.join("2026-12");
+        std::fs::create_dir_all(month.join("시안")).unwrap();
+        std::fs::write(month.join("시안").join("index.html"), "<html><head><title>시안</title><meta name=\"nh-kind\" content=\"확인용\"></head></html>").unwrap();
+        std::fs::write(month.join("조사.html"), "<html><head><title>조사</title><meta name=\"nh-kind\" content=\"참고용\"></head></html>").unwrap();
+        std::fs::write(month.join("옛것.html"), "<html><head><title>옛것</title></head></html>").unwrap();
+        std::fs::write(month.join("글.md"), "---\n제목: 글\n성격: 임시\n---\n# 글\n").unwrap();
+        std::fs::write(month.join("양식.html"), "<html><head><meta name=\"nh-kind\" content=\"참고용 또는 확인용\"></head></html>").unwrap();
+        assert!(is_temp(&dir, "2026-12/시안/index.html") && is_temp(&dir, "2026-12/글.md"));
+        assert!(!is_temp(&dir, "2026-12/조사.html") && !is_temp(&dir, "2026-12/옛것.html") && !is_temp(&dir, "2026-12/양식.html"));
+        let shown: Vec<String> = list(&dir).into_iter().filter(|r| r.temp).map(|r| r.file).collect();
+        assert_eq!(shown.len(), 2, "목록에도 확인용이 실린다: {shown:?}");
+        std::fs::write(month.join("현황.md"), "---\n제목: 현황\n종류: 확인용\n---\n# 현황\n").unwrap();
+        set_living(&dir, &["2026-12/현황.md".to_owned()], true).unwrap();
+        assert!(list(&dir).iter().any(|r| r.file == "2026-12/현황.md" && r.living && !r.temp), "이어 쓰는 것으로 바꾸면 확인용이 아니다");
+        assert_eq!(tidy_decided(&dir, &["2026-12/현황.md".to_owned()]), Vec::<String>::new());
+        std::fs::remove_file(month.join("현황.md")).unwrap();
+        let all: Vec<String> = ["시안/index.html", "조사.html", "옛것.html", "글.md", "없음.md"].iter().map(|f| format!("2026-12/{f}")).collect();
+        assert_eq!(tidy_decided(&dir, &all), vec!["2026-12/시안/index.html".to_owned(), "2026-12/글.md".to_owned()]);
+        let mut left: Vec<String> = list(&dir).into_iter().map(|r| r.file).collect();
+        left.sort();
+        assert_eq!(left, vec!["2026-12/양식.html".to_owned(), "2026-12/옛것.html".to_owned(), "2026-12/조사.html".to_owned()]);
+        assert!(dir.join(TRASH_DIR).join("2026-12").join("시안").join("index.html").is_file());
         std::fs::remove_dir_all(&dir).ok();
     }
 

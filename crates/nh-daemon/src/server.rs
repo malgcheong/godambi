@@ -364,6 +364,13 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             if let Some(living) = living {
                 reports::set_living(&shared.reports_dir, &files, living).map_err(explain)?;
             }
+            // 확인용 보고서는 정할 것을 닫으면 쓸모가 다했으니 지운 것으로 옮긴다.
+            if decided == Some(true) {
+                let moved = reports::tidy_decided(&shared.reports_dir, &files);
+                if !moved.is_empty() {
+                    tracing::info!(?moved, "정한 확인용 보고서를 지운 것으로 옮겼어요");
+                }
+            }
             shared.broadcast(reports_msg(shared));
             Ok(())
         }

@@ -337,6 +337,7 @@ export function Ledger({ all, reports, projects, file, picking, picked, compact,
                             {isLiving(r) && <span className="fx-living">이어 씀</span>}
                             <span className="lg-title">{r.title}</span>
                             <span className="lg-ext">{/\.html?$/i.test(r.file) ? 'html' : 'md'}</span>
+                            {r.temp && <span className="lg-kind" title="답하면 휴지통으로 가요">확인용</span>}
                             <span className="lg-lead" aria-hidden="true" />
                             <span className="lg-when">{stamp.slice(5, 10)}</span>
                           </span>
