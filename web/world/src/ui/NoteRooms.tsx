@@ -22,6 +22,7 @@ const TIDY_KINDS: [string, string][] = [
   ['topic', '빈 주제'],
   ['stray', '쓰지 않는 기억 폴더'],
   ['dup', '겹친 기억'],
+  ['move', '다른 주제에 맞는 기억'],
 ];
 
 // 「정리」 판: 치울 만한 것을 체크 목록으로 보이고, 고른 것만 적용한다(지우지 않고 휴지통으로 옮긴다).
@@ -73,13 +74,16 @@ function TidyPanel({ onClose }: { onClose: () => void }) {
               {title} {rows.length}
             </div>
             {rows.map((i) => (
-              <label key={i.id} className="tidy-row">
-                <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
-                <span className="tidy-title" title={i.title}>
-                  {i.kind === 'stray' && i.title.length > 44 ? `…${i.title.slice(-42)}` : i.title}
-                </span>
-                <span className="tidy-detail">{i.detail}</span>
-              </label>
+              <div key={i.id}>
+                <label className="tidy-row">
+                  <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
+                  <span className="tidy-title" title={i.title}>
+                    {i.kind === 'stray' && i.title.length > 44 ? `…${i.title.slice(-42)}` : i.title}
+                  </span>
+                  <span className="tidy-detail">{i.detail}</span>
+                </label>
+                {i.why && <div className="tidy-why">{i.why}</div>}
+              </div>
             ))}
           </div>
         );

@@ -373,6 +373,7 @@ export interface TidyItem {
   title: string;
   detail: string;
   pick: boolean;
+  why?: string;
 }
 
 // 기억 폴더 하나: 서랍(주제마다 오래 남는 작업 폴더), 서랍 밖 구성원의 작업 폴더, 또는 여러 서랍이 같이 읽는 공용 층.
