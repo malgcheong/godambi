@@ -24,6 +24,7 @@ pub const TEMPLATE: &str = "---\n\
 작성: 김하늘\n\
 날짜: 2026-11-18 14:32\n\
 요청: 일반 대화 모델을 A로 바꿨는데 B와 품질 비교해 줘\n\
+종류: 보관\n\
 ---\n\
 \n\
 # 모델 A 대 B 응답 품질 비교\n\
@@ -120,6 +121,13 @@ pub fn list_with(dir: &Path, shelf: &Shelf) -> Vec<ReportInfo> {
         if let Some(living) = seen.living.get(&report.file) {
             report.living = *living;
         }
+        if let Some(temp) = seen.temp.get(&report.file) {
+            report.temp = *temp;
+        }
+        // 이어 쓰는 보고서는 보관이다(치우지 않는다).
+        if report.living {
+            report.temp = false;
+        }
     }
     {
         let _guard = FILED_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -215,6 +223,7 @@ fn collect(root: &Path, dir: &Path, depth: u32, out: &mut Vec<ReportInfo>) {
             read: false,
             decided: false,
             living: field("종류").is_some_and(|kind| says_living(&kind)),
+            temp: temp_in(&fields),
             project: None,
             topic: None,
         });
@@ -467,6 +476,9 @@ struct Seen {
     /// 리포트 → 사용자가 화면에서 정한 종류(이어 쓰는 보고서인가). 없으면 파일에 적힌 대로다.
     #[serde(default)]
     living: std::collections::BTreeMap<String, bool>,
+    /// 리포트 → 사용자가 화면에서 정한 종류(임시인가, 아니면 보관). 없으면 파일에 적힌 대로다.
+    #[serde(default)]
+    temp: std::collections::BTreeMap<String, bool>,
 }
 
 /// 표시 파일을 읽고 고쳐 쓰는 동안 잡는다.
@@ -548,6 +560,47 @@ pub fn set_living(dir: &Path, files: &[String], living: bool) -> Result<()> {
     // 지워진 리포트의 표시는 버린다.
     seen.living.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
     save_seen(dir, &seen).context("보고서 종류를 저장하지 못했어요")
+}
+
+/// 리포트들을 임시(`true`)·보관(`false`)으로 정한다. 파일에 적힌 것보다 이것이 먼저다.
+/// 임시로 바꾸면 이어 쓰는 보고서 표시는 내린다(이어 쓰는 보고서는 늘 보관이라서).
+pub fn set_temp(dir: &Path, files: &[String], temp: bool) -> Result<()> {
+    if files.is_empty() || files.len() > MAX_MARK {
+        bail!("한 번에 1~{MAX_MARK}개까지 바꿀 수 있어요");
+    }
+    let _guard = SEEN_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut seen = load_seen(dir);
+    for file in files {
+        if resolve(dir, file)?.is_file() {
+            seen.temp.insert(file.clone(), temp);
+            if temp {
+                seen.living.insert(file.clone(), false);
+            }
+        }
+    }
+    // 지워진 리포트의 표시는 버린다.
+    seen.temp.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
+    seen.living.retain(|file, _| resolve(dir, file).is_ok_and(|p| p.is_file()));
+    save_seen(dir, &seen).context("보고서 종류를 저장하지 못했어요")
+}
+
+/// 머리말 칸들에서 「종류」(옛 이름 「성격」)가 임시인가. 옛 값 `확인용` 도 받는다.
+/// 적지 않았거나 다른 값이면 보관으로 본다(모르는 것은 치우지 않는다).
+fn temp_in(fields: &[(String, String)]) -> bool {
+    fields.iter().any(|(key, value)| (key == "종류" || key == "성격") && matches!(value.trim().to_lowercase().as_str(), "임시" | "확인용" | "temp" | "temporary"))
+}
+
+/// 사용자가 정할 것을 닫은 리포트 가운데 임시인 것을 `_지운것` 으로 옮긴다. 옮긴 리포트의 경로를 돌려준다.
+pub fn tidy_decided(dir: &Path, files: &[String]) -> Vec<String> {
+    let temps: std::collections::BTreeSet<String> = list_with(dir, &Shelf::default()).into_iter().filter(|r| r.temp).map(|r| r.file).collect();
+    let mut moved = Vec::new();
+    for file in files.iter().filter(|file| temps.contains(*file)) {
+        match trash(dir, file) {
+            Ok(_) => moved.push(file.clone()),
+            Err(e) => tracing::warn!(file, "임시 보고서를 치우지 못했어요: {e}"),
+        }
+    }
+    moved
 }
 
 /// 머리말의 `종류:`(HTML 은 `nh-kind`)에 적힌 말이 이어 쓰는 보고서라는 뜻인가.
@@ -848,6 +901,42 @@ mod tests {
         let to = trash(&dir, "2026-11/서비스-구조도/index.html").unwrap();
         assert!(to.join("근거").join("a.html").is_file());
         assert!(!month.join("서비스-구조도").exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn 정한_임시_리포트만_치운다() {
+        let dir = std::env::temp_dir().join(format!("nh-report-kind-{}", std::process::id()));
+        let month = dir.join("2026-12");
+        std::fs::create_dir_all(month.join("시안")).unwrap();
+        std::fs::write(month.join("시안").join("index.html"), "<html><head><title>시안</title><meta name=\"nh-kind\" content=\"임시\"></head></html>").unwrap();
+        std::fs::write(month.join("조사.html"), "<html><head><title>조사</title><meta name=\"nh-kind\" content=\"보관\"></head></html>").unwrap();
+        std::fs::write(month.join("옛것.html"), "<html><head><title>옛것</title></head></html>").unwrap();
+        std::fs::write(month.join("글.md"), "---\n제목: 글\n성격: 확인용\n---\n# 글\n").unwrap();
+        std::fs::write(month.join("참고.md"), "---\n제목: 참고\n성격: 참고용\n---\n# 참고\n").unwrap();
+        std::fs::write(month.join("양식.html"), "<html><head><meta name=\"nh-kind\" content=\"임시 또는 보관\"></head></html>").unwrap();
+        let temps = || -> Vec<String> {
+            let mut files: Vec<String> = list(&dir).into_iter().filter(|r| r.temp).map(|r| r.file).collect();
+            files.sort();
+            files
+        };
+        assert_eq!(temps(), vec!["2026-12/글.md".to_owned(), "2026-12/시안/index.html".to_owned()], "임시라고 적은 것만 임시다(옛 말 확인용도)");
+        // 화면에서 바꾼 것이 파일에 적힌 것보다 먼저다.
+        set_temp(&dir, &["2026-12/옛것.html".to_owned()], true).unwrap();
+        set_temp(&dir, &["2026-12/글.md".to_owned()], false).unwrap();
+        assert_eq!(temps(), vec!["2026-12/시안/index.html".to_owned(), "2026-12/옛것.html".to_owned()]);
+        // 이어 쓰는 보고서로 바꾸면 보관이고, 다시 임시로 바꾸면 이어 쓰는 표시가 내려간다.
+        set_living(&dir, &["2026-12/옛것.html".to_owned()], true).unwrap();
+        assert!(list(&dir).iter().any(|r| r.file == "2026-12/옛것.html" && r.living && !r.temp));
+        assert_eq!(tidy_decided(&dir, &["2026-12/옛것.html".to_owned()]), Vec::<String>::new());
+        set_temp(&dir, &["2026-12/옛것.html".to_owned()], true).unwrap();
+        assert!(list(&dir).iter().any(|r| r.file == "2026-12/옛것.html" && !r.living && r.temp));
+        let all: Vec<String> = ["시안/index.html", "조사.html", "옛것.html", "글.md", "참고.md", "없음.md"].iter().map(|f| format!("2026-12/{f}")).collect();
+        assert_eq!(tidy_decided(&dir, &all), vec!["2026-12/시안/index.html".to_owned(), "2026-12/옛것.html".to_owned()]);
+        let mut left: Vec<String> = list(&dir).into_iter().map(|r| r.file).collect();
+        left.sort();
+        assert_eq!(left, vec!["2026-12/글.md".to_owned(), "2026-12/양식.html".to_owned(), "2026-12/조사.html".to_owned(), "2026-12/참고.md".to_owned()]);
+        assert!(dir.join(TRASH_DIR).join("2026-12").join("시안").join("index.html").is_file());
         std::fs::remove_dir_all(&dir).ok();
     }
 

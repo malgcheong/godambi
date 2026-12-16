@@ -357,12 +357,22 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             shared.send_to(conn_id, reports_msg(shared));
             Ok(())
         }
-        ClientMsg::MarkReports { files, read, decided, living } => {
+        ClientMsg::MarkReports { files, read, decided, living, temp } => {
             if read.is_some() || decided.is_some() {
                 reports::mark(&shared.reports_dir, &files, read, decided).map_err(explain)?;
             }
             if let Some(living) = living {
                 reports::set_living(&shared.reports_dir, &files, living).map_err(explain)?;
+            }
+            if let Some(temp) = temp {
+                reports::set_temp(&shared.reports_dir, &files, temp).map_err(explain)?;
+            }
+            // 임시 보고서는 정할 것을 닫으면 쓸모가 다했으니 지운 것으로 옮긴다.
+            if decided == Some(true) {
+                let moved = reports::tidy_decided(&shared.reports_dir, &files);
+                if !moved.is_empty() {
+                    tracing::info!(?moved, "정한 임시 보고서를 지운 것으로 옮겼어요");
+                }
             }
             shared.broadcast(reports_msg(shared));
             Ok(())

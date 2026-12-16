@@ -386,6 +386,10 @@ pub struct ReportInfo {
     /// 쓴 쪽이 머리말에 적고(`종류:`·`nh-kind`), 사용자가 화면에서 바꾸면 그쪽이 먼저다.
     #[serde(default)]
     pub living: bool,
+    /// 종류가 임시인가(보고 답하면 쓸모가 다하는 시안·전후 사진). 아니면 보관이다(두고 다시 본다).
+    /// 임시 보고서는 「정했어요」 로 닫으면 지운 것으로 옮긴다. 이어 쓰는 보고서면 거짓이다.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub temp: bool,
     /// 이 리포트가 든 프로젝트(서랍 열쇠). 어느 서랍 것인지 모르면 없다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
@@ -1216,7 +1220,7 @@ pub enum ClientMsg {
     ListReports,
     /// 리포트 하나의 본문을 달라.
     GetReport { file: String },
-    /// 리포트에 읽음·정함 표시를 적고 종류(`living`: 이어 쓰는 보고서인가)를 정한다. `None` 인 것은 그대로 둔다.
+    /// 리포트에 읽음·정함 표시를 적고 종류(`temp`: 임시인가 보관인가, `living`: 이어 쓰는 보고서인가)를 정한다. `None` 인 것은 그대로 둔다.
     /// 답은 새 [`ServerMsg::Reports`](모든 화면에).
     MarkReports {
         files: Vec<String>,
@@ -1226,6 +1230,8 @@ pub enum ClientMsg {
         decided: Option<bool>,
         #[serde(default)]
         living: Option<bool>,
+        #[serde(default)]
+        temp: Option<bool>,
     },
     /// 리포트를 다른 프로젝트·주제로 옮긴다. `None` 인 것은 그대로 둔다. `project` 가 빈 글이면 어느 프로젝트에도 넣지 않는다.
     /// 답은 새 [`ServerMsg::Reports`](모든 화면에).
