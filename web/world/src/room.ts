@@ -1660,15 +1660,7 @@ vec2 farSkyUv() {
         }
       }
     }
-    // 천창이 젖은 바닥에 비치면 앞 바닥에 푸른 세로 줄이 선다. 거울 그림을 그릴 때만 천창을 숨긴다.
-    if (wet) {
-      const render = wet.onBeforeRender;
-      wet.onBeforeRender = function (...args) {
-        roof.visible = false;
-        render.apply(this, args);
-        roof.visible = true;
-      };
-    }
+    // 천창은 젖은 바닥에 그대로 비친다. 낮에는 앞 바닥이 하늘색으로 물든다(2026-12-16 청우 결정).
     // 매달린 등: 들보 방향으로 긴 선형 등. 기둥의 벽등과 같은 생김새(밝은 몸통, 금색 줄과 마개, 젖빛 막대)다. 밤에 켜진다.
     const shade = mat(0xe9e6dc, { rough: 0.5 });
     const cord = new THREE.MeshStandardMaterial({ color: 0xa29889, roughness: 0.6, metalness: 0.12, emissive: 0x766c60 });
