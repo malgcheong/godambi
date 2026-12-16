@@ -11,7 +11,7 @@ import { BASE } from './Attachments';
 import { Icon } from './Icon';
 import { Ledger } from './Ledger';
 import { Markdown } from './Markdown';
-import { REPORT_DRAG_TYPE, isLiving, isPending, isUnread, openChatWith, reportPreText, setDragging, taskOfReport, useStore, type FileEntry, type ReportInfo } from './state';
+import { REPORT_DRAG_TYPE, isLiving, isUnread, openChatWith, reportPreText, setDragging, taskOfReport, useStore, type FileEntry, type ReportInfo } from './state';
 
 type Kind = 'image' | 'video' | 'audio' | 'html' | 'markdown' | 'text' | 'pdf' | 'other';
 
@@ -123,28 +123,24 @@ function savedShape(): Shape {
   }
 }
 
-// 보고서 종류로 거르기: 전부 / 확인용(답하면 치움) / 참고용(두고 다시 봄) / 이어 쓰는 것(계속 고쳐 감). 보는 사람 브라우저에만 기억한다.
-type KindPick = 'all' | 'temp' | 'once' | 'living';
+// 보고서 종류로 거르기: 전부 / 이어 쓰는 것(계속 고쳐 감) / 한 번 쓰는 것. 보는 사람 브라우저에만 기억한다.
+type KindPick = 'all' | 'living' | 'once';
 const KIND_PICKS = [
-  ['all', '전체', '종류를 가리지 않고 보기'],
-  ['temp', '확인용', '보고 답하면 끝나는 보고서만 보기'],
-  ['once', '참고용', '두고 다시 보는 보고서만 보기'],
-  ['living', '이어 쓰는', '계속 고쳐 가며 이어 쓰는 보고서만 보기'],
+  ['all', '전체'],
+  ['living', '이어 쓰는'],
+  ['once', '한 번 쓰는'],
 ] as const;
 const KIND_KEY = 'nh.files.kind';
 function savedKind(): KindPick {
   try {
     const saved = localStorage.getItem(KIND_KEY);
-    return saved === 'living' || saved === 'once' || saved === 'temp' ? saved : 'all';
+    return saved === 'living' || saved === 'once' ? saved : 'all';
   } catch {
     return 'all';
   }
 }
-function pickOf(report: ReportInfo): Exclude<KindPick, 'all'> {
-  return isLiving(report) ? 'living' : report.temp ? 'temp' : 'once';
-}
 function inKind(report: ReportInfo, kind: KindPick): boolean {
-  return kind === 'all' || pickOf(report) === kind;
+  return kind === 'all' || isLiving(report) === (kind === 'living');
 }
 
 // 두 제목이 같은 글인가(빈칸·문장부호·대소문자는 무시).
@@ -313,9 +309,8 @@ export function Files() {
     [reports, only, kindPick, file],
   );
   const kindCount = useMemo(() => {
-    const count = { all: reports.length, temp: 0, once: 0, living: 0 };
-    for (const r of reports) count[pickOf(r)] += 1;
-    return count;
+    const living = reports.filter(isLiving).length;
+    return { all: reports.length, living, once: reports.length - living };
   }, [reports]);
   const pickKind = (next: KindPick): void => {
     setKindPick(next);
@@ -557,7 +552,6 @@ export function Files() {
         <span className="report-meta">
           {picking && <span className="fx-pick">{on && <Icon name="check" size={13} />}</span>}
           <span>{whenLabel(r)}</span>
-          {r.temp && <span title="답하면 휴지통으로 가요">확인용</span>}
         </span>
       </button>
     );
@@ -625,14 +619,14 @@ export function Files() {
             {inInbox && <b className="fx-here">받은 파일</b>}
             {feed && reports.length > 0 && (
               <div className="fx-only" role="group" aria-label="필터">
-                {(kindCount.living > 0 || kindCount.temp > 0 || kindPick !== 'all') &&
-                  KIND_PICKS.map(([key, label, hint]) => (
+                {(kindCount.living > 0 || kindPick !== 'all') &&
+                  KIND_PICKS.map(([key, label]) => (
                     <button
                       key={key}
                       type="button"
                       className={`filter-chip ${kindPick === key ? 'on' : ''}`}
                       aria-pressed={kindPick === key}
-                      title={hint}
+                      title={key === 'living' ? '계속 고쳐 가며 이어 쓰는 보고서만 보기' : key === 'once' ? '한 번 쓰고 끝난 보고서만 보기' : '종류를 가리지 않고 보기'}
                       onClick={() => pickKind(key)}
                     >
                       {key === 'living' && <Icon name="refresh" size={12} />}
@@ -930,35 +924,18 @@ export function Files() {
                       <span>{isUnread(report) ? '읽음으로' : '안 읽음으로'}</span>
                     </button>
                   )}
-                  {report && isPending(report) && (
-                    <button
-                      type="button"
-                      className="fx-action"
-                      title={report.temp ? '정할 것을 정했어요. 확인용 보고서라 지운 파일로 옮겨요' : '정할 것을 정했어요'}
-                      aria-label="정했어요"
-                      disabled={!connected}
-                      onClick={() => {
-                        bridge.send({ type: 'mark_reports', files: [report.file], decided: true });
-                        // 확인용 보고서는 정하면 지운 파일로 옮겨지니 목록으로 돌아간다.
-                        if (report.temp) setFile(null);
-                      }}
-                    >
-                      <Icon name="check" size={15} />
-                      <span>정했어요</span>
-                    </button>
-                  )}
                   {report && report.living !== undefined && (
                     <button
                       type="button"
                       className={`fx-action ${isLiving(report) ? 'on' : ''}`}
-                      title={isLiving(report) ? '계속 고쳐 가는 보고서예요. 누르면 이어 쓰지 않는 보고서로 바꿔요' : report.temp ? '보고 답하면 끝나는 보고서예요. 누르면 이어 쓰는 보고서로 바꿔요' : '두고 다시 보는 보고서예요. 누르면 이어 쓰는 보고서로 바꿔요'}
-                      aria-label={isLiving(report) ? '이어 쓰지 않는 보고서로' : '이어 쓰는 보고서로'}
+                      title={isLiving(report) ? '계속 고쳐 가는 보고서예요. 누르면 한 번 쓰는 보고서로 바꿔요' : '한 번 쓰고 끝난 보고서예요. 누르면 이어 쓰는 보고서로 바꿔요'}
+                      aria-label={isLiving(report) ? '한 번 쓰는 보고서로' : '이어 쓰는 보고서로'}
                       aria-pressed={isLiving(report)}
                       disabled={!connected}
                       onClick={() => bridge.send({ type: 'mark_reports', files: [report.file], living: !isLiving(report) })}
                     >
                       <Icon name="refresh" size={15} />
-                      <span>{isLiving(report) ? '이어 쓰는 보고서' : report.temp ? '확인용 보고서' : '참고용 보고서'}</span>
+                      <span>{isLiving(report) ? '이어 쓰는 보고서' : '한 번 쓰는 보고서'}</span>
                     </button>
                   )}
                   {writer && (

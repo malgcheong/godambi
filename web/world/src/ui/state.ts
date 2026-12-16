@@ -407,8 +407,6 @@ export interface ReportInfo {
   decided?: boolean;
   /** 계속 고쳐 가며 이어 쓰는 보고서인가(아니면 한 번 쓰는 보고서). 옛 데몬은 보내지 않는다. */
   living?: boolean;
-  /** 확인용인가(보고 답하면 쓸모가 다하는 시안·전후 사진). 옛 데몬은 보내지 않는다. */
-  temp?: boolean;
   /** 이 리포트가 든 프로젝트(서랍 열쇠). 모르면 없다. 옛 데몬은 보내지 않는다. */
   project?: string | null;
   /** 프로젝트 안에서 묶는 주제(보통 쓴 세션의 이름). */

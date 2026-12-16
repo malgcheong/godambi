@@ -2973,7 +2973,6 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .lg-row.unread .lg-title { font-weight: 800; }
 .lg-ext { flex: none; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; font-weight: 700; color: var(--dim); }
 .lg-lead { flex: 1 1 24px; min-width: 16px; border-bottom: 1px dotted color-mix(in srgb, var(--ink) 30%, transparent); transform: translateY(-4px); }
-.lg-kind { flex: none; font-size: 11px; color: var(--dim); }
 .lg-when { flex: none; font-size: var(--t-xs); color: var(--dim); font-variant-numeric: tabular-nums; }
 .lg-summary { grid-column: 2; font-size: var(--t-sm); color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lg-move { max-width: 190px; }

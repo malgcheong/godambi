@@ -386,9 +386,6 @@ pub struct ReportInfo {
     /// 쓴 쪽이 머리말에 적고(`종류:`·`nh-kind`), 사용자가 화면에서 바꾸면 그쪽이 먼저다.
     #[serde(default)]
     pub living: bool,
-    /// 종류가 확인용인가(보고 답하면 쓸모가 다하는 시안·전후 사진). 「정했어요」 로 닫으면 지운 것으로 옮긴다. 이어 쓰는 보고서면 거짓이다.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub temp: bool,
     /// 이 리포트가 든 프로젝트(서랍 열쇠). 어느 서랍 것인지 모르면 없다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
