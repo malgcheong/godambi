@@ -923,12 +923,12 @@ export function Files() {
                       <span>{isUnread(report) ? '읽음으로' : '안 읽음으로'}</span>
                     </button>
                   )}
-                  {report && isPending(report) && (
+                  {report && (isPending(report) || isTemp(report)) && (
                     <button
                       type="button"
                       className="fx-action"
-                      title={isTemp(report) ? '정할 것을 정했어요. 임시 보고서라 지운 파일로 옮겨요' : '정할 것을 정했어요'}
-                      aria-label="정했어요"
+                      title={!isPending(report) ? '다 봤어요. 임시 보고서라 지운 파일로 옮겨요' : isTemp(report) ? '정할 것을 정했어요. 임시 보고서라 지운 파일로 옮겨요' : '정할 것을 정했어요'}
+                      aria-label={isPending(report) ? '정했어요' : '확인했어요'}
                       disabled={!connected}
                       onClick={() => {
                         bridge.send({ type: 'mark_reports', files: [report.file], decided: true });
@@ -937,7 +937,7 @@ export function Files() {
                       }}
                     >
                       <Icon name="check" size={15} />
-                      <span>정했어요</span>
+                      <span>{isPending(report) ? '정했어요' : '확인했어요'}</span>
                     </button>
                   )}
                   {report && report.living !== undefined && (
