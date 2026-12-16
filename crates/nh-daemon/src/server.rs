@@ -302,21 +302,26 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
         }
         ClientMsg::ListTidy => {
             let scene = tidy_scene(shared);
-            let prompt = crate::memory_tidy::dup_prompt(&scene.folders);
-            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&scene, &[]), scanning: prompt.is_some(), last: crate::memory_tidy::last(&shared.data_dir) });
-            if let Some(prompt) = prompt {
+            let dup_prompt = crate::memory_tidy::dup_prompt(&scene.folders);
+            let move_prompt = crate::memory_tidy::move_prompt(&scene.folders);
+            let scanning = dup_prompt.is_some() || move_prompt.is_some();
+            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&scene, &Default::default()), scanning, last: crate::memory_tidy::last(&shared.data_dir) });
+            if scanning {
                 let shared = shared.clone();
                 tokio::spawn(async move {
-                    // 겹친 기억은 모델이 찾는다. 실패하면 나머지 제안만 둔다.
-                    let dups = match crate::oneshot::ask(&shared, crate::router::MODEL, &prompt).await.and_then(|a| crate::memory_tidy::parse_dups(&a, &scene.folders)) {
-                        Ok(dups) => dups,
-                        Err(e) => {
-                            tracing::warn!("겹친 기억을 찾지 못했어요: {e:#}");
-                            Vec::new()
-                        }
+                    // 겹친 기억과 다른 주제에 맞는 기억은 모델이 찾는다. 실패한 쪽은 비워 두고 나머지 제안만 둔다.
+                    let dups = async {
+                        let prompt = dup_prompt?;
+                        crate::oneshot::ask(&shared, crate::router::MODEL, &prompt).await.and_then(|a| crate::memory_tidy::parse_dups(&a, &scene.folders)).map_err(|e| tracing::warn!("겹친 기억을 찾지 못했어요: {e:#}")).ok()
                     };
-                    crate::memory_tidy::remember(dups.clone());
-                    shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(&shared), &dups), scanning: false, last: crate::memory_tidy::last(&shared.data_dir) });
+                    let moves = async {
+                        let prompt = move_prompt?;
+                        crate::oneshot::ask(&shared, crate::router::MODEL, &prompt).await.and_then(|a| crate::memory_tidy::parse_moves(&a, &scene.folders)).map_err(|e| tracing::warn!("다른 주제에 맞는 기억을 찾지 못했어요: {e:#}")).ok()
+                    };
+                    let (dups, moves) = tokio::join!(dups, moves);
+                    let found = crate::memory_tidy::Found { dups: dups.unwrap_or_default(), moves: moves.unwrap_or_default() };
+                    crate::memory_tidy::remember(found.clone());
+                    shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(&shared), &found), scanning: false, last: crate::memory_tidy::last(&shared.data_dir) });
                 });
             }
             Ok(())
@@ -327,25 +332,33 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             }
             let home = memory::claude_home().ok_or_else(|| "Claude 설정 폴더를 찾지 못했어요".to_owned())?;
             let scene = tidy_scene(shared);
-            let dups = crate::memory_tidy::remembered();
+            let found = crate::memory_tidy::remembered();
             let readers = memory::readers(&shared.members());
-            let (done, failed) = crate::memory_tidy::apply(&scene, &dups, &ids, (crate::store::now_ms() / 1000) as u64, |folder, file| {
-                memory::remove(&home, &shared.data_dir, &readers, &scene.drawers, folder, file)
-            });
+            let (done, failed) = crate::memory_tidy::apply(
+                &scene,
+                &found,
+                &ids,
+                (crate::store::now_ms() / 1000) as u64,
+                |folder, file| memory::remove(&home, &shared.data_dir, &readers, &scene.drawers, folder, file),
+                |from, file, to| memory::relocate(&home, &readers, &scene.drawers, from, file, to),
+            );
             tracing::info!(done, failed = failed.len(), "기억 정리를 적용했어요");
             shared.broadcast(ServerMsg::Memories { folders: memory_folders(shared) });
             shared.broadcast(reports_msg(shared));
             shared.send_to(conn_id, ServerMsg::TidyApplied { done, failed });
-            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(shared), &dups), scanning: false, last: crate::memory_tidy::last(&shared.data_dir) });
+            shared.send_to(conn_id, ServerMsg::Tidy { items: crate::memory_tidy::items(&tidy_scene(shared), &found), scanning: false, last: crate::memory_tidy::last(&shared.data_dir) });
             Ok(())
         }
         ClientMsg::UndoTidy { stamp } => {
             let home = memory::claude_home().ok_or_else(|| "Claude 설정 폴더를 찾지 못했어요".to_owned())?;
             let readers = memory::readers(&shared.members());
-            let (done, failed) = crate::memory_tidy::undo(&shared.data_dir, stamp, |folder, file| {
-                // 주제가 방금 목록에 돌아왔을 수 있으니 그때그때 다시 읽는다.
-                memory::restore(&home, &shared.data_dir, &readers, &crate::drawer::load(&shared.data_dir), folder, file)
-            });
+            // 주제가 방금 목록에 돌아왔을 수 있으니 그때그때 다시 읽는다.
+            let (done, failed) = crate::memory_tidy::undo(
+                &shared.data_dir,
+                stamp,
+                |folder, file| memory::restore(&home, &shared.data_dir, &readers, &crate::drawer::load(&shared.data_dir), folder, file),
+                |from, file, to| memory::relocate(&home, &readers, &crate::drawer::load(&shared.data_dir), from, file, to),
+            );
             tracing::info!(stamp, done, failed = failed.len(), "기억 정리를 되돌렸어요");
             shared.broadcast(ServerMsg::Memories { folders: memory_folders(shared) });
             shared.broadcast(reports_msg(shared));

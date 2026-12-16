@@ -26,6 +26,7 @@ const TIDY_KINDS: [string, string][] = [
 ];
 
 // 「정리」 판: 치울 만한 것을 체크 목록으로 보이고, 고른 것만 적용한다(지우지 않고 휴지통으로 옮긴다).
+// 「다른 주제에 맞는 기억」 은 휴지통이 아니라 그 주제로 옮기고, 왜 그렇게 봤는지 한 줄을 아래에 보인다.
 function TidyPanel({ onClose }: { onClose: () => void }) {
   const tidy = useStore((s) => s.tidy);
   const done = useStore((s) => s.tidyDone);
@@ -56,7 +57,7 @@ function TidyPanel({ onClose }: { onClose: () => void }) {
     <div className="tidy">
       <div className="rooms-pop-head">
         <b>정리</b>
-        {tidy?.scanning && <span className="dim">겹친 기억 찾는 중</span>}
+        {tidy?.scanning && <span className="dim">찾는 중</span>}
         {done && <span className="dim">{done.done}개 {done.undone ? '되돌림' : '정리함'}{done.failed.length ? ` · ${done.failed.length}개 실패` : ''}</span>}
         <span className="grow" />
         <button type="button" className="rooms-close" onClick={onClose}>
@@ -96,7 +97,7 @@ function TidyPanel({ onClose }: { onClose: () => void }) {
       {items.length > 0 && (
         <div className="nm-foot">
           <Button label={`${chosen.length}개 적용`} variant="primary" isDisabled={!connected || chosen.length === 0} onClick={apply} />
-          <span className="manual-note">휴지통(memory-trash)으로 옮겨요.</span>
+          {chosen.some((i) => i.kind !== 'move') && <span className="manual-note">휴지통(memory-trash)으로 옮겨요.</span>}
         </div>
       )}
       {last && (

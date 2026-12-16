@@ -415,6 +415,56 @@ pub fn restore(home: &Path, data_dir: &Path, readers: &[Reader], drawers: &Drawe
     Ok(())
 }
 
+/// 기억 하나를 다른 기억 폴더로 옮긴다(기억 정리의 「다른 주제에 맞는 기억」). 파일을 옮기고,
+/// 목차에서 그 파일을 가리키던 줄도 옮긴다. 목차에 줄이 없던 기억이면 받는 쪽 목차에 줄을 새로 적는다.
+/// 받는 쪽에 같은 이름의 기억이 있으면 덮어쓰지 않는다. 되돌리기는 방향을 바꿔 한 번 더 부르면 된다.
+pub fn relocate(home: &Path, readers: &[Reader], drawers: &Drawers, from: &str, file: &str, to: &str) -> Result<()> {
+    if file == INDEX {
+        bail!("목차는 옮길 수 없어요");
+    }
+    if from == to {
+        bail!("같은 기억 폴더예요");
+    }
+    let (dir, path) = path_of(home, readers, drawers, from, file)?;
+    let Some(target) = sources(home, readers, drawers).into_iter().find(|s| s.key == to) else {
+        bail!("옮길 기억 폴더가 없어요");
+    };
+    let dest = target.dir.join(format!("{file}.md"));
+    if dest.exists() {
+        bail!("받는 주제에 같은 이름의 기억이 이미 있어요");
+    }
+    let link = format!("({file}.md)");
+    let index = dir.join(format!("{INDEX}.md"));
+    let text = std::fs::read_to_string(&index).unwrap_or_default();
+    let mut lines: Vec<String> = text.lines().filter(|line| line.contains(&link)).map(str::to_owned).collect();
+    if lines.is_empty() {
+        let head = front_matter(&read_head(&path, 64 * 1024));
+        let get = |key: &str| head.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).filter(|v| !v.is_empty());
+        let title = get("name").unwrap_or_else(|| file.to_owned());
+        lines.push(match get("description") {
+            Some(description) => format!("- [{title}]({file}.md) — {description}"),
+            None => format!("- [{title}]({file}.md)"),
+        });
+    }
+    std::fs::create_dir_all(&target.dir)?;
+    std::fs::rename(&path, &dest).with_context(|| format!("기억 `{file}` 파일을 옮기지 못했어요"))?;
+
+    if text.contains(&link) {
+        let mut kept: String = text.lines().filter(|line| !line.contains(&link)).collect::<Vec<_>>().join("\n");
+        if text.ends_with('\n') && !kept.is_empty() {
+            kept.push('\n');
+        }
+        std::fs::write(&index, kept).context("목차에서 줄을 빼지 못했어요")?;
+    }
+    let index = target.dir.join(format!("{INDEX}.md"));
+    let now = std::fs::read_to_string(&index).unwrap_or_default();
+    if !now.contains(&link) {
+        let gap = if now.is_empty() || now.ends_with('\n') { "" } else { "\n" };
+        std::fs::write(&index, format!("{now}{gap}{}\n", lines.join("\n"))).context("받는 주제의 목차에 줄을 적지 못했어요")?;
+    }
+    Ok(())
+}
+
 /// 세션이 스스로 치운 기억(메모리 폴더 옆 `memory-trash/`, 기억 정리 운동이 시키는 곳)을
 /// 노트 화면이 치운 것과 같은 `<데이터 폴더>/memory-trash/<폴더>/<파일>.<초>.md` 로 옮긴다. 옮긴 파일 수를 돌려준다.
 pub fn sweep_trash(home: &Path, data_dir: &Path, cwd: &str) -> Result<usize> {
@@ -641,6 +691,47 @@ mod tests {
         remove(&home, &data, &members, &drawers, "layer:sudal", "p").unwrap();
         assert!(!layer.join("p.md").exists());
 
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn 기억을_다른_주제로_옮기고_되돌린다() {
+        let root = std::env::temp_dir().join(format!("nh-memory-test-{}", uuid::Uuid::new_v4()));
+        let home = root.join("claude");
+        let drawer = |key: &str| crate::drawer::Drawer { key: key.into(), name: key.into(), description: String::new(), cwd: format!("/w/{key}").into() };
+        let drawers = Drawers { drawers: vec![drawer("ops"), drawer("house")], layers: Vec::new() };
+        let (ops, house) = (folder_key("/w/ops"), folder_key("/w/house"));
+        let (a, b) = (memory_dir(&home, &ops), memory_dir(&home, &house));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(a.join("MEMORY.md"), "- [식단](meal.md) — 식단\n- [보증금](rent.md) — 보증금 약속\n").unwrap();
+        std::fs::write(a.join("meal.md"), "식단\n").unwrap();
+        std::fs::write(a.join("rent.md"), "보증금\n").unwrap();
+        std::fs::write(a.join("loose.md"), "---\nname: loose\ndescription: 목차에 없던 것\n---\n").unwrap();
+        std::fs::write(b.join("MEMORY.md"), "- [계약](deal.md) — 계약").unwrap();
+        std::fs::write(b.join("deal.md"), "계약\n").unwrap();
+        std::fs::write(b.join("meal.md"), "다른 식단\n").unwrap();
+
+        relocate(&home, &[], &drawers, &ops, "rent", &house).unwrap();
+        assert!(!a.join("rent.md").exists() && std::fs::read_to_string(b.join("rent.md")).unwrap() == "보증금\n");
+        assert_eq!(std::fs::read_to_string(a.join("MEMORY.md")).unwrap(), "- [식단](meal.md) — 식단\n");
+        assert_eq!(std::fs::read_to_string(b.join("MEMORY.md")).unwrap(), "- [계약](deal.md) — 계약\n- [보증금](rent.md) — 보증금 약속\n");
+        // 같은 이름이 있으면 덮어쓰지 않고, 없는 폴더·같은 폴더·목차는 거절한다.
+        assert!(relocate(&home, &[], &drawers, &ops, "meal", &house).is_err());
+        assert_eq!(std::fs::read_to_string(b.join("meal.md")).unwrap(), "다른 식단\n");
+        assert!(a.join("meal.md").is_file());
+        assert!(relocate(&home, &[], &drawers, &ops, "meal", "-nowhere").is_err());
+        assert!(relocate(&home, &[], &drawers, &ops, "meal", &ops).is_err());
+        assert!(relocate(&home, &[], &drawers, &ops, INDEX, &house).is_err());
+        assert!(relocate(&home, &[], &drawers, &ops, "../x", &house).is_err());
+        // 목차에 없던 기억은 받는 쪽 목차에 줄을 새로 적는다.
+        relocate(&home, &[], &drawers, &ops, "loose", &house).unwrap();
+        assert!(std::fs::read_to_string(b.join("MEMORY.md")).unwrap().ends_with("- [loose](loose.md) — 목차에 없던 것\n"));
+        // 되돌리기: 방향을 바꿔 한 번 더.
+        relocate(&home, &[], &drawers, &house, "rent", &ops).unwrap();
+        assert!(a.join("rent.md").is_file() && !b.join("rent.md").exists());
+        assert_eq!(std::fs::read_to_string(a.join("MEMORY.md")).unwrap(), "- [식단](meal.md) — 식단\n- [보증금](rent.md) — 보증금 약속\n");
+        assert!(!std::fs::read_to_string(b.join("MEMORY.md")).unwrap().contains("rent.md"));
         std::fs::remove_dir_all(&root).ok();
     }
 

@@ -264,14 +264,17 @@ pub struct TidyLast {
 /// 기억 정리 제안 하나.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TidyItem {
-    /// 적용할 때 이것으로 가리킨다(`topic:<열쇠>`, `stray:<폴더>`, `dup:<폴더>/<파일>`).
+    /// 적용할 때 이것으로 가리킨다(`topic:<열쇠>`, `stray:<폴더>`, `dup:<폴더>/<파일>`, `move:<폴더>/<파일>`).
     pub id: String,
-    /// `topic`(빈 주제), `stray`(주인 없는 기억 폴더), `dup`(겹친 기억).
+    /// `topic`(빈 주제), `stray`(주인 없는 기억 폴더), `dup`(겹친 기억), `move`(다른 주제에 맞는 기억).
     pub kind: String,
     pub title: String,
     pub detail: String,
     /// 처음부터 골라 둘지. 기억이 든 폴더처럼 사용자가 보고 정해야 하는 것은 false.
     pub pick: bool,
+    /// 왜 이렇게 제안하는지 한 줄(`move` 만 적는다). 없으면 빈 글.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
 }
 
 /// 기억 파일 하나의 머리말.

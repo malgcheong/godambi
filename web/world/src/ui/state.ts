@@ -366,7 +366,8 @@ export interface MemoryNote {
   replaced_by?: string;
 }
 
-// 기억 정리 제안 하나. kind: topic(빈 주제), stray(주인 없는 기억 폴더), dup(겹친 기억).
+// 기억 정리 제안 하나. kind: topic(빈 주제), stray(주인 없는 기억 폴더), dup(겹친 기억), move(다른 주제에 맞는 기억).
+// why 는 move 에만 오는 까닭 한 줄.
 export interface TidyItem {
   id: string;
   kind: string;
