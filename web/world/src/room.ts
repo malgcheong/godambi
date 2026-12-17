@@ -248,6 +248,248 @@ function flickerPhoto(set: PhotoSky, count: number): void {
   set.lights.needsUpdate = true;
 }
 
+// 밤하늘의 별: 검은 바탕에 흰 점을 찍은 그림 한 장을 되풀이해 밤하늘 그림 위에 더한다. 도시 하늘이라 대부분 흐리고 밝은 별은 몇 개뿐이다.
+let sharedStars: THREE.CanvasTexture | null = null;
+
+function starField(): THREE.CanvasTexture {
+  if (sharedStars) return sharedStars;
+  const SIZE = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, SIZE, SIZE);
+  // 볼 때마다 같은 자리에 뜨게 씨앗을 고정한다.
+  let seed = 20261217;
+  const rand = (): number => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const tints = ['255,255,255', '214,228,255', '255,240,214'];
+  for (let i = 0; i < STAR_COUNT; i++) {
+    const x = rand() * SIZE;
+    const y = rand() * SIZE;
+    // 밝기는 세제곱으로 눌러 대부분 흐리게 한다.
+    const mag = rand() ** 2.6;
+    const r = 1.5 + 2.4 * mag;
+    const tint = tints[Math.floor(rand() * tints.length)];
+    // 가장자리에 걸친 별은 맞은편에도 그려 되풀이 이음매에서 잘리지 않게 한다.
+    for (const dx of [-SIZE, 0, SIZE]) {
+      for (const dy of [-SIZE, 0, SIZE]) {
+        const px = x + dx;
+        const py = y + dy;
+        if (px < -r || px > SIZE + r || py < -r || py > SIZE + r) continue;
+        const g = c.createRadialGradient(px, py, 0, px, py, r);
+        g.addColorStop(0, `rgba(${tint},${(0.5 + 0.5 * mag).toFixed(3)})`);
+        g.addColorStop(0.35, `rgba(${tint},${(0.24 + 0.3 * mag).toFixed(3)})`);
+        g.addColorStop(1, `rgba(${tint},0)`);
+        c.fillStyle = g;
+        c.fillRect(px - r, py - r, r * 2, r * 2);
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  sharedStars = texture;
+  return texture;
+}
+
+// 별 그림 한 장에 찍는 별 수와, 창밖 하늘에서 그 한 장이 덮는 길이(m).
+const STAR_COUNT = 230;
+const STAR_TILE = 3.6;
+
+// 창밖을 가끔 지나가는 먼 비행기. 낮 그림은 흰 몸통과 비행운, 밤 그림은 날개 끝 불빛과 붉은 등이다. 기수는 그림의 오른쪽이다.
+const PLANE_PX = { w: 768, h: 64 };
+let sharedPlane: { day: HTMLCanvasElement; night: HTMLCanvasElement } | null = null;
+
+function planeArt(): { day: HTMLCanvasElement; night: HTMLCanvasElement } {
+  if (sharedPlane) return sharedPlane;
+  const make = (): [HTMLCanvasElement, CanvasRenderingContext2D] => {
+    const canvas = document.createElement('canvas');
+    canvas.width = PLANE_PX.w;
+    canvas.height = PLANE_PX.h;
+    return [canvas, canvas.getContext('2d')!];
+  };
+  const [day, d] = make();
+  const mid = PLANE_PX.h / 2;
+  // 몸통은 그림 오른쪽 끝의 100px, 그 뒤로는 비행운이다. 가장자리 1px 은 비워 둔다(그림 밖은 가장자리 색으로 채워지므로).
+  const nose = PLANE_PX.w - 6;
+  const tail = nose - 100;
+  const trail = d.createLinearGradient(8, 0, tail, 0);
+  trail.addColorStop(0, 'rgba(255,255,255,0)');
+  trail.addColorStop(0.55, 'rgba(255,255,255,0.22)');
+  trail.addColorStop(1, 'rgba(255,255,255,0.6)');
+  d.strokeStyle = trail;
+  d.lineCap = 'round';
+  for (const dy of [-3, 3]) {
+    d.lineWidth = 3.5;
+    d.beginPath();
+    d.moveTo(8, mid + dy * 2.2);
+    d.lineTo(tail + 30, mid + dy);
+    d.stroke();
+  }
+  // 꼬리 날개.
+  d.fillStyle = '#dfe6ee';
+  d.beginPath();
+  d.moveTo(tail + 2, mid - 2);
+  d.lineTo(tail - 4, mid - 24);
+  d.lineTo(tail + 12, mid - 24);
+  d.lineTo(tail + 30, mid - 4);
+  d.closePath();
+  d.fill();
+  // 몸통.
+  d.fillStyle = '#f7f9fb';
+  d.beginPath();
+  d.moveTo(tail, mid - 3);
+  d.quadraticCurveTo(tail + 40, mid - 9, nose - 16, mid - 8);
+  d.quadraticCurveTo(nose, mid - 5, nose, mid + 1);
+  d.quadraticCurveTo(nose - 6, mid + 8, nose - 22, mid + 8);
+  d.quadraticCurveTo(tail + 40, mid + 8, tail, mid + 1);
+  d.closePath();
+  d.fill();
+  // 배 쪽 그늘과 날개.
+  d.fillStyle = 'rgba(120,138,160,0.55)';
+  d.fillRect(tail + 14, mid + 4, 66, 3);
+  d.fillStyle = '#9fb0c2';
+  d.beginPath();
+  d.moveTo(tail + 46, mid + 3);
+  d.lineTo(tail + 26, mid + 17);
+  d.lineTo(tail + 40, mid + 17);
+  d.lineTo(tail + 68, mid + 3);
+  d.closePath();
+  d.fill();
+
+  const [night, n] = make();
+  const dot = (x: number, y: number, r: number, color: string): void => {
+    const g = n.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${color},1)`);
+    g.addColorStop(0.3, `rgba(${color},0.55)`);
+    g.addColorStop(1, `rgba(${color},0)`);
+    n.fillStyle = g;
+    n.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  dot(tail + 44, mid + 12, 11, '255,250,235');
+  dot(tail + 6, mid - 14, 9, '255,70,60');
+  dot(nose - 26, mid + 4, 8, '255,255,255');
+  sharedPlane = { day, night };
+  return sharedPlane;
+}
+
+// 천창으로 올려다보는 비행기. 아래에서 본 모양(몸통과 뒤로 젖힌 날개)이고 엔진 둘에서 비행운이 나온다. 기수는 그림의 오른쪽이다.
+const PLANE_TOP_PX = { w: 1024, h: 128 };
+let sharedPlaneTop: { day: HTMLCanvasElement; night: HTMLCanvasElement } | null = null;
+
+function planeTopArt(): { day: HTMLCanvasElement; night: HTMLCanvasElement } {
+  if (sharedPlaneTop) return sharedPlaneTop;
+  const make = (): [HTMLCanvasElement, CanvasRenderingContext2D] => {
+    const canvas = document.createElement('canvas');
+    canvas.width = PLANE_TOP_PX.w;
+    canvas.height = PLANE_TOP_PX.h;
+    return [canvas, canvas.getContext('2d')!];
+  };
+  const [day, d] = make();
+  const mid = PLANE_TOP_PX.h / 2;
+  const nose = PLANE_TOP_PX.w - 6;
+  const tail = nose - 96;
+  const trail = d.createLinearGradient(10, 0, tail + 40, 0);
+  trail.addColorStop(0, 'rgba(255,255,255,0)');
+  trail.addColorStop(0.5, 'rgba(255,255,255,0.2)');
+  trail.addColorStop(1, 'rgba(255,255,255,0.62)');
+  d.strokeStyle = trail;
+  d.lineCap = 'round';
+  // 비행운은 뒤로 갈수록 퍼지고 굵어진다.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      d.lineWidth = 3 + i * 1.6;
+      d.globalAlpha = i === 0 ? 1 : 0.22;
+      d.beginPath();
+      d.moveTo(10 + (5 - i) * 150, mid + side * (13 + (i * 2.2)));
+      d.lineTo(tail + 40, mid + side * 13);
+      d.stroke();
+    }
+  }
+  d.globalAlpha = 1;
+  // 날개와 꼬리 날개.
+  d.fillStyle = '#e3e9f0';
+  for (const side of [-1, 1]) {
+    d.beginPath();
+    d.moveTo(tail + 62, mid + side * 4);
+    d.lineTo(tail + 26, mid + side * 46);
+    d.lineTo(tail + 36, mid + side * 46);
+    d.lineTo(tail + 46, mid + side * 4);
+    d.closePath();
+    d.fill();
+    d.beginPath();
+    d.moveTo(tail + 16, mid + side * 3);
+    d.lineTo(tail, mid + side * 19);
+    d.lineTo(tail + 7, mid + side * 19);
+    d.lineTo(tail + 4, mid + side * 3);
+    d.closePath();
+    d.fill();
+  }
+  // 몸통.
+  d.fillStyle = '#f8fafc';
+  d.beginPath();
+  d.moveTo(tail, mid);
+  d.quadraticCurveTo(tail + 20, mid - 6, tail + 50, mid - 6);
+  d.lineTo(nose - 14, mid - 6);
+  d.quadraticCurveTo(nose, mid - 5, nose, mid);
+  d.quadraticCurveTo(nose, mid + 5, nose - 14, mid + 6);
+  d.lineTo(tail + 50, mid + 6);
+  d.quadraticCurveTo(tail + 20, mid + 6, tail, mid);
+  d.closePath();
+  d.fill();
+  // 엔진.
+  d.fillStyle = '#aab8c8';
+  for (const side of [-1, 1]) d.fillRect(tail + 44, mid + side * 13 - 3, 14, 6);
+
+  const [night, n] = make();
+  const dot = (x: number, y: number, r: number, color: string): void => {
+    const g = n.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${color},1)`);
+    g.addColorStop(0.3, `rgba(${color},0.55)`);
+    g.addColorStop(1, `rgba(${color},0)`);
+    n.fillStyle = g;
+    n.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  // 왼쪽 날개 끝은 붉은 등, 오른쪽은 초록 등, 배와 꼬리는 흰 등.
+  dot(tail + 30, mid - 44, 13, '255,70,60');
+  dot(tail + 30, mid + 44, 13, '70,255,130');
+  dot(tail + 50, mid, 15, '255,250,235');
+  dot(tail + 2, mid, 9, '255,255,255');
+  sharedPlaneTop = { day, night };
+  return sharedPlaneTop;
+}
+
+// 천창 비행기 그림(비행운 포함)의 길이(farSkyUv 의 q 단위. 큰 구름 하나가 0.2 쯤), 하늘을 다 지나가는 데 걸리는 시간(초).
+const PLANE_TOP_LEN = 0.36;
+const PLANE_TOP_CROSS = 60;
+
+// 비행기 그림(비행운 포함)의 길이(m), 창밖을 다 지나가는 데 걸리는 시간(초), 한 대가 지나간 뒤 다음 비행기까지의 간격(초, 이 사이에서 고른다).
+const PLANE_LEN = 2.4;
+const PLANE_CROSS = 42;
+const PLANE_GAP: [number, number] = [18, 70];
+// 비행기가 나는 높이(그림 세로 0~1). 건물 꼭대기(남산타워 0.62)보다 위다.
+const PLANE_V: [number, number] = [0.7, 0.9];
+
+interface Flight {
+  material: THREE.MeshBasicMaterial;
+  day: THREE.CanvasTexture;
+  night: THREE.CanvasTexture;
+  // 벽의 그림 한 장 길이(m).
+  span: number;
+  // 다음 비행기가 뜰 때까지 남은 시간. 날고 있으면 0 이하.
+  wait: number;
+  // 지나간 정도(0~1), 방향, 높이.
+  t: number;
+  dir: 1 | -1;
+  v: number;
+}
+
 // 그림 한 장이 덮는 벽 길이(창 높이가 SKY_SPAN_H 일 때)와 그때의 창 높이.
 const SKY_SPAN_W = 6.4;
 const SKY_SPAN_H = 3;
@@ -868,6 +1110,100 @@ vec2 farSkyUv() {
     };
     return material;
   };
+  // 밤하늘 그림에 별을 더한다. 구름과 지평선 쪽 밝은 하늘에서는 별이 묻히고, 별마다 조금씩 다르게 깜빡인다.
+  // `at` 은 별 그림에서 읽을 자리를 내는 GLSL 식. 시안: 주소의 `?stars=` 로 밝기를 바꿔 볼 수 있다(0 이면 끈다).
+  const starTime = { value: 0 };
+  const STAR_GAIN = Number(new URLSearchParams(location.search).get('stars') ?? 1) || 0;
+  const starry = <M extends THREE.MeshBasicMaterial>(material: M, at: string, key: string): M => {
+    const before = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      before.call(material, shader, renderer);
+      shader.uniforms.starMap = { value: starField() };
+      shader.uniforms.starTime = starTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vStarUv;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStarUv = uv;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vStarUv;\nuniform sampler2D starMap;\nuniform float starTime;')
+        .replace(
+          '#include <color_fragment>',
+          `{
+  vec2 starAt = ${at};
+  float under = dot(diffuseColor.rgb / max(diffuse, vec3(0.001)), vec3(0.2126, 0.7152, 0.0722));
+  float clear = 1.0 - smoothstep(0.055, 0.12, under);
+  float twinkle = 0.76 + 0.24 * sin(starTime * 1.7 + starAt.x * 211.0 + starAt.y * 173.0);
+  diffuseColor.rgb += texture2D(starMap, starAt).rgb * clear * twinkle * ${(STAR_GAIN * 1.8).toFixed(3)};
+}
+#include <color_fragment>`,
+        );
+    };
+    material.customProgramCacheKey = () => `stars:${key}`;
+    return material;
+  };
+  // 벽마다 한 대씩, 창밖 하늘을 가끔 가로지르는 비행기.
+  const flights = new Map<string, Flight>();
+  const flightOf = (wall: string, span: number, side: THREE.Side): Flight => {
+    let flight = flights.get(wall);
+    if (flight) return flight;
+    const art = planeArt();
+    const tex = (canvas: HTMLCanvasElement): THREE.CanvasTexture => {
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 8;
+      return texture;
+    };
+    const day = tex(art.day);
+    const material = new THREE.MeshBasicMaterial({ map: day, transparent: true, depthWrite: false, visible: false, side });
+    flight = { material, day, night: tex(art.night), span, wait: 6 + Math.random() * 30, t: 0, dir: 1, v: 0.8 };
+    flights.set(wall, flight);
+    return flight;
+  };
+  // 천창 위를 지나가는 비행기. 구름처럼 눈에서 보는 방향으로 자리를 정해 먼 하늘에 떠 보인다. `planeAt` 이 그 방향 자리를 그림 자리로 옮긴다.
+  const skyPlane = {
+    at: { value: new THREE.Matrix3() },
+    material: null as THREE.MeshBasicMaterial | null,
+    day: null as THREE.CanvasTexture | null,
+    night: null as THREE.CanvasTexture | null,
+    wait: 4 + Math.random() * 20,
+    t: 0,
+    from: new THREE.Vector2(),
+    to: new THREE.Vector2(),
+  };
+  const skyPlaneMaterial = (): THREE.MeshBasicMaterial => {
+    const art = planeTopArt();
+    const tex = (canvas: HTMLCanvasElement): THREE.CanvasTexture => {
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 16;
+      return texture;
+    };
+    skyPlane.day = tex(art.day);
+    skyPlane.night = tex(art.night);
+    const material = new THREE.MeshBasicMaterial({ map: skyPlane.day, transparent: true, depthWrite: false, visible: false, side: THREE.DoubleSide });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.planeAt = skyPlane.at;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vFarSkyPos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvFarSkyPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying vec3 vFarSkyPos;
+uniform mat3 planeAt;
+vec2 planeUv() {
+  vec3 d = normalize(vFarSkyPos - cameraPosition);
+  vec2 q = d.xz / (max(d.y, 0.0) + ${FAR_SKY.flat.toFixed(3)});
+  return (planeAt * vec3(q, 1.0)).xy;
+}`,
+        )
+        // 위에서 보는 직교 카메라에는 그리지 않는다.
+        .replace('#include <map_fragment>', `if (isOrthographic) discard;\n${THREE.ShaderChunk.map_fragment.replace('vMapUv', 'planeUv()')}`);
+    };
+    material.customProgramCacheKey = () => 'sky-plane';
+    skyPlane.material = material;
+    return material;
+  };
   const sunWindows: WindowDef[] = [];
 
   // 벽 하나의 창(벽을 따라 순서대로)과 휘는 구간. ribbed 창이 난 벽은 첫 창과 끝 창에서 기둥 하나만큼 더 휘고, 벽 끝까지 얼마 안 남으면 끝까지 휜다.
@@ -1120,9 +1456,12 @@ vec2 farSkyUv() {
     const over = (map: THREE.Texture): THREE.MeshBasicMaterial =>
       new THREE.MeshBasicMaterial({ map, color: 0x9a9aa6, transparent: true, opacity: 0, depthWrite: false, side });
     if (photo) {
-      const nightSky = over(photo.nightSky);
+      // 별은 구름과 같이 흐르지 않게, 흐르는 그림 자리가 아니라 창의 제자리로 읽는다.
+      const nightSky = starry(over(photo.nightSky), `vec2(vStarUv.x, vStarUv.y / ${PHOTO_ASPECT.toFixed(1)}) * ${(span / STAR_TILE).toFixed(4)}`, `window:${span.toFixed(3)}`);
       nightMats.push(nightSky);
       layers.push([nightSky, 2]);
+      // 비행기: 밤하늘 위, 밤 건물 아래. 건물보다 높이 날아 낮 건물과는 겹치지 않는다.
+      layers.push([flightOf(l === frames.left.live ? 'left' : 'back', span, side).material, 2.5]);
       // 노을 하늘: 낮 하늘 위, 건물 아래. 낮 하늘과 같이 흘러간다.
       const duskSky = new THREE.MeshBasicMaterial({ map: photo.duskSky, transparent: true, opacity: 0, depthWrite: false, side });
       duskMats.push(duskSky);
@@ -1424,6 +1763,112 @@ vec2 farSkyUv() {
     fixtures.lamps.push({ light, night: def.night, shadow: def.shadow === true });
   }
 
+  // 비행기 한 대를 움직인다. 그림을 줄여(repeat) 하늘의 한 자리에만 찍히게 하고 그 자리를 옮긴다. 방향이 반대면 그림도 뒤집는다.
+  // 시안: 주소의 `?plane=0.5` 처럼 주면 그만큼 지나간 자리에 세워 둔다.
+  const planeHold = Number(new URLSearchParams(location.search).get('plane') ?? NaN);
+  let flightNight = 0;
+  let flightWarm = 0;
+  const flyPlane = (flight: Flight, time: number, dt: number): void => {
+    if (Number.isFinite(planeHold)) {
+      flight.wait = 0;
+      flight.t = planeHold;
+    } else if (flight.wait > 0) {
+      flight.wait -= dt;
+      flight.material.visible = false;
+      if (flight.wait > 0) return;
+      flight.t = 0;
+      flight.dir = Math.random() < 0.5 ? 1 : -1;
+      flight.v = PLANE_V[0] + Math.random() * (PLANE_V[1] - PLANE_V[0]);
+    } else {
+      flight.t += dt / PLANE_CROSS;
+      if (flight.t >= 1) {
+        flight.wait = PLANE_GAP[0] + Math.random() * (PLANE_GAP[1] - PLANE_GAP[0]);
+        flight.material.visible = false;
+        return;
+      }
+    }
+    const night = flightNight > 0.5;
+    const map = night ? flight.night : flight.day;
+    if (flight.material.map !== map) flight.material.map = map;
+    const len = PLANE_LEN / flight.span;
+    const rx = 1 / len;
+    const ry = (rx * (PLANE_PX.w / PLANE_PX.h)) / PHOTO_ASPECT;
+    // 꼬리 끝의 자리: 창 구간 바깥에서 들어와 반대쪽 바깥으로 나간다.
+    const from = flight.dir > 0 ? -0.1 - len : 1.1 + len;
+    const to = flight.dir > 0 ? 1.1 : -0.1;
+    const p = from + (to - from) * flight.t;
+    // 아주 조금 올라가며 난다.
+    const v = flight.v + 0.03 * flight.t;
+    map.repeat.set(flight.dir * rx, ry);
+    map.offset.set(-p * flight.dir * rx, 0.5 - v * ry);
+    if (night) {
+      // 불빛은 은은하게 켜져 있다가 짧게 번쩍인다.
+      flight.material.color.copy(WHITE);
+      flight.material.opacity = (time * 0.85) % 1 < 0.1 ? 1 : 0.5;
+    } else {
+      flight.material.color.copy(WHITE).lerp(DUSK_WARM, 0.45 * flightWarm).multiplyScalar(1 - 0.5 * flightNight);
+      flight.material.opacity = 0.92;
+    }
+    flight.material.visible = true;
+  };
+
+  // 천창 비행기: 하늘 한쪽 끝에서 반대쪽 끝으로 곧게 지나간다. 길은 그때마다 다르게 고른다.
+  const flySkyPlane = (time: number, dt: number): void => {
+    const material = skyPlane.material;
+    if (!material || !skyPlane.day || !skyPlane.night) return;
+    const pick = (): void => {
+      // 왼쪽↔오른쪽으로 건너되, 앞뒤(뒤 벽 쪽이 -)로 비스듬히 난다.
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      // 화면에 보이는 하늘은 앞쪽 하늘의 좁은 구간(좌우 ±1, 앞뒤 -1.7 ~ -0.9)이다.
+      skyPlane.from.set(-1.4 * dir, -1.6 + Math.random() * 0.65);
+      skyPlane.to.set(1.4 * dir, -1.6 + Math.random() * 0.65);
+    };
+    if (Number.isFinite(planeHold)) {
+      if (skyPlane.wait > 0) {
+        skyPlane.from.set(-1.4, -1.3);
+        skyPlane.to.set(1.4, -1.05);
+      }
+      skyPlane.wait = 0;
+      skyPlane.t = planeHold;
+    } else if (skyPlane.wait > 0) {
+      skyPlane.wait -= dt;
+      material.visible = false;
+      if (skyPlane.wait > 0) return;
+      skyPlane.t = 0;
+      pick();
+    } else {
+      skyPlane.t += dt / PLANE_TOP_CROSS;
+      if (skyPlane.t >= 1) {
+        skyPlane.wait = PLANE_GAP[0] + Math.random() * (PLANE_GAP[1] - PLANE_GAP[0]);
+        material.visible = false;
+        return;
+      }
+    }
+    const night = flightNight > 0.5;
+    const map = night ? skyPlane.night : skyPlane.day;
+    if (material.map !== map) material.map = map;
+    const hx = skyPlane.to.x - skyPlane.from.x;
+    const hz = skyPlane.to.y - skyPlane.from.y;
+    const len = Math.hypot(hx, hz);
+    const ux = hx / len;
+    const uz = hz / len;
+    // 꼬리 끝의 자리.
+    const px = skyPlane.from.x + hx * skyPlane.t;
+    const pz = skyPlane.from.y + hz * skyPlane.t;
+    const L = PLANE_TOP_LEN;
+    const Wd = (L * PLANE_TOP_PX.h) / PLANE_TOP_PX.w;
+    // 그림의 가로는 가는 방향, 세로는 그 옆 방향.
+    skyPlane.at.value.set(ux / L, uz / L, -(px * ux + pz * uz) / L, -uz / Wd, ux / Wd, (px * uz - pz * ux) / Wd + 0.5, 0, 0, 1);
+    if (night) {
+      material.color.copy(WHITE);
+      material.opacity = (time * 0.85) % 1 < 0.1 ? 1 : 0.55;
+    } else {
+      material.color.copy(WHITE).lerp(DUSK_WARM, 0.45 * flightWarm).multiplyScalar(1 - 0.5 * flightNight);
+      material.opacity = 0.95;
+    }
+    material.visible = true;
+  };
+
   // 구름이 흐르고, 밤에는 건물 불빛이 가끔 켜지고 꺼진다.
   if (skyMats.length > 0) {
     const set = SKY_IMG ? null : skyTexture();
@@ -1435,6 +1880,9 @@ vec2 farSkyUv() {
       if (photo) photo.daySky.offset.x = photo.duskSky.offset.x = photo.nightSky.offset.x = ((time * CLOUD_DRIFT) / SKY_PANELS) % 1;
       for (const map of zenithMaps) map.offset.x = ((time * CLOUD_DRIFT) / ZENITH_TILES) % 1;
       farSkyShift.value.x = (time * CLOUD_DRIFT) % ZENITH_TILES;
+      starTime.value = time % 3600;
+      for (const flight of flights.values()) flyPlane(flight, time, dt);
+      flySkyPlane(time, dt);
       since += dt;
       if (since < FLICKER_EVERY) return;
       since = 0;
@@ -1507,6 +1955,8 @@ vec2 farSkyUv() {
     }
     // 받은 그림 시안: 해가 지면 밤 그림이 덮이고 그 위에 불빛이 켜진다.
     const dusk = SKY_IMG ? Math.min(1, Math.max(0, (m.night - 0.45) / 0.45)) : Math.min(1, m.night * 1.4);
+    flightNight = dusk;
+    flightWarm = m.sunset;
     for (const nightMat of nightMats) {
       nightMat.opacity = dusk;
       nightMat.visible = dusk > 0.01;
@@ -1648,11 +2098,16 @@ vec2 farSkyUv() {
     if (SKY_IMG) {
       const day = farSky(new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: zenith('day'), emissiveIntensity: 1, roughness: 1, side: THREE.DoubleSide }));
       const dusk = farSky(new THREE.MeshBasicMaterial({ map: zenith('dusk'), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-      const night = farSky(new THREE.MeshBasicMaterial({ map: zenith('night'), color: 0x9a9aa6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      // 별은 구름과 같이 흐르지 않게, 구름이 흐른 만큼을 뺀 자리로 읽는다.
+      const night = starry(
+        farSky(new THREE.MeshBasicMaterial({ map: zenith('night'), color: 0x9a9aa6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })),
+        `(isOrthographic ? vStarUv * 3.0 : (farSkyUv() * ${ZENITH_TILES.toFixed(1)} - farSkyShift) * 0.72)`,
+        'zenith',
+      );
       skyMats.push(day);
       duskMats.push(dusk);
       nightMats.push(night);
-      zenithLayers.push([day, 0], [dusk, 1.5], [night, 2]);
+      zenithLayers.push([day, 0], [dusk, 1.5], [night, 2], [skyPlaneMaterial(), 2.5]);
     }
     for (const w of wins) {
       const gw = w.width - 0.1;
