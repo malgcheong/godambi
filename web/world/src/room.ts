@@ -142,6 +142,9 @@ function plankTexture(): THREE.CanvasTexture {
 // 하늘 겹만 옆으로 밀어 구름이 흐르고, 밤에는 불빛 겹의 창이 가끔 켜지고 꺼진다.
 // 구름이 흐르는 빠르기(그림 폭을 1 로 본 초당 거리)와 불빛이 바뀌는 간격(초).
 const CLOUD_DRIFT = 0.006;
+// 창밖 하늘 그림 한 파일에 옆으로 이어 붙인 그림 수와, 천창 하늘 그림 한 파일의 가로·세로 그림 수.
+const SKY_PANELS = 2;
+const ZENITH_TILES = 2;
 const FLICKER_EVERY = 0.8;
 
 interface LitCell {
@@ -204,10 +207,17 @@ function photoSky(): PhotoSky {
     return texture;
   };
   const load = (name: string): THREE.Texture => tune(loader.load(`./sky/${name}.webp`));
+  // 하늘 그림은 구름이 서로 다른 그림 SKY_PANELS 장을 옆으로 이은 것이고 양 끝이 이어진다. 뒤집지 않고 되풀이한다(뒤집으면 이음매에서 같은 구름이 마주 보고 선다).
+  const loadSky = (name: string): THREE.Texture => {
+    const texture = load(name);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.repeat.x = 1 / SKY_PANELS;
+    return texture;
+  };
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = 683;
-  const set: PhotoSky = { daySky: load('day-sky'), dayCity: load('day-city'), nightSky: load('night-sky'), nightCity: load('night-city'), duskSky: load('dusk-sky'), duskCity: load('dusk-city'), lights: tune(new THREE.CanvasTexture(canvas)), cells: [], lit: null };
+  const set: PhotoSky = { daySky: loadSky('day-sky'), dayCity: load('day-city'), nightSky: loadSky('night-sky'), nightCity: load('night-city'), duskSky: loadSky('dusk-sky'), duskCity: load('dusk-city'), lights: tune(new THREE.CanvasTexture(canvas)), cells: [], lit: null };
   const lit = new Image();
   lit.onload = () => {
     canvas.getContext('2d')?.drawImage(lit, 0, 0);
@@ -850,7 +860,7 @@ vec2 farSkyUv() {
   vec2 q = d.xz / (max(d.y, 0.0) + ${FAR_SKY.flat.toFixed(3)});
   // 구름 크기는 머리 위가 아니라 앞쪽(뒤 벽 쪽) 낮은 하늘을 기준으로 바꾼다. 머리 위를 기준으로 키우면 앞쪽 구름이 벽 너머로 밀려나 빈 하늘만 남는다.
   vec2 anchor = vec2(0.0, -0.9);
-  return (q - anchor) * ${FAR_SKY.scale.toFixed(3)} + anchor * 0.7 + 0.5 + farSkyShift;
+  return ((q - anchor) * ${FAR_SKY.scale.toFixed(3)} + anchor * 0.7 + 0.5 + farSkyShift) / ${ZENITH_TILES.toFixed(1)};
 }`,
         )
         .replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment.replace('vMapUv', uvOf('vMapUv')))
@@ -1422,9 +1432,9 @@ vec2 farSkyUv() {
     fixtures.tickers.push((time, dt) => {
       if (set) set.sky.offset.x = (time * CLOUD_DRIFT) % 1;
       // 뒤집어 이어 붙인 그림은 두 장이 한 바퀴다.
-      if (photo) photo.daySky.offset.x = photo.duskSky.offset.x = photo.nightSky.offset.x = (time * CLOUD_DRIFT) % 2;
-      for (const map of zenithMaps) map.offset.x = (time * CLOUD_DRIFT) % 2;
-      farSkyShift.value.x = (time * CLOUD_DRIFT) % 2;
+      if (photo) photo.daySky.offset.x = photo.duskSky.offset.x = photo.nightSky.offset.x = ((time * CLOUD_DRIFT) / SKY_PANELS) % 1;
+      for (const map of zenithMaps) map.offset.x = ((time * CLOUD_DRIFT) / ZENITH_TILES) % 1;
+      farSkyShift.value.x = (time * CLOUD_DRIFT) % ZENITH_TILES;
       since += dt;
       if (since < FLICKER_EVERY) return;
       since = 0;
@@ -1626,9 +1636,10 @@ vec2 farSkyUv() {
     const zenith = (name: string): THREE.Texture => {
       const texture = new THREE.TextureLoader().load(`./sky/zenith-${name}.webp`);
       texture.colorSpace = THREE.SRGBColorSpace;
-      // 세로는 거울처럼 뒤집어 잇지 않는다. 뒤집어 이으면 앞쪽 낮은 하늘의 구름이 위아래가 거꾸로 붙는다.
-      texture.wrapS = THREE.MirroredRepeatWrapping;
+      // 구름이 서로 다른 그림을 가로·세로 ZENITH_TILES 장씩 이은 한 파일이고 네 끝이 이어진다. 뒤집지 않고 되풀이한다(뒤집으면 같은 구름이 마주 보고 선다).
+      texture.wrapS = THREE.RepeatWrapping;
       texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(1 / ZENITH_TILES, 1 / ZENITH_TILES);
       texture.anisotropy = 16;
       zenithMaps.push(texture);
       return texture;
