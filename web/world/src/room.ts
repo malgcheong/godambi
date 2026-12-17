@@ -302,7 +302,7 @@ function starField(): THREE.CanvasTexture {
 const STAR_COUNT = 230;
 const STAR_TILE = 3.6;
 
-// 창밖을 가끔 지나가는 먼 비행기. 낮 그림은 흰 몸통과 비행운, 밤 그림은 날개 끝 불빛과 붉은 등이다. 기수는 그림의 오른쪽이다.
+// 창밖을 가끔 지나가는 먼 비행기. 낮 그림은 은빛 조각과 비행운, 밤 그림은 작은 불빛 둘이다. 기수는 그림의 오른쪽이다.
 const PLANE_PX = { w: 768, h: 64 };
 let sharedPlane: { day: HTMLCanvasElement; night: HTMLCanvasElement } | null = null;
 
@@ -316,50 +316,47 @@ function planeArt(): { day: HTMLCanvasElement; night: HTMLCanvasElement } {
   };
   const [day, d] = make();
   const mid = PLANE_PX.h / 2;
-  // 몸통은 그림 오른쪽 끝의 100px, 그 뒤로는 비행운이다. 가장자리 1px 은 비워 둔다(그림 밖은 가장자리 색으로 채워지므로).
+  // 아주 멀리 있어 모양은 보이지 않는다. 그림 오른쪽 끝의 은빛 조각 하나(24px)와 그 뒤로 가늘게 이어지는 비행운 한 줄뿐이다. 가장자리는 비워 둔다(그림 밖은 가장자리 색으로 채워지므로).
   const nose = PLANE_PX.w - 6;
-  const tail = nose - 100;
+  const tail = nose - 24;
   const trail = d.createLinearGradient(8, 0, tail, 0);
   trail.addColorStop(0, 'rgba(255,255,255,0)');
-  trail.addColorStop(0.55, 'rgba(255,255,255,0.22)');
-  trail.addColorStop(1, 'rgba(255,255,255,0.6)');
+  trail.addColorStop(0.5, 'rgba(255,255,255,0.16)');
+  trail.addColorStop(1, 'rgba(255,255,255,0.5)');
   d.strokeStyle = trail;
   d.lineCap = 'round';
-  for (const dy of [-3, 3]) {
-    d.lineWidth = 3.5;
+  // 비행운은 멀어질수록 조금 퍼진다.
+  for (const [x0, x1, w] of [[8, tail - 250, 5], [tail - 250, tail - 6, 3]] as const) {
+    d.lineWidth = w;
     d.beginPath();
-    d.moveTo(8, mid + dy * 2.2);
-    d.lineTo(tail + 30, mid + dy);
+    d.moveTo(x0, mid);
+    d.lineTo(x1, mid);
     d.stroke();
   }
-  // 꼬리 날개.
-  d.fillStyle = '#dfe6ee';
+  // 몸통: 길쭉한 조각. 위는 햇빛을 받아 희고 아래는 옅은 그늘이다.
+  d.fillStyle = 'rgba(150,165,185,0.9)';
   d.beginPath();
-  d.moveTo(tail + 2, mid - 2);
-  d.lineTo(tail - 4, mid - 24);
-  d.lineTo(tail + 12, mid - 24);
-  d.lineTo(tail + 30, mid - 4);
+  d.ellipse((nose + tail) / 2, mid + 0.8, 12, 2.6, 0, 0, Math.PI * 2);
+  d.fill();
+  d.fillStyle = '#fbfcfd';
+  d.beginPath();
+  d.ellipse((nose + tail) / 2, mid - 0.4, 12, 2.2, 0, 0, Math.PI * 2);
+  d.fill();
+  // 날개와 꼬리는 작은 점 정도로만.
+  d.fillStyle = 'rgba(170,184,200,0.95)';
+  d.beginPath();
+  d.moveTo(tail + 13, mid + 1);
+  d.lineTo(tail + 7, mid + 5);
+  d.lineTo(tail + 11, mid + 5);
+  d.lineTo(tail + 18, mid + 1);
   d.closePath();
   d.fill();
-  // 몸통.
-  d.fillStyle = '#f7f9fb';
+  d.fillStyle = '#e6ecf2';
   d.beginPath();
-  d.moveTo(tail, mid - 3);
-  d.quadraticCurveTo(tail + 40, mid - 9, nose - 16, mid - 8);
-  d.quadraticCurveTo(nose, mid - 5, nose, mid + 1);
-  d.quadraticCurveTo(nose - 6, mid + 8, nose - 22, mid + 8);
-  d.quadraticCurveTo(tail + 40, mid + 8, tail, mid + 1);
-  d.closePath();
-  d.fill();
-  // 배 쪽 그늘과 날개.
-  d.fillStyle = 'rgba(120,138,160,0.55)';
-  d.fillRect(tail + 14, mid + 4, 66, 3);
-  d.fillStyle = '#9fb0c2';
-  d.beginPath();
-  d.moveTo(tail + 46, mid + 3);
-  d.lineTo(tail + 26, mid + 17);
-  d.lineTo(tail + 40, mid + 17);
-  d.lineTo(tail + 68, mid + 3);
+  d.moveTo(tail + 1, mid - 1);
+  d.lineTo(tail - 1, mid - 6);
+  d.lineTo(tail + 3, mid - 6);
+  d.lineTo(tail + 7, mid - 1);
   d.closePath();
   d.fill();
 
@@ -372,9 +369,8 @@ function planeArt(): { day: HTMLCanvasElement; night: HTMLCanvasElement } {
     n.fillStyle = g;
     n.fillRect(x - r, y - r, r * 2, r * 2);
   };
-  dot(tail + 44, mid + 12, 11, '255,250,235');
-  dot(tail + 6, mid - 14, 9, '255,70,60');
-  dot(nose - 26, mid + 4, 8, '255,255,255');
+  dot(tail + 12, mid + 2, 5, '255,250,235');
+  dot(tail + 1, mid - 4, 4, '255,70,60');
   sharedPlane = { day, night };
   return sharedPlane;
 }
@@ -470,8 +466,8 @@ const PLANE_TOP_LEN = 0.36;
 const PLANE_TOP_CROSS = 60;
 
 // 비행기 그림(비행운 포함)의 길이(m), 창밖을 다 지나가는 데 걸리는 시간(초), 한 대가 지나간 뒤 다음 비행기까지의 간격(초, 이 사이에서 고른다).
-const PLANE_LEN = 2.4;
-const PLANE_CROSS = 42;
+const PLANE_LEN = 3.4;
+const PLANE_CROSS = 75;
 const PLANE_GAP: [number, number] = [18, 70];
 // 비행기가 나는 높이(그림 세로 0~1). 건물 꼭대기(남산타워 0.62)보다 위다.
 const PLANE_V: [number, number] = [0.7, 0.9];
