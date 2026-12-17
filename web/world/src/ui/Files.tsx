@@ -657,7 +657,7 @@ export function Files() {
             {canTrash && !picking && pickable.size > 0 && (
               <button type="button" className="fx-action fx-pick-start" disabled={!connected} title="여러 개를 선택해 한 번에 삭제해요" aria-label="여러 개 선택" onClick={() => setPicking(true)}>
                 <Icon name="check" size={14} />
-                <span>여러 개 선택</span>
+                <span><span className="fx-pick-long">여러 개 </span>선택</span>
               </button>
             )}
           </div>
