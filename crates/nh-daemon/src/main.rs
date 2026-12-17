@@ -202,6 +202,7 @@ async fn main() -> Result<()> {
             reports: Some(reports_dir.clone()),
             files: files::roots(&data_dir, &reports_dir).into_iter().map(|(key, _, dir)| (key.to_owned(), dir)).collect(),
             room: Some(crate::room::path(&data_dir)),
+            wiki: Some(crate::wiki::dir(&data_dir)),
         },
         claude: process::find_claude(cfg.claude_path.as_deref()),
         git_bash: process::find_git_bash(),

@@ -37,6 +37,8 @@ pub struct WebConfig {
     pub files: Vec<(String, PathBuf)>,
     /// 방 꾸미기로 저장한 배치 파일(`<데이터>/room.json`). `/room.json` 으로 내준다. 없으면 404(화면은 기본 배치).
     pub room: Option<PathBuf>,
+    /// 위키 폴더(`<데이터>/wiki`). 위키 글에 넣은 그림만 `/wiki-files/<주제>/<파일>` 로 내준다.
+    pub wiki: Option<PathBuf>,
 }
 
 /// 허용 출처 목록. 데몬이 도는 중에도 더하고 뺄 수 있다.
@@ -339,6 +341,14 @@ async fn respond(head: &str, config: &WebConfig) -> Reply {
         };
         return read_file(&path, true).await;
     }
+    // 위키 글 속의 그림. 위키 폴더 안의 그림 파일만, 리포트처럼 따로 떨어진 출처로.
+    if let Some(rest) = target.split(['?', '#']).next().and_then(|p| p.strip_prefix("/wiki-files/")) {
+        let found = config.wiki.as_deref().and_then(|dir| resolve_report_file(dir, rest)).filter(|path| is_picture(path));
+        let Some(path) = found else {
+            return Reply::text("404 Not Found", "찾을 수 없어요");
+        };
+        return read_file(&path, true).await;
+    }
     // 「파일」 화면의 미리보기와 내려받기. 뿌리 폴더 안의 파일만, 리포트처럼 따로 떨어진 출처로.
     if let Some(rest) = target.split(['?', '#']).next().and_then(|p| p.strip_prefix("/files/")) {
         let found = rest.split_once('/').and_then(|(key, rest)| {
@@ -452,6 +462,12 @@ fn resolve(root: &Path, target: &str) -> Option<PathBuf> {
     (real.starts_with(&real_root) && real.is_file()).then_some(real)
 }
 
+/// 그림 파일인가(확장자로 본다).
+fn is_picture(path: &Path) -> bool {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg")
+}
+
 fn content_type(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
         "html" | "htm" => "text/html; charset=utf-8",
@@ -479,7 +495,24 @@ mod tests {
     use super::*;
 
     fn config(root: Option<PathBuf>) -> WebConfig {
-        WebConfig { root, port: 47600, allowed_origins: Origins::new(vec!["http://localhost:5173".into()]), inbox: None, reports: None, files: Vec::new(), room: None }
+        WebConfig { root, port: 47600, allowed_origins: Origins::new(vec!["http://localhost:5173".into()]), inbox: None, reports: None, files: Vec::new(), room: None, wiki: None }
+    }
+
+    #[tokio::test]
+    async fn 위키_폴더는_그림만_내준다() {
+        let base = std::env::temp_dir().join(format!("nh-web-wiki-{}", std::process::id()));
+        let wiki = base.join("wiki");
+        std::fs::create_dir_all(wiki.join("app")).unwrap();
+        std::fs::write(wiki.join("app").join("architecture.svg"), b"<svg/>").unwrap();
+        std::fs::write(wiki.join("app").join("index.md"), b"# x").unwrap();
+        let c = WebConfig { wiki: Some(wiki), ..config(None) };
+        let get = |path: &str| format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:47600\r\n\r\n");
+        let ok = respond(&get("/wiki-files/app/architecture.svg"), &c).await;
+        assert_eq!((ok.status, ok.content_type, ok.sandbox), ("200 OK", "image/svg+xml", true));
+        for bad in ["/wiki-files/app/index.md", "/wiki-files/app/../../secret.png", "/wiki-files/app/none.png"] {
+            assert_eq!(respond(&get(bad), &c).await.status, "404 Not Found", "{bad}");
+        }
+        std::fs::remove_dir_all(&base).ok();
     }
 
     #[test]
@@ -537,7 +570,7 @@ mod tests {
             root: None,
             port: 47600,
             allowed_origins: Origins::new(vec!["https://pc.tail.ts.net:8600".into(), "https://other.ts.net".into()]),
-            inbox: None, reports: None, files: Vec::new(), room: None,
+            inbox: None, reports: None, files: Vec::new(), room: None, wiki: None,
         };
         assert!(c.host_allowed("127.0.0.1:47600"));
         assert!(c.host_allowed("pc.tail.ts.net:8600"));

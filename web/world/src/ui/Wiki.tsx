@@ -3,8 +3,17 @@
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { bridge } from '../bridge';
+import { BASE } from './Attachments';
 import { Markdown } from './Markdown';
 import { useStore } from './state';
+
+// 글 속 그림(`![설명](파일.svg)`)은 위키 폴더의 파일이다. 데몬이 내주는 주소로 바꾼다.
+function withPictures(text: string, drawer: string): string {
+  return text.replace(
+    /(!\[[^\]\n]*\]\()([\p{L}\p{N}_.-]+\.(?:png|jpe?g|webp|gif|svg))(\))/giu,
+    (_, open: string, file: string, close: string) => `${open}${BASE}/wiki-files/${drawer}/${encodeURIComponent(file)}${close}`,
+  );
+}
 
 export function Wiki({ switcher }: { switcher: ReactNode }) {
   const wikis = useStore((s) => s.wikis);
@@ -75,7 +84,7 @@ export function Wiki({ switcher }: { switcher: ReactNode }) {
             ))}
           </nav>
           <div className="mread wiki-read" onClick={follow}>
-            {shown ? <Markdown text={shown.text} /> : <p className="empty">불러오는 중</p>}
+            {shown ? <Markdown text={withPictures(shown.text, shown.drawer)} /> : <p className="empty">불러오는 중</p>}
           </div>
         </div>
       )}

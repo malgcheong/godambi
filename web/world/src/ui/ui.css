@@ -557,6 +557,7 @@ pre.code code { font: inherit; background: none; padding: 0; }
 /* 첫 칸은 이름이다. 낱말 가운데서 꺾이지 않게 하고, 넓은 화면에서는 한 줄로 둔다. */
 .wiki-read .md td:first-child, .wiki-read .md th:first-child { word-break: keep-all; }
 .ui:not(.phone) .wiki-read .md td:first-child { white-space: nowrap; }
+.wiki-read .md img { display: block; max-width: 100%; height: auto; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .page-link { cursor: default; }
 .wiki-read .page-link { color: var(--busy); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .manual-name { font-family: var(--font-name); font-weight: var(--name-weight); font-size: 15px; line-height: 1.3; }
