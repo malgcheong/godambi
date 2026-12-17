@@ -2887,10 +2887,6 @@ body.night .st-pick-row.risk b { color: #ffb48a; }
 .fx-split .report-head > .report-back { display: inline-flex; }
 .ui.phone .fx-top { gap: 8px; padding: 10px 12px 8px; }
 .ui.phone .fx-top .fx-action > span { display: none; }
-/* 선택 단추는 아이콘만으로는 알아보기 어려워 휴대폰에서도 「선택」 글자를 보인다 */
-.ui.phone .fx-top .fx-pick-start { padding: 6px 10px; }
-.ui.phone .fx-top .fx-pick-start > span { display: inline; }
-.ui.phone .fx-pick-long { display: none; }
 .ui.phone .fx-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 .ui.phone .fx-action { padding: 7px; }
 .ui.phone .fx-action > span { display: none; }
