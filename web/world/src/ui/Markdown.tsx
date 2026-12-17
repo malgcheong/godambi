@@ -15,6 +15,13 @@ function escapeHtml(text: string): string {
 
 const marked = new Marked({ gfm: true, breaks: true });
 marked.use({
+  // 물결표 하나(80~89, ~8분)는 범위·어림을 적는 글자다. 취소선은 물결표 둘(~~글~~)일 때만 긋는다.
+  // undefined 를 돌려주면 취소선으로 보지 않고, false 를 돌려주면 원래 규칙이 본다.
+  tokenizer: {
+    del(src: string) {
+      return /^~(?!~)/.test(src) ? undefined : false;
+    },
+  },
   renderer: {
     code({ text, lang }: { text: string; lang?: string }): string {
       const language = (lang ?? '').trim().split(/\s+/)[0];
