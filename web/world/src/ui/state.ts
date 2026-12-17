@@ -462,6 +462,14 @@ export interface FileEntry {
   from_id?: string | null;
 }
 
+// 주제 하나의 프로젝트 위키. 첫 장(index)이 맨 앞이다.
+export interface WikiInfo {
+  drawer: string;
+  name: string;
+  dir: string;
+  pages: { file: string; title: string; modified_ms: number }[];
+}
+
 export interface ManualDoc {
   file: string;
   name: string;
@@ -498,6 +506,10 @@ export interface State {
   skillWarnings: string[];
   skillDoc: { id: string; text: string } | null;
   manuals: ManualInfo[];
+  wikis: WikiInfo[];
+  wikisLoaded: boolean;
+  // 가장 최근에 받은 위키 한 장.
+  wikiDoc: { drawer: string; file: string; text: string; at: number } | null;
   // 가장 최근에 받은 매뉴얼 본문.
   manualDoc: ManualDoc | null;
   // 구성원들이 읽는 기억 폴더들, 가장 최근에 받은 기억 본문.
@@ -657,6 +669,9 @@ let state: State = {
   skillDoc: null,
   manuals: [],
   manualDoc: null,
+  wikis: [],
+  wikisLoaded: false,
+  wikiDoc: null,
   memories: [],
   memoriesLoaded: false,
   memoryDoc: null,
@@ -999,6 +1014,12 @@ export function apply(raw: unknown): void {
     }
     case 'memory':
       set({ memoryDoc: { folder: msg.folder as string, file: msg.file as string, text: msg.text as string, at: ++docSerial } });
+      return;
+    case 'wikis':
+      set({ wikis: (msg.wikis as WikiInfo[]) ?? [], wikisLoaded: true });
+      return;
+    case 'wiki':
+      set({ wikiDoc: { drawer: msg.drawer as string, file: msg.file as string, text: msg.text as string, at: ++docSerial } });
       return;
     case 'manual':
       set({

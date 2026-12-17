@@ -65,6 +65,13 @@ function markLinks(html: string): string {
       // tabindex 를 붙이면 크롬이 그 안에서 끌어 고르지 못하게 하므로 붙이지 않는다.
       span.setAttribute('role', 'link');
       span.title = href;
+    } else {
+      // 같은 폴더의 다른 장(`이름.md`)을 가리키는 링크. 위키 화면이 눌림을 받아 그 장을 연다(다른 화면에서는 그냥 글자다).
+      const page = /^([\p{L}\p{N}_-]+)\.md$/u.exec((a.getAttribute('href') ?? '').trim());
+      if (page) {
+        span.className = 'page-link';
+        span.dataset.page = page[1];
+      }
     }
     a.replaceWith(span);
   }

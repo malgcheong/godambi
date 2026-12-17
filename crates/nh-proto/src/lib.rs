@@ -193,6 +193,27 @@ pub struct ManualInfo {
     pub file: String,
 }
 
+/// 주제 하나의 프로젝트 위키. 파일은 `dir` 에 있다(첫 장 `index.md`, 덩어리마다 한 장).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WikiInfo {
+    /// 주제(서랍) 열쇠.
+    pub drawer: String,
+    /// 주제 이름.
+    pub name: String,
+    pub dir: String,
+    /// 첫 장이 맨 앞, 나머지는 첫 장이 가리킨 차례.
+    pub pages: Vec<WikiPage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WikiPage {
+    /// 파일 이름(확장자 없이). 첫 장은 `index`.
+    pub file: String,
+    /// 본문의 첫 `# 제목`. 없으면 파일 이름.
+    pub title: String,
+    pub modified_ms: i64,
+}
+
 /// 같은 스킬 파일이 연결된 위치. 파일 발견과 세션의 활성화 여부는 다르다.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillLocation {
@@ -1033,6 +1054,10 @@ pub enum ServerMsg {
     Skill { id: String, text: String },
     /// [`ClientMsg::GetManual`] 의 답. 저장한 뒤에도 요청한 화면에 한 번 온다.
     Manual { file: String, name: String, description: String, owner: Option<MemberId>, body: String },
+    /// [`ClientMsg::ListWikis`] 의 답. 위키가 있는 주제만 온다.
+    Wikis { wikis: Vec<WikiInfo> },
+    /// [`ClientMsg::GetWiki`] 의 답.
+    Wiki { drawer: String, file: String, text: String },
     /// [`ClientMsg::ListMemories`] 의 답. 기억을 치운 뒤에도 모든 화면에 다시 온다.
     Memories { folders: Vec<MemoryFolder> },
     /// [`ClientMsg::GetMemory`] 의 답. `file` 이 `MEMORY` 면 목차다.
@@ -1205,6 +1230,10 @@ pub enum ClientMsg {
     SaveManual { manual: ManualEdit },
     /// 매뉴얼을 치운다(지우지 않고 `_지운것` 폴더로 옮긴다).
     RemoveManual { file: String },
+    /// 주제마다 쌓인 프로젝트 위키의 목록을 달라.
+    ListWikis,
+    /// 위키 한 장의 본문을 달라. `file` 은 확장자 없는 파일 이름(첫 장은 `index`).
+    GetWiki { drawer: String, file: String },
     /// 구성원들이 읽는 기억 폴더와 그 안의 기억 목록을 달라.
     ListMemories,
     /// 기억 파일 하나의 내용을 달라. `file` 이 `MEMORY` 면 목차.

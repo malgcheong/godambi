@@ -41,6 +41,7 @@ mod tidy;
 mod translate;
 mod update;
 mod web;
+mod wiki;
 
 use anyhow::{Context as _, Result, bail};
 use std::{
@@ -135,6 +136,7 @@ async fn main() -> Result<()> {
     // 구성원 명부. 예전 방식(config.toml 의 [[member]])이 있으면 파일로 옮겨 적는다.
     let mut roster = roster::load(&data_dir, &cfg.legacy_members)?;
     manuals::ensure(&data_dir).context("매뉴얼 폴더를 만들지 못했어요")?;
+    wiki::ensure(&data_dir).context("위키 폴더를 만들지 못했어요")?;
     let reports_dir = cfg.reports_dir.clone().unwrap_or_else(|| data_dir.join("reports"));
     reports::ensure(&reports_dir).with_context(|| format!("보고서 폴더를 만들지 못했어요: {}", reports_dir.display()))?;
     manuals::ensure_report_manual(&data_dir, &reports_dir).context("「보고서 쓰기」 매뉴얼을 쓰지 못했어요")?;

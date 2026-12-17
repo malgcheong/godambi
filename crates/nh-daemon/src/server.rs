@@ -284,6 +284,15 @@ async fn dispatch(body: &str, conn_id: u64, shared: &Arc<Shared>) -> Result<(), 
             manuals_changed(shared);
             Ok(())
         }
+        ClientMsg::ListWikis => {
+            shared.send_to(conn_id, ServerMsg::Wikis { wikis: crate::wiki::list(&shared.data_dir) });
+            Ok(())
+        }
+        ClientMsg::GetWiki { drawer, file } => {
+            let text = crate::wiki::read(&shared.data_dir, &drawer, &file).map_err(explain)?;
+            shared.send_to(conn_id, ServerMsg::Wiki { drawer, file, text });
+            Ok(())
+        }
         ClientMsg::ListMemories => {
             shared.send_to(conn_id, ServerMsg::Memories { folders: memory_folders(shared) });
             Ok(())

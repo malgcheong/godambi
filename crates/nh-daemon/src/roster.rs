@@ -294,6 +294,7 @@ pub fn compose_prompt(
     text.push_str(&title_rules(me));
     text.push_str(&crate::progress::step_rules());
     text.push_str(&manual_rules(data_dir, team, manuals));
+    text.push_str(&crate::wiki::rules(data_dir, &me.cwd));
     text.push_str(&crate::drawer::layer_rules(data_dir, &me.cwd));
     text.push_str(&crate::drawer::also_read_rules(data_dir, &me.cwd, &me.also_read));
     text.push_str(&crate::shared_memory::rules(data_dir, &me.cwd, &me.also_read));
