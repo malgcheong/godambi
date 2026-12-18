@@ -467,7 +467,8 @@ export interface WikiInfo {
   drawer: string;
   name: string;
   dir: string;
-  pages: { file: string; title: string; modified_ms: number }[];
+  /** html: 같은 이름의 HTML 판이 있다. 화면은 md 대신 그것을 틀에 넣어 보인다. */
+  pages: { file: string; title: string; modified_ms: number; html?: boolean }[];
 }
 
 export interface ManualDoc {

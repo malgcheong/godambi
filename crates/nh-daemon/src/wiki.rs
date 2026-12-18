@@ -7,6 +7,8 @@
 //! 첫 장은 `index.md`, 컴포넌트마다 한 장(`<이름>.md`)을 더 둘 수 있다. 모든 장이 같은 일곱 칸 틀을 쓴다(`_틀.md`).
 //! 데몬은 목록과 본문을 화면에 내주고, 그 주제의 세션 지침에 위키 자리와 고쳐 쓰는 규칙을 붙인다.
 //! 이름이 `_` 로 시작하는 파일은 양식이라 목록에 넣지 않는다.
+//! 장 옆에 같은 이름의 `.html` 을 두면 화면은 md 대신 그것을 보인다(다이어그램을 누를 수 있는 첫 장 같은 것).
+//! md 는 세션이 읽는 원본으로 그대로 두고, 둘의 내용을 같게 유지한다.
 //! 글에 넣는 그림은 같은 폴더에 두고 `![설명](파일.svg)` 로 잇는다(화면이 `/wiki-files/` 주소로 바꿔 받는다, web.rs).
 
 use anyhow::{Context as _, Result, bail};
@@ -113,7 +115,11 @@ fn pages(folder: &Path) -> Vec<WikiPage> {
         .map(|file| {
             let path = folder.join(format!("{file}.md"));
             let text = if file == INDEX { index.clone() } else { std::fs::read_to_string(&path).unwrap_or_default() };
-            WikiPage { title: title_of(&text).unwrap_or_else(|| file.clone()), modified_ms: modified_ms(&path), file }
+            let html = folder.join(format!("{file}.html"));
+            let has_html = html.is_file();
+            // HTML 판만 고쳐도 화면이 새로 받게, 둘 중 늦은 시각을 쓴다.
+            let modified_ms = modified_ms(&path).max(if has_html { modified_ms(&html) } else { 0 });
+            WikiPage { title: title_of(&text).unwrap_or_else(|| file.clone()), modified_ms, html: has_html, file }
         })
         .collect()
 }
@@ -173,7 +179,8 @@ pub fn rules(data_dir: &Path, cwd: &Path) -> String {
          파일은 `{folder}/` 에 있다.\n\n"
     );
     for page in &pages {
-        text.push_str(&format!("- {}: `{}.md`\n", page.title, page.file));
+        let html = if page.html { format!(" (화면용 HTML 판 `{}.html`)", page.file) } else { String::new() };
+        text.push_str(&format!("- {}: `{}.md`{html}\n", page.title, page.file));
     }
     text.push_str(&format!(
         "\n- 프로젝트의 구조·배포 방법을 알아야 하면 코드를 뒤지기 전에 첫 장(`index.md`)부터 읽는다.\n\
@@ -182,6 +189,8 @@ pub fn rules(data_dir: &Path, cwd: &Path) -> String {
          - 위키는 지금의 설명이다. 언제 무엇을 바꿨는지는 덧붙이지 않는다. 본문에는 파일·함수 이름을 쓰지 않고, 코드에서 확인한 것만 짧게 쓴다. 용어는 개발자들이 보통 쓰는 것을 쓴다(WebView, 런처, 프로토콜, 릴리스처럼. 억지로 풀어 쓰거나 순우리말로 바꾸지 않는다).\n\
          - 글 속 그림(`![..](architecture.svg)` 같은 것)은 같은 폴더의 파일이다. 컴포넌트나 그 사이의 연결이 바뀌어 그림이 틀리게 됐으면 \
          archify 스킬로 다시 그려 같은 이름으로 바꿔 놓는다(그림의 원본 `*.archify.json` 이 있으면 그것을 고쳐 쓴다). 스킬이 없으면 답에 그림이 낡았다고 적는다.\n\
+         - 장 옆에 같은 이름의 `.html` 이 있으면 화면은 md 대신 그 HTML 판을 보인다. 읽을 때는 md 를 읽고, md 의 문장을 고쳤으면 HTML 판의 같은 문장도 고친다 \
+         (HTML 안의 글과 `NODES`·`STEPS`·`DEPLOY` 같은 데이터만 고치고 모양은 그대로 둔다). 새 HTML 판은 사용자가 시킬 때만 만든다.\n\
          - 틀은 `{root}/{TEMPLATE_FILE}` 이다. 새 컴포넌트가 생기면 같은 틀로 한 장을 더 쓰고 첫 장의 「구성 요소」 표에서 `[이름](파일.md)` 로 잇는다.\n"
     ));
     text
@@ -223,6 +232,11 @@ mod tests {
         assert_eq!(wikis[0].name, "앱 개발");
         let files: Vec<_> = wikis[0].pages.iter().map(|p| (p.file.as_str(), p.title.as_str())).collect();
         assert_eq!(files, [("index", "앱"), ("screen", "screen"), ("daemon", "데몬"), ("alpha", "알파")]);
+        assert!(wikis[0].pages.iter().all(|p| !p.html));
+        std::fs::write(folder.join("index.html"), "<!doctype html>").unwrap();
+        let pages = list(&data).remove(0).pages;
+        assert!(pages[0].html && !pages[1].html, "같은 이름의 html 이 있는 장만");
+        assert!(rules(&data, &cwd).contains("- 앱: `index.md` (화면용 HTML 판 `index.html`)"));
         std::fs::remove_dir_all(&data).unwrap();
     }
 

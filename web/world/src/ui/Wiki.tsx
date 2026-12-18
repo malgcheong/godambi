@@ -1,7 +1,7 @@
 // 위키 화면: 주제마다 그 프로젝트를 남에게 설명하듯 적어 둔 글을 읽는다.
 // 글은 세션이 쓰고 고친다(데몬 wiki.rs). 화면은 읽기만 한다.
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { bridge } from '../bridge';
 import { BASE } from './Attachments';
 import { Markdown } from './Markdown';
@@ -22,16 +22,32 @@ export function Wiki({ switcher }: { switcher: ReactNode }) {
   const connected = useStore((s) => s.connected);
   const [at, setAt] = useState<{ drawer: string; file: string } | null>(null);
 
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  const pageOf = (drawer: string, file: string) => wikis.find((w) => w.drawer === drawer)?.pages.find((p) => p.file === file);
   const open = (drawer: string, file: string): void => {
     setAt({ drawer, file });
-    bridge.send({ type: 'get_wiki', drawer, file });
+    // HTML 판이 있는 장은 틀이 직접 받는다.
+    if (!pageOf(drawer, file)?.html) bridge.send({ type: 'get_wiki', drawer, file });
   };
+
+  // HTML 판 안에서 다른 장을 누르면 틀이 `{ wikiPage: '<장>' }` 을 보낸다. 지금 보이는 틀이 보낸 것만 듣는다.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent): void => {
+      if (!at || !frame.current || event.source !== frame.current.contentWindow) return;
+      const page = (event.data as { wikiPage?: unknown } | null)?.wikiPage;
+      if (typeof page === 'string' && pageOf(at.drawer, page)) open(at.drawer, page);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, wikis]);
 
   // 탭을 열 때마다 목록을 새로 받는다(세션이 그사이 고쳤을 수 있다). 보던 장도 다시 받는다.
   useEffect(() => {
     if (!connected) return;
     bridge.send({ type: 'list_wikis' });
-    if (at) bridge.send({ type: 'get_wiki', drawer: at.drawer, file: at.file });
+    if (at && !pageOf(at.drawer, at.file)?.html) bridge.send({ type: 'get_wiki', drawer: at.drawer, file: at.file });
     // 붙었을 때 한 번만.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected]);
@@ -44,6 +60,8 @@ export function Wiki({ switcher }: { switcher: ReactNode }) {
   }, [first?.drawer, connected]);
 
   const shown = at && doc && doc.drawer === at.drawer && doc.file === at.file ? doc : null;
+  const htmlPage = at ? pageOf(at.drawer, at.file) : undefined;
+  const theme = document.body.classList.contains('night') ? 'dark' : 'light';
   // 글 속의 다른 장 링크를 누르면 그 장으로 간다.
   const follow = (event: MouseEvent<HTMLDivElement>): void => {
     if (!at || !(event.target instanceof Element)) return;
@@ -82,9 +100,20 @@ export function Wiki({ switcher }: { switcher: ReactNode }) {
               </div>
             ))}
           </nav>
-          <div className="mread wiki-read" onClick={follow}>
-            {shown ? <Markdown text={withPictures(shown.text, shown.drawer)} /> : <p className="empty">불러오는 중</p>}
-          </div>
+          {at && htmlPage?.html ? (
+            <iframe
+              ref={frame}
+              key={`${at.drawer}/${at.file}`}
+              className="wiki-frame"
+              title={htmlPage.title}
+              src={`${BASE}/wiki-files/${at.drawer}/${encodeURIComponent(at.file)}.html?v=${htmlPage.modified_ms}&theme=${theme}`}
+              sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+            />
+          ) : (
+            <div className="mread wiki-read" onClick={follow}>
+              {shown ? <Markdown text={withPictures(shown.text, shown.drawer)} /> : <p className="empty">불러오는 중</p>}
+            </div>
+          )}
         </div>
       )}
     </div>

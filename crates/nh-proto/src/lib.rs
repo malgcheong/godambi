@@ -212,6 +212,9 @@ pub struct WikiPage {
     /// 본문의 첫 `# 제목`. 없으면 파일 이름.
     pub title: String,
     pub modified_ms: i64,
+    /// 같은 이름의 `.html` 이 옆에 있다. 화면은 md 대신 그것을 보인다.
+    #[serde(default)]
+    pub html: bool,
 }
 
 /// 같은 스킬 파일이 연결된 위치. 파일 발견과 세션의 활성화 여부는 다르다.

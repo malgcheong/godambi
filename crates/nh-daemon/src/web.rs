@@ -37,7 +37,7 @@ pub struct WebConfig {
     pub files: Vec<(String, PathBuf)>,
     /// 방 꾸미기로 저장한 배치 파일(`<데이터>/room.json`). `/room.json` 으로 내준다. 없으면 404(화면은 기본 배치).
     pub room: Option<PathBuf>,
-    /// 위키 폴더(`<데이터>/wiki`). 위키 글에 넣은 그림만 `/wiki-files/<주제>/<파일>` 로 내준다.
+    /// 위키 폴더(`<데이터>/wiki`). 위키 글에 넣은 그림과 장의 HTML 판만 `/wiki-files/<주제>/<파일>` 로 내준다.
     pub wiki: Option<PathBuf>,
 }
 
@@ -341,9 +341,9 @@ async fn respond(head: &str, config: &WebConfig) -> Reply {
         };
         return read_file(&path, true).await;
     }
-    // 위키 글 속의 그림. 위키 폴더 안의 그림 파일만, 리포트처럼 따로 떨어진 출처로.
+    // 위키 글 속의 그림과 장의 HTML 판. 위키 폴더 안의 그 파일들만, 리포트처럼 따로 떨어진 출처로.
     if let Some(rest) = target.split(['?', '#']).next().and_then(|p| p.strip_prefix("/wiki-files/")) {
-        let found = config.wiki.as_deref().and_then(|dir| resolve_report_file(dir, rest)).filter(|path| is_picture(path));
+        let found = config.wiki.as_deref().and_then(|dir| resolve_report_file(dir, rest)).filter(|path| is_picture(path) || path.extension().is_some_and(|e| e == "html"));
         let Some(path) = found else {
             return Reply::text("404 Not Found", "찾을 수 없어요");
         };
@@ -499,16 +499,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn 위키_폴더는_그림만_내준다() {
+    async fn 위키_폴더는_그림과_html_판만_내준다() {
         let base = std::env::temp_dir().join(format!("nh-web-wiki-{}", std::process::id()));
         let wiki = base.join("wiki");
         std::fs::create_dir_all(wiki.join("app")).unwrap();
         std::fs::write(wiki.join("app").join("architecture.svg"), b"<svg/>").unwrap();
         std::fs::write(wiki.join("app").join("index.md"), b"# x").unwrap();
+        std::fs::write(wiki.join("app").join("index.html"), b"<!doctype html>").unwrap();
         let c = WebConfig { wiki: Some(wiki), ..config(None) };
         let get = |path: &str| format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:47600\r\n\r\n");
         let ok = respond(&get("/wiki-files/app/architecture.svg"), &c).await;
         assert_eq!((ok.status, ok.content_type, ok.sandbox), ("200 OK", "image/svg+xml", true));
+        let page = respond(&get("/wiki-files/app/index.html?v=1"), &c).await;
+        assert_eq!((page.status, page.sandbox), ("200 OK", true));
         for bad in ["/wiki-files/app/index.md", "/wiki-files/app/../../secret.png", "/wiki-files/app/none.png"] {
             assert_eq!(respond(&get(bad), &c).await.status, "404 Not Found", "{bad}");
         }
