@@ -542,13 +542,12 @@ pre.code code { font: inherit; background: none; padding: 0; }
 .manual-list { min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 14px 10px 14px 16px; border-right: 1px solid var(--line); overflow-y: auto; }
 .manual-row { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 2px solid transparent; border-radius: var(--r-card, 12px); background: var(--card); text-align: left; cursor: pointer; }
 .manual-row.selected { border-color: var(--ink); }
-/* 위키: 주제마다 첫 장과 덩어리 장들. 본문은 읽는 글이라 채팅보다 크게, 폭은 읽기 좋게 좁힌다. */
+/* 위키: 주제마다 첫 장과 컴포넌트 장들. 본문은 읽는 글이라 채팅보다 크게, 폭은 읽기 좋게 좁힌다. */
 .wiki-group { display: flex; flex-direction: column; gap: 6px; }
 .wiki-group + .wiki-group { margin-top: 10px; }
-.wiki-topic { padding: 2px 4px; font-size: var(--t-xs); color: var(--dim); }
 .manual-row.wiki-sub { margin-left: 14px; padding: 7px 12px; }
 .manual-row.wiki-sub .manual-name { font-size: 14px; }
-.wiki-read > .md { max-width: 760px; font-size: 15px; line-height: 1.7; }
+.wiki-read > .md { align-self: center; width: 100%; max-width: 860px; font-size: 15px; line-height: 1.7; }
 .wiki-read .md h1 { margin: 0 0 14px; font-family: var(--font-name); font-weight: var(--name-weight); font-size: 24px; line-height: 1.25; }
 .wiki-read .md h2 { margin: 26px 0 8px; font-family: var(--font-name); font-weight: var(--name-weight); font-size: 17px; }
 .wiki-read .md table { font-size: 14px; }
@@ -883,7 +882,6 @@ pre.code code { font: inherit; background: none; padding: 0; }
 .ui.phone .manual-row { flex: 0 0 200px; }
 .ui.phone .wiki-group { flex-direction: row; flex: 0 0 auto; }
 .ui.phone .wiki-group + .wiki-group { margin-top: 0; }
-.ui.phone .wiki-topic { align-self: center; }
 .ui.phone .manual-row.wiki-sub { margin-left: 0; flex: 0 0 auto; }
 .ui.phone .wiki-group .manual-row { flex: 0 0 auto; }
 .ui.phone .manual-edit { padding: 12px 14px calc(env(safe-area-inset-bottom) + 12px); }

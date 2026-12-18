@@ -69,7 +69,6 @@ export function Wiki({ switcher }: { switcher: ReactNode }) {
           <nav className="manual-list">
             {wikis.map((wiki) => (
               <div className="wiki-group" key={wiki.drawer}>
-                <div className="wiki-topic">{wiki.name}</div>
                 {wiki.pages.map((page, i) => (
                   <button
                     key={page.file}
@@ -77,7 +76,7 @@ export function Wiki({ switcher }: { switcher: ReactNode }) {
                     className={`manual-row ${i > 0 ? 'wiki-sub' : ''} ${at?.drawer === wiki.drawer && at.file === page.file ? 'selected' : ''}`}
                     onClick={() => open(wiki.drawer, page.file)}
                   >
-                    <span className="manual-name">{i === 0 ? '첫 장' : page.title}</span>
+                    <span className="manual-name">{page.title}</span>
                   </button>
                 ))}
               </div>
