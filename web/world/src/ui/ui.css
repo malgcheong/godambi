@@ -555,9 +555,11 @@ pre.code code { font: inherit; background: none; padding: 0; }
 .wiki-read .md table { font-size: 14px; }
 .wiki-read .md th, .wiki-read .md td { padding: 7px 11px; vertical-align: top; }
 .wiki-read .md li { margin: 3px 0; }
-/* 첫 칸은 이름이다. 낱말 가운데서 꺾이지 않게 하고, 넓은 화면에서는 한 줄로 둔다. */
+/* 첫 칸은 이름이나 경로다. 낱말 가운데서 꺾이지 않게 하되, 경로가 여럿이면 줄을 바꿔 내용 칸을 밀어내지 않게 한다. */
 .wiki-read .md td:first-child, .wiki-read .md th:first-child { word-break: keep-all; }
-.ui:not(.phone) .wiki-read .md td:first-child { white-space: nowrap; }
+.wiki-read .md th { white-space: nowrap; }
+.ui:not(.phone) .wiki-read .md td:first-child { min-width: 7em; max-width: 19em; }
+.ui:not(.phone) .wiki-read .md td:last-child:not(:first-child) { min-width: 6em; }
 .wiki-read .md img { display: block; max-width: 100%; height: auto; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .page-link { cursor: default; }
 .wiki-read .page-link { color: var(--busy); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
