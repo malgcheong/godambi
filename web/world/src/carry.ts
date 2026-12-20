@@ -347,6 +347,15 @@ export class Hand {
     hold.aim.z = clamp(hold.aim.z, b.minZ + (fz > 0 ? BACK_MARGIN : -FRONT_SLACK), b.maxZ + (fz > 0 ? FRONT_SLACK : -BACK_MARGIN));
   }
 
+  // 든 채로 카메라가 고개를 돌렸다(안에서 보기): 잡은 자리의 어긋남도 같이 돌려, 화면에서 손가락 아래에 그대로 있게 한다.
+  turnGrip(id: string, angle: number): void {
+    const grip = this.holds.get(id)?.grip;
+    if (!grip) return;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    grip.set(grip.x * cos + grip.y * sin, -grip.x * sin + grip.y * cos);
+  }
+
   // 들고 있는 캐릭터 아래(바닥에서 가까운) 다른 세션.
   nearest(id: string): string | null {
     const hold = this.holds.get(id);

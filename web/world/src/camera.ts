@@ -212,9 +212,12 @@ export class DioramaCamera {
   private clampTurn(): void {
     // 당겨 볼수록 더 멀리 돌릴 수 있다.
     const more = (this.zoomTarget - 1) * 0.18;
-    this.turnTarget.x = Math.min(TURN_YAW + more, Math.max(-TURN_YAW - more, this.turnTarget.x));
-    // 위로는 기본 화면의 위쪽 끝에서 TURN_UP 만큼, 당겨 봐서 시야가 좁아진 만큼 더 들 수 있다.
+    // 좁은 화면은 한 번에 보이는 폭이 좁다. 그만큼 더 돌릴 수 있게 해서, 넓은 화면에서 보이는 곳(옆벽의 문)까지는 어느 화면에서나 닿게 한다.
     const half = this.eyeFov() / 2;
+    const narrow = Math.max(0, EYE_WIDE / 2 - Math.atan(Math.tan(half) * this.aspect));
+    const yaw = TURN_YAW + narrow + more;
+    this.turnTarget.x = Math.min(yaw, Math.max(-yaw, this.turnTarget.x));
+    // 위로는 기본 화면의 위쪽 끝에서 TURN_UP 만큼, 당겨 봐서 시야가 좁아진 만큼 더 들 수 있다.
     const up = TURN_UP + half - Math.atan(Math.tan(half) / this.zoomTarget);
     this.turnTarget.y = Math.min(up, Math.max(-TURN_DOWN - more, this.turnTarget.y));
   }
@@ -295,6 +298,11 @@ export class DioramaCamera {
     this.turn.lerp(this.turnTarget, k);
     this.apply();
     return k < 1;
+  }
+
+  // 안에서 볼 때 지금 고개를 왼쪽으로 돌린 각(라디안). 위에서 볼 때는 0.
+  get yaw(): number {
+    return this.inside ? this.turn.x : 0;
   }
 
   get zoomLevel(): number {

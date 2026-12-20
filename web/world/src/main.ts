@@ -1096,6 +1096,11 @@ let carrying = false;
 let carryTarget: string | null = null;
 // 출입문에 가져다 대고 있다(놓으면 지울까 묻는다).
 let carryDoor = false;
+// 집었을 때(그리고 마지막으로 맞췄을 때)의 카메라 고개 각.
+let carryYaw = 0;
+// 든 채로 화면 좌우 끝 이 폭 안에 들어오면 화면을 민다(초당 픽셀).
+const CARRY_EDGE = 44;
+const CARRY_EDGE_SPEED = 420;
 const carryTag = document.createElement('div');
 carryTag.className = 'carry-tag';
 carryTag.hidden = true;
@@ -1108,6 +1113,10 @@ function moveCarry(clientX: number, clientY: number): void {
   // 손이 가리키는 곳으로 캐릭터를 끌고 간다. 받을 세션은 들린 몸 바로 아래에 있는 세션, 없으면 커서 아래 세션.
   pointerNdc.set((clientX / viewW) * 2 - 1, -(clientY / viewH) * 2 + 1);
   raycaster.setFromCamera(pointerNdc, view.camera);
+  if (view.yaw !== carryYaw) {
+    hand.turnGrip(grabbed, view.yaw - carryYaw);
+    carryYaw = view.yaw;
+  }
   hand.aim(grabbed, raycaster.ray);
   carryTarget = hand.away(grabbed) ? (hand.nearest(grabbed) ?? pick(clientX, clientY, grabbed)) : null;
   const atDoor = carryTarget === null && hand.atDoor(grabbed);
@@ -1142,6 +1151,7 @@ function moveCarry(clientX: number, clientY: number): void {
 }
 function startCarry(id: string): void {
   carrying = true;
+  carryYaw = view.yaw;
   carryTag.hidden = false;
   canvas.classList.add('carrying');
   setHovered(null, null);
@@ -1623,7 +1633,19 @@ function step(dt: number, now: number, measure = false): Activity {
     decor.tick(elapsed, dt);
     raise(Activity.Ambient, '꾸미기');
   }
-  if (view.update(dt)) raise(Activity.Full, '카메라');
+  // 캐릭터를 든 채 화면 좌우 끝에 대면 그쪽으로 화면을 민다(좁은 화면에서도 문이나 다른 세션까지 한 번에 옮긴다).
+  if (carrying && grabbed !== null) {
+    const push = lastX < CARRY_EDGE ? 1 : lastX > fitW - CARRY_EDGE ? -1 : 0;
+    if (push !== 0) {
+      view.dragBy(push * CARRY_EDGE_SPEED * dt, 0, viewH);
+      raise(Activity.Full, '옮기며 화면 밀기');
+    }
+  }
+  if (view.update(dt)) {
+    raise(Activity.Full, '카메라');
+    // 손가락은 그대로인데 화면이 움직였다: 든 캐릭터를 손가락 아래로 다시 맞춘다.
+    if (carrying && grabbed !== null) moveCarry(lastX, lastY);
+  }
 
   // 잔잔한 프레임에서는 그림자와 구석 그늘을 지난 것 그대로 쓴다(숨쉬기 정도로는 달라 보이지 않는다).
   // 바쁜 프레임과, 잔잔할 때도 1초에 한 번쯤은 새로 계산한다.
