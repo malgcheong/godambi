@@ -61,7 +61,8 @@ const PANEL_MAX = 860;
 const PANEL_SHARE = 0.35;
 // 사용자가 판 왼쪽 끝을 끌어 정한 폭. 이 기기에만 기억한다(두 번 누르면 자동 폭으로 돌아간다).
 const PANEL_KEY = 'nh-simple.panelWidth';
-// 끌어서 줄일 수 있는 가장 좁은 판, 판 옆에 남겨 둘 사무실의 가장 좁은 폭.
+// 끌어서 줄일 수 있는 가장 좁은 판, 방을 그릴 가장 좁은 폭.
+// 판은 창을 다 덮을 때까지 넓힐 수 있다(사용자 요청 12-20). 방이 ROOM_MIN 보다 좁게 남으면 판이 방 위를 덮는 것으로 본다.
 const PANEL_DRAG_MIN = 360;
 const ROOM_MIN = 320;
 // 가장 좁은 폭에서 이만큼 더 끌고 놓으면 판을 닫는다.
@@ -83,7 +84,11 @@ function savePanelWidth(width: number | null): void {
   }
 }
 function clampPanel(width: number, windowWidth: number): number {
-  return Math.round(Math.max(PANEL_DRAG_MIN, Math.min(windowWidth - ROOM_MIN, width)));
+  return Math.round(Math.max(PANEL_DRAG_MIN, Math.min(windowWidth - GAP * 2, width)));
+}
+// 판이 방을 거의 다 덮었는가(옆에 남은 방이 ROOM_MIN 보다 좁다).
+function panelCovers(width: number, windowWidth: number): boolean {
+  return width + GAP * 2 > windowWidth - ROOM_MIN;
 }
 function panelWidthFor(windowWidth: number): number {
   return Math.round(Math.min(PANEL_MAX, Math.max(PANEL_MIN, windowWidth * PANEL_SHARE)));
@@ -449,7 +454,7 @@ export function App() {
   const [tour, setTour] = useState<number | null>(null);
   // 대화 판을 연다. 아이패드 폭에서는 떠 있던 리포트·사용량을 닫고 사무실로 돌아간다.
   const openPanel = (): void => {
-    if (isTablet()) setView('room');
+    if (isTablet() || covering) setView('room');
     setOpen(true);
   };
   const tasks = useStore((s) => s.tasks);
@@ -460,6 +465,10 @@ export function App() {
   const [groupPhoto, setGroupPhoto] = useState<string | null>(null);
   useEffect(() => bridge.groupPhoto.on(setGroupPhoto, true), []);
   const panelWidth = chosenWidth === null ? panelWidthFor(windowWidth) : clampPanel(chosenWidth, windowWidth);
+  // 판이 방 위를 덮는가: 좁은 창이거나, 넓은 창에서 판을 끌어 방을 거의 다 덮었을 때.
+  // 이때는 좁은 창과 똑같이 다룬다(옆 칸들을 판만큼 밀지 않고, 파일·노트를 열면 판을 닫는다).
+  const covering = !narrow && panelCovers(panelWidth, windowWidth);
+  const overlay = narrow || covering;
   // 판 왼쪽 끝을 끌어 폭을 바꾼다. 움직임은 한 프레임에 한 번만 반영한다(방도 그만큼 다시 그린다).
   // 가장 좁은 폭에서 더 끌면 판이 손을 따라 오른쪽으로 밀려 나가고, PANEL_PULL_CLOSE 넘게 밀고 놓으면 닫힌다
   // (사용자 요청 11-26). 닫았다 다시 열면 끌기 전 폭으로 연다.
@@ -471,7 +480,10 @@ export function App() {
     handle.setPointerCapture(event.pointerId);
     document.body.classList.add('resizing-panel');
     const before = chosenWidth;
-    let latest = clampPanel(window.innerWidth - GAP - event.clientX, window.innerWidth);
+    // 잡은 자리에서 움직인 만큼만 폭을 바꾼다. 손잡이 안쪽을 눌렀다고 판이 그만큼 튀면 두 번 누르기가 손잡이를 놓친다.
+    const startX = event.clientX;
+    const startWidth = panelWidth;
+    let latest = startWidth;
     let pull = 0;
     let frame = 0;
     const paintPull = (): void => {
@@ -482,7 +494,7 @@ export function App() {
       panel.style.opacity = pull > 0 ? String(Math.max(0.45, 1 - (pull / PANEL_PULL_CLOSE) * 0.4)) : '';
     };
     const move = (e: PointerEvent): void => {
-      const raw = window.innerWidth - GAP - e.clientX;
+      const raw = startWidth + startX - e.clientX;
       latest = clampPanel(raw, window.innerWidth);
       pull = Math.max(0, Math.round(PANEL_DRAG_MIN - raw));
       paintPull();
@@ -619,7 +631,7 @@ export function App() {
   useEffect(() => {
     if (!lastRoute) return;
     setView('room');
-    if (phone || narrow) return afterHandoff(() => setOpen(true));
+    if (phone || overlay) return afterHandoff(() => setOpen(true));
     setOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastRoute]);
@@ -694,8 +706,9 @@ export function App() {
   // 넓은 창에서는 리포트·사용량을 보면서도 대화 판을 그대로 둔다(리포트를 보며 바로 시키게).
   const showPanel = open && members.length > 0;
   useEffect(() => {
-    bridge.inset.emit(showPanel && !narrow ? panelWidth + GAP - CORNER : 0);
-  }, [showPanel, narrow, panelWidth]);
+    // 판이 방을 덮을 만큼 넓어져도 방은 ROOM_MIN 폭까지만 좁혀 그린다(나머지는 판 밑에 깔린다).
+    bridge.inset.emit(showPanel && !narrow ? Math.max(0, Math.min(panelWidth + GAP - CORNER, windowWidth - ROOM_MIN)) : 0);
+  }, [showPanel, narrow, panelWidth, windowWidth]);
 
   // 업무·매뉴얼 화면이 방을 덮는 동안 방은 그리기를 쉰다.
   useEffect(() => {
@@ -744,7 +757,7 @@ export function App() {
   // 화면(방·리포트·사용량)을 바꾼다. 휴대폰에서는 덮고 있던 대화를 닫고, 아이패드 폭에서는 리포트·사용량을 열 때 닫는다.
   const changeView = (next: typeof view): void => {
     setView(next);
-    if (phone || (isTablet() && next !== 'room')) setOpen(false);
+    if (phone || ((isTablet() || covering) && next !== 'room')) setOpen(false);
   };
   // 사용법 둘러보기: 단계마다 그 단계의 화면으로 바꾸고, 세션이 있으면 대화 창을 열거나 닫는다.
   const tourStep = (index: number): void => {
@@ -753,7 +766,7 @@ export function App() {
     if (step.panel === true && members.length > 0) {
       if (!selectedId) select(members[0].id);
       setOpen(true);
-    } else if (step.panel === false && (phone || narrow)) setOpen(false);
+    } else if (step.panel === false && (phone || overlay)) setOpen(false);
     setTour(index);
   };
   const tourGo = useRef(tourStep);
@@ -773,7 +786,7 @@ export function App() {
   // 판이 방 위에 겹치는 좁은 폭(아이패드 세로)에서도 위로 올린다. 아래에 두면 판 밑에 깔린다.
   const chipsOnTop = showPanel && !phone;
   // 「시키기」 칸: 판이 방 위에 겹치는 폭(휴대폰·아이패드 세로)에서는 판이 열린 동안 숨긴다(판 밑에 깔리고, 판에 입력 칸이 따로 있다).
-  const routeHidden = showPanel && (phone || narrow);
+  const routeHidden = showPanel && (phone || overlay);
   const dockEl = members.length > 0 && (
     <nav className="dock" aria-label="세션들" ref={dock}>
       {members.map((member, index) => (
@@ -811,7 +824,19 @@ export function App() {
       // 화면 기준 좌표(getBoundingClientRect) 대신 배치 값(offset)으로 잰다. 아이패드에서 화면 크기가 어긋난 동안에도 흔들리지 않게.
       const holder = topRow?.offsetParent as HTMLElement | null;
       const topRight = topRow ? (holder?.offsetLeft ?? 0) + topRow.offsetLeft + topRow.offsetWidth : 0;
-      host.style.left = `${Math.round(Math.max(panelLeft, topRight + 12))}px`;
+      // 판이 왼쪽 위 줄 밑으로 들어올 만큼 넓으면 탭 줄을 그 줄 옆에 끼우지 않고 한 칸 내린다(사용자 요청 12-20).
+      // 내린 줄은 왼쪽 위 묶음(알림 띠 포함) 바로 밑, 판 왼쪽 선에서 시작하고 판은 그 밑에서 시작한다.
+      const down = !!panel && !!topRow && topRight + 12 > panelLeft;
+      ui?.classList.toggle('tabs-down', down);
+      if (down && holder) {
+        const top = holder.offsetTop + holder.offsetHeight + 5;
+        host.style.top = `${top}px`;
+        host.style.left = `${panelLeft}px`;
+        ui?.style.setProperty('--panel-top', `${top + host.offsetHeight - 3}px`);
+      } else {
+        host.style.top = '';
+        host.style.left = `${Math.round(Math.max(panelLeft, topRight + 12))}px`;
+      }
       fade();
     };
     place();
@@ -834,6 +859,8 @@ export function App() {
       Array.from(topRow.children).forEach((child) => observer.observe(child));
     }
     if (panel) observer.observe(panel);
+    // 알림 띠가 뜨거나 사라지면 왼쪽 위 묶음의 높이가 바뀐다.
+    if (topRow?.offsetParent) observer.observe(topRow.offsetParent);
     // 「사용량」 단추가 사용량 칸으로 바뀌는 것처럼 줄 안의 칸이 갈리면 새 칸도 지켜본다.
     const swaps = new MutationObserver(() => {
       if (topRow) Array.from(topRow.children).forEach((child) => observer.observe(child));
@@ -849,12 +876,13 @@ export function App() {
       row.removeEventListener('scroll', fade);
       observer.disconnect();
       swaps.disconnect();
+      ui?.classList.remove('tabs-down');
     };
   }, [chipsOnTop, selectedId, members.length, panelWidth, windowWidth]);
 
   return (
     <Theme theme={chocolateTheme} mode={night ? 'dark' : 'light'}>
-    <div className={`ui ${showPanel && !narrow ? 'with-panel' : ''} ${phone ? 'phone' : ''} ${phone && showPanel ? 'panel-open' : ''} ${view !== 'room' ? 'sheet-open' : ''}`} style={{ '--accent': accent, '--on-accent': inkOn(accent), '--panel-w': `${panelWidth}px`, '--gap': `${GAP}px` } as CSSProperties}>
+    <div className={`ui ${showPanel && !overlay ? 'with-panel' : ''} ${phone ? 'phone' : ''} ${phone && showPanel ? 'panel-open' : ''} ${view !== 'room' ? 'sheet-open' : ''}`} style={{ '--accent': accent, '--on-accent': inkOn(accent), '--panel-w': `${panelWidth}px`, '--gap': `${GAP}px` } as CSSProperties}>
       <div className="top-left">
         <div className="top-row">
           <div className="views">
@@ -935,7 +963,7 @@ export function App() {
 
       {showPanel ? (
         <aside className="panel">
-          {!narrow && (
+          {!phone && (
             <div
               className="panel-resize"
               role="separator"

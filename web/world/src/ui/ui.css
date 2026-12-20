@@ -1678,6 +1678,8 @@ body.resizing-panel, body.resizing-panel * { cursor: ew-resize !important; user-
 
 /* 대화 판은 왼쪽 위 「사무실 · 리포트」 줄보다 아래에서 시작한다(리포트 판과 같은 높이). */
 .ui:not(.phone) .panel { top: 56px; }
+/* 판이 왼쪽 위 줄 밑까지 넓어지면 세션 탭 줄을 한 칸 내리고 판은 그 밑에서 시작한다(자리는 App.tsx 가 잰다). */
+.ui.tabs-down:not(.phone) .panel { top: var(--panel-top, 100px); }
 
 /* 컨텍스트 게이지: 새 세션으로 넘어가기 직전(90% 넘음)이면 주황 */
 .chip-gauge.near i { background: var(--warn); }
