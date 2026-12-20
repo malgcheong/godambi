@@ -1171,6 +1171,8 @@ function stopCarry(): void {
 // 화면에 닿아 있는 손가락들(두 손가락이면 확대·축소).
 const touches = new Map<number, { x: number; y: number }>();
 let pinchDistance = 0;
+// 캐릭터를 든 채 댄 두 번째 손가락. 확대하지 않고 이 손가락으로 화면을 옮긴다(든 것은 그대로 들고 있다).
+let carryPan: { id: number; x: number; y: number } | null = null;
 const pinchSpan = (): { distance: number; x: number; y: number } => {
   const [a, b] = Array.from(touches.values());
   return { distance: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -1199,6 +1201,14 @@ canvas.addEventListener('pointerdown', (event) => {
   pacer.wake();
   if (event.pointerType === 'touch') {
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size === 2 && carrying && grabbed !== null) {
+      carryPan = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      // 위에서 이 손가락 몫으로 바꿔 놓은 값을 든 손가락의 것으로 되돌린다(든 손가락은 화면을 옮기지 않는다).
+      panning = false;
+      canvas.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (touches.size > 2 && carryPan) return;
     if (touches.size === 2) {
       // 두 번째 손가락: 끌기를 멈추고 확대로 바꾼다. 놓았을 때 클릭으로 치지 않게 한다.
       pinchDistance = pinchSpan().distance;
@@ -1239,7 +1249,15 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 canvas.addEventListener('pointermove', (event) => {
   if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  if (touches.size >= 2) {
+  if (carryPan && event.pointerId === carryPan.id) {
+    clerkCam = 'off';
+    view.dragBy(event.clientX - carryPan.x, event.clientY - carryPan.y, viewH);
+    carryPan.x = event.clientX;
+    carryPan.y = event.clientY;
+    pacer.wake();
+    return;
+  }
+  if (touches.size >= 2 && !carryPan) {
     const span = pinchSpan();
     if (pinchDistance > 0 && span.distance > 0) {
       clerkCam = 'off'; // 사람이 카메라를 움직이면 도토 카메라는 손을 뗀다.
@@ -1277,7 +1295,14 @@ canvas.addEventListener('pointermove', (event) => {
 });
 const endDrag = (event: PointerEvent): void => {
   touches.delete(event.pointerId);
-  if (touches.size === 1) {
+  if (carryPan) {
+    const wasPan = event.pointerId === carryPan.id;
+    // 화면을 옮기던 손가락을 뗐다: 든 손가락은 그대로 이어 간다. 그 밖의 손가락(셋째)은 무시한다.
+    if (wasPan) carryPan = null;
+    if (wasPan || !dragging || touches.size > 1) return;
+    // 든 손가락을 먼저 뗐다: 아래에서 평소처럼 내려놓는다. 남은 손가락은 아무 일도 하지 않는다.
+    carryPan = null;
+  } else if (touches.size === 1) {
     // 한 손가락만 남았다: 그 손가락으로 끌기를 이어 가되, 확대하던 것을 클릭으로 치지 않는다.
     const [rest] = touches.values();
     lastX = rest.x;

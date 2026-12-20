@@ -21,6 +21,10 @@ const EYE_DIP = num('dip', 19) * (Math.PI / 180);
 const EYE_DIP_FIXED = QUERY.has('dip');
 const EYE_TOP_GAP = 3 * (Math.PI / 180);
 const EYE_WIDE = 84 * (Math.PI / 180);
+// 세로 시야각의 한계. 세로로 긴 화면일수록 이 값까지 넓혀 더 뒤에서 보는 것처럼 보이게 한다. `?fovmax=` 로 바꿔 볼 수 있다(도).
+const EYE_FOV_MAX = num('fovmax', 86) * (Math.PI / 180);
+// 끌어서 고개를 돌리는 빠르기의 한계(좁은 화면에서 손가락을 따라가는 것보다 이만큼까지 더 빨리 돈다). `?turn=` 으로 바꿔 볼 수 있다.
+const TURN_GAIN_MAX = num('turn', 2);
 const TURN_YAW = 0.5;
 const TURN_DOWN = 0.2;
 // 기본 화면에서 고개를 위로 들 수 있는 각도. `?up=` 으로 바꿔 볼 수 있다(도).
@@ -192,7 +196,10 @@ export class DioramaCamera {
   // 끌기: 화면 픽셀만큼 방을 민다.
   dragBy(dxPixels: number, dyPixels: number, viewHeight: number): void {
     if (this.inside) {
-      const perPixel = this.eyeFov() / this.zoomTarget / Math.max(1, viewHeight);
+      // 좁은 화면은 한 번에 보이는 폭이 좁아 손가락을 그대로 따라가면 여러 번 밀어야 한다. 넓은 화면에서 보이는 폭만큼 돌게 빠르기를 올린다.
+      const half = this.eyeFov() / 2;
+      const gain = Math.min(TURN_GAIN_MAX, Math.max(1, EYE_WIDE / 2 / Math.atan(Math.tan(half) * this.aspect)));
+      const perPixel = (this.eyeFov() / this.zoomTarget / Math.max(1, viewHeight)) * gain;
       this.turnTarget.x += dxPixels * perPixel;
       this.turnTarget.y += dyPixels * perPixel;
       this.clampTurn();
@@ -225,7 +232,7 @@ export class DioramaCamera {
   // 안에서 볼 때의 세로 시야각: 가로로 넓게 보이도록 화면 비율에 맞춘다.
   private eyeFov(): number {
     const v = 2 * Math.atan(Math.tan(EYE_WIDE / 2) / Math.max(0.3, this.aspect));
-    return Math.min(64 * (Math.PI / 180), Math.max(40 * (Math.PI / 180), v));
+    return Math.min(EYE_FOV_MAX, Math.max(40 * (Math.PI / 180), v));
   }
 
   // 안에서 볼 때 고개를 숙이는 각: 화면 위쪽 끝이 맞은편 벽 꼭대기 바로 아래에 닿게 해서 천장이 보이지 않게 한다.
