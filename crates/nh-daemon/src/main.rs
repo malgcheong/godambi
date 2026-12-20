@@ -123,6 +123,14 @@ async fn main() -> Result<()> {
     let data_dir = data_dir.canonicalize().unwrap_or(data_dir);
     let port = args.port.unwrap_or(cfg.port);
 
+    // 포트를 먼저 잡는다. 127.0.0.1 에만 연다(이 포트로 PC 에서 명령을 실행할 수 있으므로 밖으로 직접 열지 않는다).
+    // 이미 도는 고담비가 있으면 여기서 끝난다. DB 를 연 뒤에 잡으면, 못 뜨는 두 번째 데몬이 뜰 때마다
+    // 도는 데몬의 진행 중인 일과 툴 호출을 「다시 시작돼서」 로 닫아 버린다(2026-12-20 에 그랬다).
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let listener = std::net::TcpListener::bind(addr)
+        .with_context(|| format!("{addr} 주소를 열 수 없어요. 고담비가 이미 실행 중인지 확인해 주세요"))?;
+    listener.set_nonblocking(true)?;
+
     let store = Arc::new(store::Store::open(&config::db_path(&data_dir))?);
     let closed = store.close_dangling_tool_calls("고담비가 다시 시작돼서 결과를 받지 못했어요.")?;
     if closed > 0 {
@@ -218,11 +226,7 @@ async fn main() -> Result<()> {
         data_dir: data_dir.clone(),
     });
 
-    // 127.0.0.1 에만 연다. 이 포트로 PC 에서 명령을 실행할 수 있으므로 밖으로 직접 열지 않는다.
-    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-    let listener = TcpListener::bind(addr)
-        .await
-        .with_context(|| format!("{addr} 주소를 열 수 없어요. 고담비가 이미 실행 중인지 확인해 주세요"))?;
+    let listener = TcpListener::from_std(listener)?;
 
     let ids = roster.iter().map(|m| m.id.clone()).collect::<Vec<_>>().join(", ");
     for member in roster {
