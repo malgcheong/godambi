@@ -354,6 +354,8 @@ impl Model {
             | ServerMsg::FileText { .. }
             | ServerMsg::FilesTrashed { .. }
             | ServerMsg::ClaudeAccounts { .. }
+            | ServerMsg::Wikis { .. }
+            | ServerMsg::Wiki { .. }
             | ServerMsg::Settings { .. } => Vec::new(),
         }
     }
