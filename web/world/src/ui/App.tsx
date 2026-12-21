@@ -460,9 +460,6 @@ export function App() {
   const [narrow, setNarrow] = useState(window.innerWidth < NARROW);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
   const [chosenWidth, setChosenWidth] = useState<number | null>(savedPanelWidth);
-  // 대화 다시 열기 단추에 붙이는 어깨동무 단체 사진(방이 찍어 보낸다).
-  const [groupPhoto, setGroupPhoto] = useState<string | null>(null);
-  useEffect(() => bridge.groupPhoto.on(setGroupPhoto, true), []);
   const panelWidth = chosenWidth === null ? panelWidthFor(windowWidth) : clampPanel(chosenWidth, windowWidth);
   // 판이 방 위를 덮는가: 좁은 창이거나, 넓은 창에서 판을 끌어 방을 거의 다 덮었을 때.
   // 이때는 좁은 창과 똑같이 다룬다(옆 칸들을 판만큼 밀지 않고, 파일·노트를 열면 판을 닫는다).
@@ -975,20 +972,7 @@ export function App() {
             </section>
           )}
         </aside>
-      ) : phone || !selected ? null : (
-        <button
-          type="button"
-          // 단체 사진은 방 화면에서만 붙인다. 리포트·노트 같은 판 위에서는 사진 카드가 판 모서리를 덮어서,
-          // 판 위 빈 줄에 들어가는 작은 단추로만 둔다(사용자 지적 11-26).
-          className={`reopen ${view !== 'room' ? 'over-sheet' : groupPhoto ? 'with-photo' : ''}`}
-          // 보던 리포트·노트는 그대로 두고 대화만 연다(사용자 지적 11-26). 판이 화면을 덮는 아이패드 폭에서만 방으로 돌아간다.
-          onClick={openPanel}
-        >
-          {groupPhoto && view === 'room' && <img className="reopen-photo" src={groupPhoto} alt="" />}
-          {/* 글은 세션 이름 없이 하나로 둔다(이름이 길면 단추가 늘어난다). 어느 세션이 열리는지는 마우스를 올리면 뜬다(사용자 요청 11-26). */}
-          <span title={`「${selected.name}」 대화가 열려요`}>대화 열기</span>
-        </button>
-      )}
+      ) : null}
       {/* 세션이 없으면: 목록을 받은 뒤에는 처음 쓰는 법 카드, 그 전이거나 카드를 닫았으면 짧은 안내. */}
       {members.length === 0 && connected && view === 'room' && !decorating &&
         (helloReceived() && !onboardingOff ? (

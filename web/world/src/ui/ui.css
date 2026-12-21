@@ -197,30 +197,6 @@ body { font-family: var(--font-body); }
 @keyframes panel-in {
   from { transform: translateX(28px); opacity: 0; }
 }
-.reopen {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  padding: 11px 18px;
-  border: 0;
-  border-radius: var(--r-pill, 999px);
-  /* 세션 색(주황 등)이 칙칙해 보여서 명찰과 같은 노랑 하나로 둔다(사용자 요청 11-26). */
-  background: var(--nt-hi, #ffe27a);
-  color: #2a2622;
-  font-family: var(--font-name); font-weight: var(--name-weight);
-  font-size: 16px;
-  box-shadow: var(--lift-small);
-  cursor: pointer;
-}
-/* 어깨동무 단체 사진이 있으면 단추 안 위쪽에 세운다(단추는 화면 오른쪽 위 구석이라 위로 내밀 자리가 없다). */
-.reopen.with-photo { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 18px 10px; border: 2px solid #2a2622; border-radius: 4px; }
-/* 리포트·노트 같은 판 위에서는 판 위 빈 줄(탭 줄)에 들어가게 작게 둔다. 판과 겹치지 않는다. */
-.reopen.over-sheet { top: 12px; padding: 6px 14px; font-size: 14px; }
-/* 글씨와 테두리는 같은 줄의 「사용량」 단추와 맞춘다(굵기 700, 검은 테두리 2px, 높이 39px). 전에는 굵기가 400 으로 풀려 혼자 얇았다. */
-.ui .reopen { font-family: var(--font-body); font-weight: 700; }
-.ui .reopen.over-sheet { top: 13px; box-sizing: border-box; height: 39px; padding: 0 14px; border: 2px solid #2a2622; font-family: var(--font-body); font-weight: 700; }
-.reopen-photo { display: block; width: 190px; height: auto; pointer-events: none; transition: transform 0.15s; }
-.reopen.with-photo:hover .reopen-photo { transform: translateY(-2px); }
 
 .chat { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 /* 머리는 손가락으로 끌어 판을 닫는 자리다(swipeClose.ts). 브라우저가 그 몸짓을 스크롤·확대로 가져가지 않게 한다. */
@@ -773,7 +749,6 @@ pre.code code { font: inherit; background: none; padding: 0; }
 
 /* 「맨 아래로」와 「말 걸기」 단추의 글자색: `.ui button { color: inherit }` 에 밀려 바탕과 같은 색이 됐었다. */
 .ui .jump { color: var(--panel); }
-.ui .reopen { color: #2a2622; }
 
 /* 대화 목록: 높이가 바뀌는 것을 한 곳에서 지켜보려고 글을 한 겹 감싼다. */
 .chat-list { flex: 1 0 auto; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -1365,8 +1340,6 @@ body.dragging-item .chip:not(.add) { outline: 2px dashed color-mix(in srgb, var(
 .route-send:disabled { opacity: 0.45; cursor: default; }
 /* 「시키기」 칸은 상태와 상관없이 기본색(accent) 하나만 쓴다(사용자 결정 11-21). 끄는 동안은 점선 모양으로만 알린다. */
 body.dragging-item .route-bar { outline: 2px dashed color-mix(in srgb, var(--accent) 30%, transparent); }
-/* 대화 판이 닫혀 있을 때 다시 여는 단추는 위로(아래는 「시키기」 칸 자리). */
-.reopen { top: 12px; bottom: auto; }
 
 /* 대화 위 「어디로 갔는지」 띠 */
 .route-note {

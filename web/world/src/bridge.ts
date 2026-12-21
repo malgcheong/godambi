@@ -81,8 +81,6 @@ export const bridge = {
 
   // 구성원마다 캐릭터 얼굴 사진(PNG 데이터 주소). 화면이 달라고 할 때(portraitsWant) 찍어 보낸다.
   portraits: new Signal<Record<string, string>>(),
-  // 앞의 네 구성원이 어깨동무한 단체 사진(대화 다시 열기 단추). 얼굴 사진과 같이 찍어 보낸다. 아직 못 찍었으면 null.
-  groupPhoto: new Signal<string | null>(),
 
   // 설정의 캐릭터 고르기 그림: 'ghost' 와 동물 종류마다 PNG 데이터 주소(장비 없이). samplesWant 에 답한다.
   samples: new Signal<Record<string, string>>(),

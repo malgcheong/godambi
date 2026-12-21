@@ -37,7 +37,7 @@ import { WorldStore } from './store';
 import { KinLines, type KinLink } from './kin';
 import { takeServersFromHash } from './servers';
 import { ModelAvatar } from './model';
-import { groupPortrait, keepPortraits, portrait } from './portrait';
+import { keepPortraits, portrait } from './portrait';
 import { preloadProps } from './props';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -592,16 +592,10 @@ emitSpecies();
 let portraitTimer = 0;
 // 몸이 머리보다 훨씬 커서 그냥 자르면 몸이 다 찍히는 동물: 머리 폭의 몇 배로 잘라 얼굴을 당겨 찍는다.
 const PORTRAIT_HEAD: Partial<Record<Species, number>> = { polarbear: 1.2 };
-// 단체 사진에 넣는 사람 수(앞에서부터).
-const GROUP_SIZE = 4;
-let groupRetries = 0;
-let groupTimer = 0;
 function sendPortraits(): void {
   const out: Record<string, string> = {};
   const inputs = store.inputs();
   keepPortraits(new Set(inputs.map((input) => input.id)));
-  const groupKeys: string[] = [];
-  const groupMakers: Array<() => ModelAvatar | Ghost> = [];
   inputs.forEach((input, index) => {
     if (!characters.has(input.id)) return;
     const species = speciesOf.get(input.id);
@@ -613,30 +607,13 @@ function sendPortraits(): void {
     };
     const url = portrait(input.id, key, make, species && PORTRAIT_HEAD[species]);
     if (url) out[input.id] = url;
-    if (groupMakers.length < GROUP_SIZE) {
-      groupKeys.push(`${input.id}=${key}`);
-      groupMakers.push(make);
-    }
   });
   bridge.portraits.emit(out);
-  // 모델을 읽는 중이면 빈 사진이 나온다: 아무도 안 찍힌 사람이 있으면 단체 사진도 미룬다(1.5초 뒤 다시 부른다).
-  const allShot = groupKeys.every((k) => out[k.slice(0, k.indexOf('='))]);
-  const photo = allShot ? groupPortrait(groupKeys.join('|'), groupMakers) : null;
-  if (photo) {
-    groupRetries = 0;
-    bridge.groupPhoto.emit(photo);
-  } else if (groupMakers.length > 0 && groupRetries < 8) {
-    // 단체 사진용 캐릭터는 새로 만들어 모델을 읽는 중일 수 있다: 1초 뒤 다시 찍는다.
-    groupRetries++;
-    window.clearTimeout(groupTimer);
-    groupTimer = window.setTimeout(sendPortraits, 1000);
-  }
 }
 // 한 번이라도 달라고 했으면(세션 칩·대화창·노트가 얼굴을 쓴다) 캐릭터를 다시 그릴 때마다 새로 찍어 보낸다.
 let portraitsWanted = false;
 function refreshPortraits(): void {
   portraitsWanted = true;
-  groupRetries = 0;
   sendPortraits();
   window.clearTimeout(portraitTimer);
   portraitTimer = window.setTimeout(sendPortraits, 1500);
