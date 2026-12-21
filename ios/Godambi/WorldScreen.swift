@@ -95,6 +95,7 @@ struct WorldWebView: UIViewRepresentable {
       webView.isInspectable = true
     #endif
     context.coordinator.lastReload = reloadToken
+    context.coordinator.watchKeyboard(for: webView)
     webView.load(URLRequest(url: pageURL))
     passOpen(to: webView, context.coordinator)
     return webView
@@ -147,6 +148,19 @@ struct WorldWebView: UIViewRepresentable {
       default: break
       }
     }
+
+    /// 키보드가 올라오고 내려가기 시작하는 순간을 페이지에 알린다(web/world/src/viewport.ts 의 godambi-keyboard).
+    /// 페이지는 보이는 곳 높이가 바뀐 것을 키보드가 다 내려간 뒤에야 알게 돼서, 그것만 기다리면 대화 창이 한 박자 늦게 펴진다.
+    private var keyboardWatch: [NSObjectProtocol] = []
+    func watchKeyboard(for webView: WKWebView) {
+      let center = NotificationCenter.default
+      keyboardWatch = [(UIResponder.keyboardWillHideNotification, "hide"), (UIResponder.keyboardWillShowNotification, "show")].map { name, what in
+        center.addObserver(forName: name, object: nil, queue: .main) { [weak webView] _ in
+          webView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('godambi-keyboard',{detail:'\(what)'}))")
+        }
+      }
+    }
+    deinit { keyboardWatch.forEach(NotificationCenter.default.removeObserver) }
 
     /// 페이지가 다 떴는지. 뜨기 전에 온 「세션 열기」 는 pendingOpen 에 두었다가 뜨면 넘긴다.
     var loaded = false

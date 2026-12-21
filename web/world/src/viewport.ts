@@ -152,6 +152,10 @@ let typedAt = -Infinity;
 // 이 시간이 지나도 높이가 줄어든 채면(키보드가 실제로는 안 내려간 경우) 다시 키보드 위로 맞춘다.
 const KEYBOARD_LEAVE = 1000;
 let leavingUntil = -Infinity;
+// 아이폰 앱은 키보드가 내려가기 시작하는 순간을 직접 알려 준다(ios WorldScreen.swift 의 godambi-keyboard).
+// 실제 아이폰에서는 「완료」 로 키보드를 내려도 초점이 제때 빠지지 않아 위의 방법이 먹지 않았다(12-21 화면 녹화: 0.5초쯤 줄어든 채 따라 내려감).
+// 초점이 글 칸에 남아 있어도 이 시간 동안은 내려가는 중으로 본다.
+let appHideUntil = -Infinity;
 
 function read(): Reading {
   const s = sample();
@@ -161,7 +165,7 @@ function read(): Reading {
     leavingUntil = -Infinity;
   }
   const typing = now - typedAt < TYPING_GRACE;
-  const leaving = now < leavingUntil;
+  const leaving = now < leavingUntil || now < appHideUntil;
   const v = votes(s, typing);
   const { short, long } = sides();
   const fullScreen = s.angle !== null && navigator.maxTouchPoints > 0 && [s.iw, s.cw].some((w) => widthVote(w) !== null);
@@ -255,8 +259,10 @@ function check(): void {
   detect(r);
   // 키보드가 떠 있는 동안 방향이 그대로면 장면 크기는 키보드 뜨기 전 값을 지킨다.
   const next = (r.ui.h !== r.size.h || r.leaving) && r.size.w === size.w ? size : r.size;
-  // 키보드가 내려가는 중이면 층을 바로 전체 높이로 편다. 문서가 밀려 올라가 있으면(top) 그 자리는 따라간다.
-  const box = r.leaving ? { top: r.s.vtop, h: next.h } : r.ui;
+  // 키보드가 내려가는 중이면 층을 바로 문서 맨 위부터 전체 높이로 편다.
+  // 키보드가 떠 있는 동안 브라우저가 밀어 올린 문서는 키보드와 같이 제자리로 내려온다. 그래서 층 아래 끝이 키보드 위를 따라 내려가고, 위에 방이 비치지 않는다.
+  // (밀린 자리(top)를 지키면 층 윗변이 화면 가운데까지 따라 내려온다.)
+  const box = r.leaving ? { top: 0, h: next.h } : r.ui;
   const sizeChanged = next.w !== size.w || next.h !== size.h;
   if (!sizeChanged && box.top === ui.top && box.h === ui.h) return;
   size = next;
@@ -289,6 +295,13 @@ document.addEventListener('focusout', () =>
     checkSoon();
   }, 0),
 );
+window.addEventListener('godambi-keyboard', (event) => {
+  const hide = (event as CustomEvent<string>).detail === 'hide';
+  appHideUntil = hide ? performance.now() + KEYBOARD_LEAVE : -Infinity;
+  // 다시 올라오면 내려가는 중이 아니다(초점이 안 빠졌으면 focusin 도 오지 않는다).
+  if (!hide) leavingUntil = -Infinity;
+  checkSoon();
+});
 // 신호가 아예 오지 않는 경우를 위한 안전망(값 몇 개를 읽을 뿐이라 부담이 없다).
 // 바뀐 값을 놓치지 않게 0.5초마다 잰다(값이 바뀐 순간을 잡아야 방향을 가릴 수 있다).
 window.setInterval(check, 500);
