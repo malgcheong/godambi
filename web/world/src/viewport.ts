@@ -13,7 +13,7 @@
 // 창이 화면 한 변을 꽉 채우지 않거나(분할 화면) 기기 각도가 없는 기기(데스크톱)는 창 값을 그대로 쓴다.
 // 잰 값은 CSS 변수(--app-w, --app-h)로 넣어 층 크기를 정한다(「창 전체를 채워라」 는 옛 크기에 멈췄다).
 //
-// 키보드: 글 칸에 초점이 있고 높이 값 중 하나가 크게 줄면, 버튼·대화 창 층만(--ui-top, --ui-h) 그 높이에 맞춘다.
+// 키보드: 글 칸에 초점이 있고 높이 값 중 하나가 크게 줄면, 버튼·대화 창 층만(.ui 의 top·height) 그 높이에 맞춘다.
 // 3D 장면은 그대로 둬서 찌그러지지 않게 한다.
 
 export interface ViewSize {
@@ -229,12 +229,31 @@ let mismatch: string | null = null;
 let lastBody = '';
 const listeners = new Set<Listener>();
 
+// 버튼·대화 창 층의 자리와 높이는 그 층(.ui)에 직접 준다.
+// 문서 뿌리의 CSS 변수로 주면 바꿀 때마다 브라우저가 문서의 모든 요소 스타일을 다시 계산한다. 대화가 길면 그동안 화면이 멈춘다
+// (12-22 실측, 대화 150줄: 맥 웹킷에서 변수 206ms · 직접 1ms. 아이폰에서는 키보드가 뜰 때 1.3초, 내릴 때 0.8초 멈췄다.
+//  키보드가 뜬 뒤 글 칸이 한동안 가려지고, 내린 뒤 대화 창이 늦게 펴지던 까닭이다).
+function applyUi(): void {
+  const el = document.querySelector<HTMLElement>('.ui');
+  if (!el) return;
+  const top = `${ui.top}px`;
+  const h = `${ui.h}px`;
+  if (el.style.top !== top) el.style.top = top;
+  if (el.style.height !== h) el.style.height = h;
+}
+
+let appliedW = -1;
+let appliedH = -1;
 function applyVars(): void {
-  const root = document.documentElement.style;
-  root.setProperty('--app-w', `${size.w}px`);
-  root.setProperty('--app-h', `${size.h}px`);
-  root.setProperty('--ui-top', `${ui.top}px`);
-  root.setProperty('--ui-h', `${ui.h}px`);
+  // 같은 값이면 다시 넣지 않는다(뿌리 변수는 넣을 때마다 문서 전체를 다시 계산하게 한다).
+  if (size.w !== appliedW || size.h !== appliedH) {
+    const root = document.documentElement.style;
+    root.setProperty('--app-w', `${size.w}px`);
+    root.setProperty('--app-h', `${size.h}px`);
+    appliedW = size.w;
+    appliedH = size.h;
+  }
+  applyUi();
 }
 
 // 값들이 서로 다른 방향을 가리키면(또는 어림했으면) 그때 숫자를 개발자 콘솔에 남긴다(화면에는 띄우지 않는다, 11-27). 무엇이 옛 값이었는지 가르는 증거다.
@@ -264,7 +283,11 @@ function check(): void {
   // (밀린 자리(top)를 지키면 층 윗변이 화면 가운데까지 따라 내려온다.)
   const box = r.leaving ? { top: 0, h: next.h } : r.ui;
   const sizeChanged = next.w !== size.w || next.h !== size.h;
-  if (!sizeChanged && box.top === ui.top && box.h === ui.h) return;
+  if (!sizeChanged && box.top === ui.top && box.h === ui.h) {
+    // 층이 나중에 생겼거나 다시 만들어졌으면 지금 값을 준다.
+    applyUi();
+    return;
+  }
   size = next;
   ui = box;
   applyVars();

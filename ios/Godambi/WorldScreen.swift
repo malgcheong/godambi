@@ -91,6 +91,7 @@ struct WorldWebView: UIViewRepresentable {
     webView.backgroundColor = UIColor(red: 0.86, green: 0.91, blue: 0.88, alpha: 1)
     webView.scrollView.bounces = false
     webView.scrollView.contentInsetAdjustmentBehavior = .never
+    webView.scrollView.delegate = context.coordinator
     #if DEBUG
       webView.isInspectable = true
     #endif
@@ -131,7 +132,14 @@ struct WorldWebView: UIViewRepresentable {
     return parts.url!
   }
 
-  final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+  final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UIScrollViewDelegate {
+    /// 키보드가 뜨면 웹뷰가 글 칸을 보이게 하려고 문서를 밀어 올리고, 내려갈 때 다시 밀어 내린다.
+    /// 페이지가 키보드 위 높이에 맞춰 스스로 줄어드니(viewport.ts) 밀어 올릴 필요가 없다. 밀리면 줄어든 대화 창이 키보드를 따라 오르내린다.
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+      guard scrollView.zoomScale <= scrollView.minimumZoomScale + 0.01, scrollView.contentOffset != .zero else { return }
+      scrollView.contentOffset = .zero
+    }
+
     var lastReload = 0
     var act: (AppAction) -> Void = { _ in }
 

@@ -59,13 +59,14 @@ body { font-family: var(--font-body); }
 #pill { display: none !important; }
 #clock { left: 50%; right: auto; top: 12px; bottom: auto; transform: translateX(-50%); }
 
-/* 키보드가 떠 있으면 viewport.ts 가 --ui-top, --ui-h 를 보이는 곳에 맞춘다(입력칸이 키보드에 가리지 않게). */
+/* 키보드가 떠 있으면 viewport.ts 가 이 층의 top·height 를 보이는 곳에 맞춘다(입력칸이 키보드에 가리지 않게).
+   CSS 변수로 주지 않고 층에 직접 준다(뿌리 변수는 바꿀 때마다 문서 전체를 다시 계산해서, 대화가 길면 화면이 멈춘다). */
 .ui {
   position: fixed;
-  top: var(--ui-top, 0px);
+  top: 0;
   left: 0;
   width: var(--app-w, 100%);
-  height: var(--ui-h, var(--app-h, 100%));
+  height: var(--app-h, 100%);
   pointer-events: none;
   color: var(--ink);
   font-size: 14px;
@@ -801,6 +802,18 @@ pre.code code { font: inherit; background: none; padding: 0; }
   z-index: 3;
 }
 .ui.phone.panel-open .dock, .ui.phone.panel-open .top-left { visibility: hidden; }
+/* 키보드가 떠 있으면 이 층은 키보드 위 높이로 줄어든다. 키보드가 내려가는 동안 층이 펴지는 것이 한 박자라도 늦으면
+   그 사이 키보드 밑에서 방이 드러난다. 층 아래를 대화 창 바탕색으로 깔아 두어 같은 색이 드러나게 한다. */
+.ui.phone.panel-open::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: var(--app-h, 100vh);
+  background: var(--panel);
+  pointer-events: none;
+}
 .ui.phone .chat-head { padding: 18px 14px 10px; }
 /* 끌어 내리는 손잡이. 머리 어디를 잡아도 되지만 여기가 잡는 자리처럼 보이게. */
 .ui.phone .grabber {
