@@ -130,6 +130,8 @@ interface Reading {
   how: string;
   disagree: boolean;
   s: Sample;
+  // 키보드가 내려가는 중(글 칸에서 초점이 빠진 직후).
+  leaving: boolean;
 }
 
 // 키보드로 보이는 곳이 이만큼 넘게 줄었을 때만 키보드로 본다(주소 막대가 접히는 정도는 무시).
@@ -145,12 +147,21 @@ function keyboardBox(s: Sample, h: number, typing: boolean): UiBox | null {
 // 글 칸에서 초점이 빠진 뒤에도 키보드는 잠깐 더 떠 있다. 그동안 줄어든 높이를 「가로」로 읽지 않게 조금 더 글 쓰는 중으로 본다.
 const TYPING_GRACE = 1500;
 let typedAt = -Infinity;
+// 글 칸에서 초점이 빠지면 키보드가 내려가기 시작한다. 아이폰은 보이는 곳 높이를 키보드가 다 내려간 뒤에야 새 값으로 알려 줘서,
+// 그 신호를 기다리면 버튼·대화 창 층이 한 박자 늦게 늘어난다. 초점이 빠진 때부터 이만큼은 줄어든 높이를 믿지 않고 층을 바로 전체 높이로 편다.
+// 이 시간이 지나도 높이가 줄어든 채면(키보드가 실제로는 안 내려간 경우) 다시 키보드 위로 맞춘다.
+const KEYBOARD_LEAVE = 1000;
+let leavingUntil = -Infinity;
 
 function read(): Reading {
   const s = sample();
   const now = performance.now();
-  if (editing()) typedAt = now;
+  if (editing()) {
+    typedAt = now;
+    leavingUntil = -Infinity;
+  }
   const typing = now - typedAt < TYPING_GRACE;
+  const leaving = now < leavingUntil;
   const v = votes(s, typing);
   const { short, long } = sides();
   const fullScreen = s.angle !== null && navigator.maxTouchPoints > 0 && [s.iw, s.cw].some((w) => widthVote(w) !== null);
@@ -180,7 +191,7 @@ function read(): Reading {
       how = '보이는 곳';
     }
     const size = { w: Math.max(1, s.iw), h };
-    return { size, ui: keyboardBox(s, h, typing) ?? { top: 0, h }, how, disagree: false, s };
+    return { size, ui: keyboardBox(s, h, typing) ?? { top: 0, h }, how, disagree: false, s, leaving };
   }
 
   const side = orient === '가로' ? short : long;
@@ -204,7 +215,7 @@ function read(): Reading {
       how = '창';
     }
   }
-  return { size: { w, h }, ui: keyboardBox(s, h, typing) ?? { top: 0, h }, how, disagree, s };
+  return { size: { w, h }, ui: keyboardBox(s, h, typing) ?? { top: 0, h }, how, disagree, s, leaving };
 }
 
 const first = read();
@@ -243,11 +254,13 @@ function check(): void {
   const r = read();
   detect(r);
   // 키보드가 떠 있는 동안 방향이 그대로면 장면 크기는 키보드 뜨기 전 값을 지킨다.
-  const next = r.ui.h !== r.size.h && r.size.w === size.w ? size : r.size;
+  const next = (r.ui.h !== r.size.h || r.leaving) && r.size.w === size.w ? size : r.size;
+  // 키보드가 내려가는 중이면 층을 바로 전체 높이로 편다. 문서가 밀려 올라가 있으면(top) 그 자리는 따라간다.
+  const box = r.leaving ? { top: r.s.vtop, h: next.h } : r.ui;
   const sizeChanged = next.w !== size.w || next.h !== size.h;
-  if (!sizeChanged && r.ui.top === ui.top && r.ui.h === ui.h) return;
+  if (!sizeChanged && box.top === ui.top && box.h === ui.h) return;
   size = next;
-  ui = r.ui;
+  ui = box;
   applyVars();
   if (sizeChanged) listeners.forEach((listener) => listener(size));
 }
@@ -269,7 +282,13 @@ window.visualViewport?.addEventListener('resize', checkSoon);
 window.visualViewport?.addEventListener('scroll', check);
 // 글 칸을 누르거나 떠날 때: 키보드는 조금 늦게 올라오고 내려가므로 몇 번 더 잰다.
 document.addEventListener('focusin', checkSoon);
-document.addEventListener('focusout', () => window.setTimeout(checkSoon, 0));
+document.addEventListener('focusout', () =>
+  window.setTimeout(() => {
+    // 다른 글 칸으로 옮겨 간 것이면 키보드는 그대로다.
+    if (!editing()) leavingUntil = performance.now() + KEYBOARD_LEAVE;
+    checkSoon();
+  }, 0),
+);
 // 신호가 아예 오지 않는 경우를 위한 안전망(값 몇 개를 읽을 뿐이라 부담이 없다).
 // 바뀐 값을 놓치지 않게 0.5초마다 잰다(값이 바뀐 순간을 잡아야 방향을 가릴 수 있다).
 window.setInterval(check, 500);
